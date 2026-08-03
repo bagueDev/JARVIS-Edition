@@ -3,7 +3,8 @@
 > **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (69 Tools), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über Vulkan** auf AMD-GPUs.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
-![Platform](https://img.shields.io/badge/Platform-Linux-333333)
+![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)
+![llama.cpp](https://img.shields.io/badge/llama.cpp-Vulkan%20Inference-FF6F00?logo=gnu&logoColor=white)
 ![GPU](https://img.shields.io/badge/GPU-Vulkan%20(AMD)-8B0000)
 ![UI](https://img.shields.io/badge/UI-Tailwind%20CSS-06B6D4)
 
