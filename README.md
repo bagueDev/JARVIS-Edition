@@ -6,7 +6,6 @@
 ![Platform](https://img.shields.io/badge/Platform-Linux-333333)
 ![GPU](https://img.shields.io/badge/GPU-Vulkan%20(AMD)-8B0000)
 ![UI](https://img.shields.io/badge/UI-Tailwind%20CSS-06B6D4)
-
 ![LLAMA.cpp](https://img.shields.io/badge/LLAMA.cpp-FF6F00?style=for-the-badge&logo=llama&logoColor=white)
 ![HTML](https://img.shields.io/badge/UI-HTML%2FJS-e34c26?logo=html5&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-supported-blueviolet)
