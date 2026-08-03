@@ -6,18 +6,8 @@
 ![Platform](https://img.shields.io/badge/Platform-Linux-333333)
 ![GPU](https://img.shields.io/badge/GPU-Vulkan%20(AMD)-8B0000)
 ![UI](https://img.shields.io/badge/UI-Tailwind%20CSS-06B6D4)
-![LLAMA.cpp](https://img.shields.io/badge/LLAMA.cpp-FF6F00?style=for-the-badge&logo=llama&logoColor=white)
-![HTML](https://img.shields.io/badge/UI-HTML%2FJS-e34c26?logo=html5&logoColor=white)
-![MCP](https://img.shields.io/badge/MCP-supported-blueviolet)
-![AMD](https://img.shields.io/badge/AMD-ED1C24?style=for-the-badge&logo=amd&logoColor=white)
 
-![Status](https://img.shields.io/badge/status-active-brightgreen)
-
-![Jarvis Start-Screen]()
-<img width="641" height="578" alt="Bildschirmfoto vom 2026-08-03 17-12-01" src="https://github.com/user-attachments/assets/17ba4d0f-c453-4f5d-8d82-12632c9771fe" />
-
-
-
+![Jarvis Start-Screen](screenshots/01_start.png)
 
 ---
 
@@ -54,6 +44,7 @@
 - **Direkter Tool-Router** – Kurzkommandos wie `list memory` oder `merke: <fakt>` werden ohne Modell sofort ausgeführt
 - **MCP-Server** – Jarvis-Tools für andere AI-Apps (z. B. llama.cpp WebUI) via Model Context Protocol bereitstellen
 - **GPU-Beschleunigung** – Volle Vulkan-Nutzung auf AMD-GPUs (llama.cpp), KV-Cache-Komprimierung für ~72% VRAM-Ersparnis
+- **llama.cpp-Flags ohne Terminal** – Alle Server-Parameter (Context, KV-Cache, GPU-Layers, Batch/Ubatch, MTP) werden im Setup-Tab als verständliche UI-Felder statt als CLI-Flags eingestellt
 - **LLM-agnostisch** – Beliebige GGUF-Modelle (Qwen3, Gemma 4, ...) über `llama-server`
 - **Prompt-Injection-Schutz** – Command-Blacklist, Path-Safety und `security.log`
 - **Responsive UI** – Optimiert für Desktop, Tablet und Mobile (Touch)
@@ -151,18 +142,39 @@ python3 app10.py
 
 ## 🖥️ UI-Übersicht
 
+Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen Tab-Leiste liegen. Jeder Tab deckt einen Bereich ab – vom Chat über die Modell-Verwaltung bis zu RAG und MCP –, sodass alle Funktionen ohne Terminal erreichbar sind.
+
 ### Tab-Struktur
 
 | Tab | Beschreibung |
 |-----|--------------|
 | **Chat** | Haupt-Chat mit Streaming, Thinking-Indikator, Progress-Bar und Tool-Status |
-| **Setup** | Server-Verbindung, Modell-Auswahl, Batch/Ubatch (MTP) und Server-Start/Stop |
+| **Setup** | llama-server verbinden/starten, Modell-Auswahl und alle llama.cpp-Parameter als UI-Felder |
 | **RAG** | Dokumente hochladen (PDF, TXT, DOCX) oder Web-URLs laden |
 | **Tools** | Tool-Modus (Read Only/Edit), Base-Folder, DuckDuckGo-Checkbox und Projekt-Analyse |
 | **Memory** | Langzeit-Gedächtnis: Fakten speichern und durchsuchen |
 | **Verlauf** | Chat-Historie mit Suche, Vorschau, Export (MD) und Löschen |
 | **Settings** | System-Prompt Vorlagen und Parameter (Temperature, Max Tokens, Top-K, etc.) |
 | **MCP** | MCP-Server Status, Start/Stop für Model Context Protocol |
+
+### llama.cpp-Flags visuell machen (Setup-Tab)
+
+Statt Kommandozeilen-Flags merken zu müssen, werden die wichtigsten `llama-server`-Parameter im **Setup-Tab** als Eingabefelder, Slider und Schalter dargestellt:
+
+| UI-Feld (Setup-Tab) | llama.cpp-Flag | Zweck |
+|---------------------|----------------|-------|
+| Context-Länge | `-c` | Kontext-Größe in Tokens (z. B. 32768) |
+| Max Tokens | `-n` | Maximale Antwortlänge |
+| GPU-Layers | `-ngl` | Anzahl GPU-Layer (99 = alle, Volllast auf GPU) |
+| CPU-Threads | `-t` | Anzahl der CPU-Threads |
+| KV-Cache-Typ | `-ctk` / `-ctv` | KV-Cache-Komprimierung (q4_0 = ~72% VRAM-Ersparnis) |
+| Batch / Ubatch | `-b` / `-ub` | Batch-Größen für die Generierung (MTP) |
+| MTP Turbo | - | Multi-Token-Prediction für kompatible Modelle |
+| Flash Attention | `-fa` | Flash Attention (⚠️ nicht mit AMD Vulkan) |
+| Reasoning-Toggle | `--chat-template-kwargs` | Gemma-4-Thinking deaktivieren (bis zu 3x schneller) |
+| Prompt-Cache | `--cache-ram 0` | Deaktiviert gegen OOM auf 8GB-Karten |
+
+Die Werte werden in `config.json` gespeichert und beim Server-Start automatisch als Flags an `llama-server` übergeben. Ein Live-Log zeigt zusätzlich die echten Server-Ausgaben in Echtzeit.
 
 ### Visuelle Status-Anzeigen
 
