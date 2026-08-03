@@ -12,9 +12,10 @@
 ![AMD](https://img.shields.io/badge/AMD-ED1C24?style=for-the-badge&logo=amd&logoColor=white)
 
 ![Status](https://img.shields.io/badge/status-active-brightgreen)
+<img width="641" height="578" alt="Bildschirmfoto vom 2026-08-03 17-12-01" src="https://github.com/user-attachments/assets/17ba4d0f-c453-4f5d-8d82-12632c9771fe" />
 
 
-![Jarvis Start-Screen](screenshots/01_start.png)
+![Jarvis Start-Screen]()
 
 ---
 
