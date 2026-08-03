@@ -86,6 +86,10 @@ ollama pull nomic-embed-text
 
 ### llama.cpp kompilieren (Vulkan für AMD-GPU)
 
+> **Hinweis:** Du kannst einen fertigen Vulkan-Build (mit OpenSSL-Support) auch direkt von den [llama.cpp Releases](https://github.com/ggerganov/llama.cpp/releases) herunterladen – dann entfällt das Kompilieren.
+
+Wer es selbst bauen möchte:
+
 ```bash
 git clone https://github.com/ggerganov/llama.cpp
 cd llama.cpp
@@ -98,13 +102,7 @@ cp build/bin/llama-server /pfad/zum/projekt/llama-server-mcp
 
 ### Modell herunterladen
 
-Ein passendes GGUF-Modell von Hugging Face laden, z. B.:
-
-```bash
-huggingface-cli download Qwen/Qwen3-9B-GGUF Qwen3-9B-Q5_K_M.gguf --local-dir ./models
-```
-
-Dann den Pfad in `config.json` hinterlegen (siehe [Konfiguration](#️-konfiguration-configjson)).
+Ein passendes GGUF-Modell besorgen: Auf **Hugging Face** nach `gguf textgen` suchen, z. B. Qwen 3.5 9B oder Gemma 4 – das GGUF herunterladen und den Pfad in `config.json` hinterlegen (siehe [Konfiguration](#️-konfiguration-configjson)).
 
 ---
 
