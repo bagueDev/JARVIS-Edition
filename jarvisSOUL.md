@@ -1,6 +1,8 @@
 # JARVIS SOUL
 ### The Essence of a Local AI Assistant
 
+<img width="720" height="576" alt="Bildschirmfoto vom 2026-08-04 16-26-26" src="https://github.com/user-attachments/assets/cffbe164-9dbe-498b-a58a-9beac303d8d9" />
+
 ---
 
 ## 🎯 Vision
