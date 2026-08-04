@@ -73,7 +73,7 @@ A fully local, privacy-first AI assistant that combines the power of large langu
 │ BACKEND.PY    │   │  LLAMA.SERVER │   │ MCP_SERVER.PY │
 │               │   │  (Port 8080) │   │  (Port 8000) │
 │ • Tool Use    │   │               │   │               │
-│ • RAG         │   │ • LLM Model   │   │ • 26 Tools   │
+│ • RAG         │   │ • LLM Model   │   │ • 60 Tools   │
 │ • Memory      │   │ • Streaming   │   │ • File Ops    │
 │ • Chat Logic  │   │ • GPU Accel   │   │ • Web Search  │
 └───────────────┘   └───────────────┘   └───────────────┘
@@ -149,34 +149,40 @@ User Input
 ### Browser Control (Playwright)
 | Feature | Description |
 |---------|-------------|
-| `browser_open` | Open URL in headless browser |
-| `browser_snapshot` | Read page content |
+| `browser_open` | Open URL and read title + content |
 | `structured_snapshot` | Structured clickable elements |
 | `auto_click` | Click by text with self-healing |
 | `browser_type` | Type text into fields |
 | `browser_screenshot` | Take screenshot |
 | `browser_navigate` | Navigate back/forward/goto |
+| `browser_new_tab` / `browser_switch_tab` / `browser_close_tab` / `browser_list_tabs` | Full tab management |
+| `browser_wait_for` / `browser_wait_for_load` | Wait for elements / page load |
 | `browser_search_products` | Amazon product search with prices |
 
 ### Self-Learning
 | Feature | Description |
 |---------|-------------|
-| Skill Tracking | Auto-tracks tool usage in ChromaDB |
+| Skill Tracking | Tracks tool usage in ChromaDB |
 | Pattern Detection | Finds repeated tool chains |
-| Auto-Skill Creation | Creates skills after 3x usage |
-| `learn_skill` | Manual training |
+| `learn_skill` | Manual training (Auto-Pattern is deactivated – it only produced junk skills) |
 | `list_skills` / `use_skill` | Manage skills |
+| `approve_skill` / `reject_skill` / `delete_skill` | Review and clean up skills |
 
-### File Operations (26 Tools)
+### File Operations (12 Tools)
 | Feature | Description |
 |---------|-------------|
 | `read_file` | Read any file with syntax highlighting |
+| `read_file_full` | Read complete files (up to 50000 chars) |
 | `write_file` | Create new files |
 | `append_to_file` | Add content to existing files |
-| `delete_file` | Remove files |
+| `patch_file` | Replace text / edit lines |
+| `delete_file` | Remove files (with backup) |
 | `search_files` | Find files by pattern |
 | `grep` | Regex search in files |
 | `list_directory` | Browse folder structure |
+| `create_directory` | Create new directories |
+| `get_file_info` | File metadata |
+| `scan_folder` | Scan folders & project analysis |
 
 ### Web & Research
 | Feature | Description |
@@ -186,6 +192,8 @@ User Input
 | `tavily_deep_search` | Deep research search |
 | `duckduckgo_search` | Classic web search |
 | `duckduckgo_images` | Image search |
+| `web_scrape` / `deep_scrape` | Page / site scraping with crawl4ai |
+| `fetch_and_save` | Fetch data and save as HTML |
 
 ### Trends & Info
 | Feature | Description |
@@ -193,8 +201,13 @@ User Input
 | `youtube_trending` | Trending videos |
 | `github_trending` | Popular repositories |
 | `hackernews_trending` | Top HN posts |
+| `google_trends` | Google search trends |
+| `reddit_trending` | Popular Reddit posts |
+| `crypto_trending` | Top cryptocurrencies |
+| `news_headlines` | Current news (Tagesschau, Spiegel, Heise) |
 | `weather` | Current weather |
 | `imdb_search` | Movie/series info |
+| `wikipedia_search` | Wikipedia articles |
 
 ### RAG & Project Analysis
 | Feature | Description |
@@ -203,6 +216,16 @@ User Input
 | Document Upload | PDF, TXT, DOCX support |
 | Semantic Search | Find relevant code/docs |
 | Context Injection | Automatic relevant context |
+| `analyze_project` / `add_project_to_rag` / `clear_project_rag` | Full project lifecycle |
+
+### Utilities & System
+| Feature | Description |
+|---------|-------------|
+| `run_python` | Run Python code (safety limited) |
+| `run_command` | Run whitelisted commands (ffmpeg/node/ls/cat/mkdir/rm) |
+| `create_diagram` | Mermaid diagrams |
+| `create_table_file` | Formatted HTML tables |
+| `jarvis_status` | Live status overview |
 
 ---
 
@@ -224,7 +247,7 @@ User Input
 |--------|--------|--------|
 | UI | ✅ Modern, responsive | ⚠️ Often basic |
 | Memory | ✅ Persistent, semantic | ⚠️ Session only |
-| Tool-Use | ✅ 26+ integrated tools | ❌ Limited |
+| Tool-Use | ✅ 69 integrated tools | ❌ Limited |
 | MCP Support | ✅ Full MCP server | ❌ Missing |
 | Streaming | ✅ Real-time feedback | ⚠️ Block-based |
 
@@ -234,12 +257,12 @@ User Input
 
 ```bash
 # Clone/Download
-cd "/home/bauedev/Dokumente/Jarvis Edition"
+cd path/to/JarvisEdition
 
 # Activate environment
 source venv/bin/activate
 
-# Start Jarvis
+# Start Jarvis (recommended: ./start.sh starts llama-server + MCP + UI)
 python3 server.py
 
 # Open browser
@@ -258,8 +281,8 @@ http://localhost:7860
 
 | Metric | Value |
 |--------|-------|
-| **Tools Available** | 26+ |
-| **Lines of Code** | ~4500 (backend.py) |
+| **Tools Available** | 69 (60 via MCP) |
+| **Lines of Code** | ~6600 (backend.py) |
 | **Memory Type** | ChromaDB Vector Store |
 | **UI Framework** | Tailwind CSS + Vanilla JS |
 | **Backend** | FastAPI + Python |
@@ -314,7 +337,7 @@ def save_memory(self, fact, importance):
 **Jarvis is not just an AI assistant.**
 
 It's a proof-of-concept that local AI can be:
-- **Powerful** - 26+ tools, RAG, memory
+- **Powerful** - 69 tools, RAG, memory
 - **Private** - Everything stays local
 - **Aware** - Remembers and understands your context
 - **Extensible** - MCP for external tools
@@ -350,7 +373,7 @@ URL: https://mcp.context7.com/mcp
 ### Add New Models
 ```bash
 # Just point to any GGUF model
-/home/path/to/model.gguf
+./models/my-model.gguf
 ```
 
 ---
@@ -404,5 +427,5 @@ Jarvis represents the vision of AI that:
 
 ---
 
-*Last updated: April 2026*
-*Version: 2.2*
+*Last updated: Juli 2026*
+*Version: 2.5.1*
