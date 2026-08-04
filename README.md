@@ -8,6 +8,8 @@
 ![GPU](https://img.shields.io/badge/GPU-Vulkan%20(AMD)-8B0000)
 ![UI](https://img.shields.io/badge/UI-Tailwind%20CSS-06B6D4)
 
+<img width="951" height="778" alt="Bildschirmfoto vom 2026-08-03 17-12-01" src="https://github.com/user-attachments/assets/06669ad7-b34f-4524-84c6-4f1685d97b6a" />
+
 ![Jarvis Start-Screen](screenshots/01_start.png)
 
 ---
