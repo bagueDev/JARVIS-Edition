@@ -784,7 +784,8 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 - Jarvis-Chat und MCP-Server (llama.cpp-UI) nutzen jetzt **ein** Gedächtnis: Die MCP-Tools `save_/search_/list_/get_/delete_memory` gehen über die Jarvis-API (`/api/memory/*`), `server.py` muss dafür laufen.
 - Neue Collection `memory_v2` mit Cosine-Abstand; `migrate_memory.py` übernimmt die alten Einträge aus Chat und MCP (neu eingebettet, Duplikate entfernt).
 - Embeddings: Ollama `nomic-embed-text` ist jetzt Pflicht und wird von `start.sh` mitgestartet. Fällt Ollama aus, gibt es eine Fehlermeldung statt gespeicherter Nullvektoren.
-- Bekannt: `rag_collection` (Dokumente/Projekte) und die Skills nutzen noch den alten Speicher und müssen neu indexiert bzw. angeglichen werden.
+- RAG-Dokumente und Projekt-Index liegen jetzt in `rag_v2` (Cosine-Abstand). `migrate_rag.py` hat den alten Bestand neu eingebettet: 761 → 273 Chunks (Nullvektoren behoben, Duplikate und `backup/`-Dateien entfernt). Das Indexieren bricht bei Ollama-Ausfall mit Fehlermeldung ab.
+- Bekannt: Die Skills nutzen noch den alten Speicher (384 statt 768 Dimensionen) und müssen noch angeglichen werden.
 
 **🔊 Sprachausgabe (Kokoro)**
 - Neue Karte „Sprachausgabe (Kokoro)" im Parameter-Tab: Sprache (EN/DE), Stimme, Tempo und GPU-Nutzung wählbar, inkl. Testen-Button und Statusanzeige.

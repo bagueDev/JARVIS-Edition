@@ -1701,10 +1701,10 @@ class LLMBackend:
         try:
             self.chroma_client = chromadb.PersistentClient(path=self.chroma_path)
             # Try to get existing collection, otherwise create
-            try:
-                self.collection = self.chroma_client.get_collection(name="rag_collection")
-            except:
-                self.collection = self.chroma_client.create_collection(name="rag_collection")
+            # rag_v2: Cosine-Abstand (statt L2). Die alte "rag_collection" bleibt als Backup
+            # und wird per migrate_rag.py übernommen.
+            self.collection = self.chroma_client.get_or_create_collection(
+                name="rag_v2", metadata={"hnsw:space": "cosine"})
             self._chroma_initialized = True
         except Exception as e:
             print(f"ChromaDB initialization error: {e}")
@@ -2552,7 +2552,7 @@ class LLMBackend:
 
             for i, chunk in enumerate(chunks):
                 chunk_id = f"{filename}_{i}_{int(time.time())}"
-                embedding = self._get_embedding(chunk)
+                embedding = self._get_embedding_strict(chunk)
                 ids.append(chunk_id)
                 embeddings.append(embedding)
                 documents.append(chunk)
@@ -2614,7 +2614,7 @@ class LLMBackend:
             if not self.use_rag or self.collection is None:
                 return ""
             # Get embedding for question
-            q_embedding = self._get_embedding(question)
+            q_embedding = self._get_embedding_strict(question)
             # Query ChromaDB
             results = self.collection.query(
                 query_embeddings=[q_embedding],
@@ -5043,7 +5043,7 @@ tr:hover {{ background: #0f3460; }}
                 if not self.collection:
                     return "❌ RAG ist nicht initialisiert."
                 try:
-                    q_emb = self._get_embedding(question)
+                    q_emb = self._get_embedding_strict(question)
                     results = self.collection.query(
                         query_embeddings=[q_emb],
                         n_results=n,
@@ -6901,7 +6901,7 @@ gitGraph
                 embeddings = []
 
                 for text in texts:
-                    emb = self._get_embedding(text[:2000])  # Limit for embedding
+                    emb = self._get_embedding_strict(text[:2000])  # Limit for embedding
                     embeddings.append(emb)
 
                 ids = [f"chunk_{hash(c['file'] + c['name'] + str(i+j))}" for j, c in enumerate(batch)]
@@ -6946,7 +6946,7 @@ gitGraph
             if collection is None:
                 return ""
 
-            q_embedding = self._get_embedding(question)
+            q_embedding = self._get_embedding_strict(question)
             results = collection.query(
                 query_embeddings=[q_embedding],
                 n_results=n_results,
