@@ -1,6 +1,6 @@
 # 🤖 Jarvis Edition – Lokale KI-Assistant mit RAG, ChromaDB & Tool-Use
 
-> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (69 Tools), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
+> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (69 Chat-Tools im Backend, 62 über MCP), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)
@@ -777,6 +777,11 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 ## 📜 Changelog
 
 ### 3.0 (September 2026)
+
+**🔊 Sprachausgabe (Kokoro)**
+- Neue Karte „Sprachausgabe (Kokoro)" im Parameter-Tab: Sprache (EN/DE), Stimme, Tempo und GPU-Nutzung wählbar, inkl. Testen-Button und Statusanzeige.
+- Neue Config-Keys `kokoro_lang`, `kokoro_use_gpu` (zusätzlich zu `kokoro_url`, `kokoro_voice`, `kokoro_speed`, `tts_max_chars`); neue Endpunkte `/api/tts/settings` und `/api/tts/test`.
+- Bug behoben: Der Kokoro-Aufruf sendete 4 statt der erwarteten 7 Parameter und fiel stillschweigend auf espeak zurück.
 
 **🔌 MCP-Server auf V.I.N.C.E.N.T.-Basis**
 - `mcp_server.py` basiert jetzt auf der GitHub-Weiterentwicklung (SSRF-Schutz, isoliertes `run_python`, Skill-Suggest/Approve/Reject, `delete_skill`, `get_memory`, `run_command`, chunked writes).

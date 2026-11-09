@@ -75,7 +75,7 @@ A fully local, privacy-first AI assistant that combines the power of large langu
 │ BACKEND.PY    │   │  LLAMA.SERVER │   │ MCP_SERVER.PY │
 │               │   │  (Port 8080) │   │  (Port 8000) │
 │ • Tool Use    │   │               │   │               │
-│ • RAG         │   │ • LLM Model   │   │ • 60 Tools   │
+│ • RAG         │   │ • LLM Model   │   │ • 62 Tools   │
 │ • Memory      │   │ • Streaming   │   │ • File Ops    │
 │ • Chat Logic  │   │ • GPU Accel   │   │ • Web Search  │
 └───────────────┘   └───────────────┘   └───────────────┘
@@ -283,7 +283,7 @@ http://localhost:7860
 
 | Metric | Value |
 |--------|-------|
-| **Tools Available** | 69 (60 via MCP) |
+| **Tools Available** | 69 (62 via MCP) |
 | **Lines of Code** | ~6600 (backend.py) |
 | **Memory Type** | ChromaDB Vector Store |
 | **UI Framework** | Tailwind CSS + Vanilla JS |
@@ -339,7 +339,7 @@ def save_memory(self, fact, importance):
 **Jarvis is not just an AI assistant.**
 
 It's a proof-of-concept that local AI can be:
-- **Powerful** - 69 tools, RAG, memory
+- **Powerful** - 69 Chat-Tools (Backend) + 62 MCP-Tools, RAG, memory
 - **Private** - Everything stays local
 - **Aware** - Remembers and understands your context
 - **Extensible** - MCP for external tools
