@@ -104,6 +104,8 @@ python3 server.py
 ```
 Die App öffnet sich im Browser unter `http://127.0.0.1:7860`.
 
+⚠️ **Netzwerk-Hinweis:** Die Jarvis-Oberfläche lauscht auf `0.0.0.0` und ist damit im lokalen Netzwerk erreichbar (z. B. vom Smartphone über `http://<IP-des-PCs>:7860`). Es gibt **keine Anmeldung**: Jeder im selben Netz hat vollen Zugriff auf Chat, Tools und Dateien im freigegebenen Ordner. Nutze Jarvis nur in vertrauenswürdigen Netzen (kein öffentliches WLAN). `llama-server` und MCP-Server bleiben auf `127.0.0.1`.
+
 ### 3.2 Modell laden
 Es gibt zwei Möglichkeiten:
 

@@ -692,7 +692,7 @@ In `server.py` ist der Host auf `0.0.0.0` gesetzt, damit Jarvis im lokalen Netzw
 | **Anderer PC** | `http://192.168.1.x:7860` |
 
 **Sicherheitshinweis:**
-- ⚠️ Kein Passwort-Schutz im LAN
+- ⚠️ **Keine Anmeldung:** Jeder im selben Netz hat vollen Zugriff auf Chat, Tools und den freigegebenen Ordner – nur in vertrauenswürdigen Netzen nutzen (kein öffentliches WLAN)
 - llama-server bleibt lokal (127.0.0.1) – nur Jarvis UI ist von außen erreichbar
 - MCP-Server bleibt lokal
 

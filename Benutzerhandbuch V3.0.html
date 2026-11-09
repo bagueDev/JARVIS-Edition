@@ -638,6 +638,7 @@ ollama pull nomic-embed-text
 python3 server.py
 </code></pre>
 <p>Die App öffnet sich im Browser unter <code>http://127.0.0.1:7860</code>.</p>
+<div class="box box-warning"><div class="box-title">⚠️ Netzwerk-Hinweis:</div><p>Die Jarvis-Oberfläche lauscht auf <code>0.0.0.0</code> und ist damit im lokalen Netzwerk erreichbar (z. B. vom Smartphone über <code>http://&lt;IP-des-PCs&gt;:7860</code>). Es gibt <strong>keine Anmeldung</strong>: Jeder im selben Netz hat vollen Zugriff auf Chat, Tools und Dateien im freigegebenen Ordner. Nutze Jarvis nur in vertrauenswürdigen Netzen (kein öffentliches WLAN). <code>llama-server</code> und MCP-Server bleiben auf <code>127.0.0.1</code>.</p></div>
 <h3 id="erste-schritte-32-modell-laden">3.2 Modell laden</h3>
 <p>Es gibt zwei Möglichkeiten:</p>
 <p><strong>Option A: Mit <code>start.sh</code></strong></p>
