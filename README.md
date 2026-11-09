@@ -1,16 +1,14 @@
 # 🤖 Jarvis Edition – Lokale KI-Assistant mit RAG, ChromaDB & Tool-Use
 
-> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (69 Tools), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über Vulkan** auf AMD-GPUs.
+> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (69 Tools), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)
-![llama.cpp](https://img.shields.io/badge/llama.cpp-Vulkan%20Inference-FF6F00?logo=gnu&logoColor=white)
-![GPU](https://img.shields.io/badge/GPU-Vulkan%20(AMD)-8B0000)
+![llama.cpp](https://img.shields.io/badge/llama.cpp-CUDA%20Inference-FF6F00?logo=gnu&logoColor=white)
+![GPU](https://img.shields.io/badge/GPU-CUDA%20(NVIDIA)-76B900)
 ![UI](https://img.shields.io/badge/UI-Tailwind%20CSS-06B6D4)
 
 <img width="720" height="576" alt="Bildschirmfoto vom 2026-08-03 17-12-01" src="https://github.com/user-attachments/assets/06669ad7-b34f-4524-84c6-4f1685d97b6a" />
-
-![Jarvis Start-Screen](screenshots/01_start.png)
 
 ---
 
@@ -46,7 +44,7 @@
 - **Browser-Automation** – Playwright-basiert mit `structured_snapshot` + Self-Healing `auto_click`
 - **Direkter Tool-Router** – Kurzkommandos wie `list memory` oder `merke: <fakt>` werden ohne Modell sofort ausgeführt
 - **MCP-Server** – Jarvis-Tools für andere AI-Apps (z. B. llama.cpp WebUI) via Model Context Protocol bereitstellen
-- **GPU-Beschleunigung** – Volle Vulkan-Nutzung auf AMD-GPUs (llama.cpp), KV-Cache-Komprimierung für ~72% VRAM-Ersparnis
+- **GPU-Beschleunigung** – Volle GPU-Nutzung über NVIDIA CUDA (llama.cpp; alternativ Vulkan für AMD), KV-Cache-Komprimierung für ~72% VRAM-Ersparnis
 - **llama.cpp-Flags ohne Terminal** – Alle Server-Parameter (Context, KV-Cache, GPU-Layers, Batch/Ubatch, MTP) werden im Setup-Tab als verständliche UI-Felder statt als CLI-Flags eingestellt
 - **LLM-agnostisch** – Beliebige GGUF-Modelle (Qwen3, Gemma 4, ...) über `llama-server`
 - **Prompt-Injection-Schutz** – Command-Blacklist, Path-Safety und `security.log`
@@ -61,7 +59,7 @@
 | Abhängigkeit | Zweck |
 |--------------|-------|
 | **Python 3.10+** | Laufzeit |
-| **llama.cpp `llama-server`** | Lokales LLM-Inference (Vulkan-Build für GPU) |
+| **llama.cpp `llama-server`** | Lokales LLM-Inference (CUDA-Build für NVIDIA-GPU) |
 | **Ein GGUF-Modell** | z. B. Qwen3 9B Q5_K_M oder Gemma 4 26B |
 | **Ollama** | Embedding-Modell `nomic-embed-text` für RAG |
 
@@ -88,21 +86,21 @@ ollama serve &
 ollama pull nomic-embed-text
 ```
 
-### llama.cpp kompilieren (Vulkan für AMD-GPU)
+### llama.cpp kompilieren (CUDA für NVIDIA-GPU)
 
-> **Hinweis:** Du kannst einen fertigen Vulkan-Build (mit OpenSSL-Support) auch direkt von den [llama.cpp Releases](https://github.com/ggerganov/llama.cpp/releases) herunterladen – dann entfällt das Kompilieren.
+> **Hinweis:** Du kannst einen fertigen Build (mit OpenSSL-Support) auch direkt von den [llama.cpp Releases](https://github.com/ggerganov/llama.cpp/releases) herunterladen – dann entfällt das Kompilieren.
 
 Wer es selbst bauen möchte:
 
 ```bash
 git clone https://github.com/ggerganov/llama.cpp
 cd llama.cpp
-cmake -B build -DGGML_VULKAN=ON -DLLAMA_OPENSSL=ON -DCMAKE_BUILD_TYPE=Release
+cmake -B build -DGGML_CUDA=ON -DLLAMA_OPENSSL=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target llama-server --config Release
 cp build/bin/llama-server /pfad/zum/projekt/llama-server-mcp
 ```
 
-> **Hinweis:** `LLAMA_OPENSSL=ON` wird nur für den MCP-over-HTTPS-Proxy (z. B. Context7) benötigt. Ohne HTTPS-MCP reicht `-DGGML_VULKAN=ON`.
+> **Hinweis:** `LLAMA_OPENSSL=ON` wird nur für den MCP-over-HTTPS-Proxy (z. B. Context7) benötigt. Ohne HTTPS-MCP reicht `-DGGML_CUDA=ON`. Für AMD-GPUs stattdessen `-DGGML_VULKAN=ON` verwenden.
 
 ### Modell herunterladen
 
@@ -173,7 +171,7 @@ Statt Kommandozeilen-Flags merken zu müssen, werden die wichtigsten `llama-serv
 | KV-Cache-Typ | `-ctk` / `-ctv` | KV-Cache-Komprimierung (q4_0 = ~72% VRAM-Ersparnis) |
 | Batch / Ubatch | `-b` / `-ub` | Batch-Größen für die Generierung (MTP) |
 | MTP Turbo | - | Multi-Token-Prediction für kompatible Modelle |
-| Flash Attention | `-fa` | Flash Attention (⚠️ nicht mit AMD Vulkan) |
+| Flash Attention | `-fa` | Flash Attention (⚠️ nicht mit AMD Vulkan; mit CUDA unterstützt) |
 | Reasoning-Toggle | `--chat-template-kwargs` | Gemma-4-Thinking deaktivieren (bis zu 3x schneller) |
 | Prompt-Cache | `--cache-ram 0` | Deaktiviert gegen OOM auf 8GB-Karten |
 
@@ -469,7 +467,7 @@ Jarvis kann beliebige Software-Projekte automatisch verstehen und bei Fragen zum
 
 ### Flash Attention
 
-**⚠️ Achtung:** Flash Attention funktioniert NICHT mit AMD Vulkan! Bei Timeout beim Modell-Laden: Flash Attention deaktivieren.
+**⚠️ Achtung:** Mit NVIDIA CUDA wird Flash Attention unterstützt. Bei einem Vulkan-Build (AMD) funktioniert es NICHT – bei Timeout beim Modell-Laden dann Flash Attention deaktivieren.
 
 ### Kommando-Optionen
 
@@ -477,7 +475,7 @@ Jarvis kann beliebige Software-Projekte automatisch verstehen und bei Fragen zum
 |------|-------------|------------|
 | `--jinja` | Jinja-Chattemplate für Tool Calls | ✅ Immer aktiv |
 | `-c 32768` | Context-Größe | 32K Standard |
-| `-ngl 99` | GPU Layers (Vulkan) | 99 = Alle |
+| `-ngl 99` | GPU Layers (CUDA) | 99 = Alle |
 | `-t 4` | CPU-Threads | 4-8 |
 | `-ctk q4_0` | KV-Cache K-Typ | q4_0 empfohlen |
 | `-ctv q4_0` | KV-Cache V-Typ | q4_0 empfohlen |
@@ -592,7 +590,6 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 
 | Endpoint | Methode | Beschreibung |
 |----------|---------|--------------|
-| `/api/scan-folder` | POST | Ordner scannen |
 | `/api/tools` | GET | Verfügbare Tools (69 Stück, dynamisch) |
 
 ---
@@ -616,7 +613,7 @@ Das Model Context Protocol (MCP) ist ein offenes Protokoll von Anthropic, das KI
                                 │                         │
                                 │                         │
                           ┌──────┴──────┐           ┌───────┴───────┐
-                          │  server.py  │           │ 60 Tools      │
+                          │  server.py  │           │ 62 Tools      │
                           │  (FastAPI)  │           │ File/Web/Info │
                           └─────────────┘           └───────────────┘
 ```
@@ -773,6 +770,26 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 ---
 
 ## 📜 Changelog
+
+### 3.0 (September 2026)
+
+**🔌 MCP-Server auf V.I.N.C.E.N.T.-Basis**
+- `mcp_server.py` basiert jetzt auf der GitHub-Weiterentwicklung (SSRF-Schutz, isoliertes `run_python`, Skill-Suggest/Approve/Reject, `delete_skill`, `get_memory`, `run_command`, chunked writes).
+- CORS- und `/mcp`-Routing-Fixes, MCP-Autostart in `start.sh`, Port-resistenter Start.
+
+**🦙 llama.cpp & Konfiguration**
+- Update auf neuen llama.cpp-Build (jetzt NVIDIA CUDA) mit OpenSSL, Flags modernisiert (`--reasoning off`, `--load-mode`, `-fa on|auto`).
+- Alle Pfade (`model_dir`, `llama_server`, `llama_cpp_dir`) zentral in `config.json`; `config.example.json` als Vorlage.
+- Config-Save-Bug behoben (Save überschrieb andere Keys).
+
+**🧹 Aufgeräumt**
+- Hyperframes-Integration entfernt; `run_command` erlaubt nur noch `ffmpeg`, `ls`, `cat`, `mkdir`. Bug (`parts` undefiniert) behoben.
+
+### 2.5.2 (August 2026)
+
+**🧹 „Ordner scannen" aus Tools-Tab entfernt**
+- UI-Kästchen im Tools-Tab und der `/api/scan-folder`-Endpoint wurden entfernt (hatte keinen RAG-Bezug).
+- Das Agent-Tool `scan_folder` (Projekt-Analyse) bleibt vollständig erhalten.
 
 ### 2.5.1 (Juli 2026)
 

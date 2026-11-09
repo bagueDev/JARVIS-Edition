@@ -1,0 +1,38 @@
+# Jarvis Edition v3.0 – direkte Abhängigkeiten (Versionen aus der getesteten .venv)
+# Installation:  python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+# Danach (einmalig):  playwright install chromium
+# Externe Programme (nicht per pip): llama-server (llama.cpp), optional ffmpeg, Ollama (Embeddings)
+
+# --- Web-Server / MCP ---
+fastapi==0.135.1
+starlette==0.52.1
+uvicorn==0.42.0
+python-multipart==0.0.22
+httpx==0.28.1
+anyio==4.12.1
+requests==2.32.5
+pydantic==2.12.4
+mcp==1.27.0
+psutil==7.2.2
+
+# --- LLM / RAG / Gedächtnis ---
+# Bei GPU-Build (NVIDIA CUDA): CMAKE_ARGS="-DGGML_CUDA=on" pip install llama-cpp-python==0.3.16
+llama-cpp-python==0.3.16
+chromadb==1.5.5
+sentence-transformers==5.4.1
+tiktoken==0.12.0
+
+# --- Dokumente / Bilder ---
+pypdf==6.9.1
+python-docx==1.2.0
+pillow==12.1.1
+pillow-heif==1.3.0
+pillow-avif-plugin==1.5.5
+beautifulsoup4==4.14.3
+
+# --- Web / Browser / Suche / Trends ---
+playwright==1.58.0
+crawl4ai==0.8.6
+ddgs==9.11.4
+pytrends==4.9.2
+yt-dlp==2026.3.17

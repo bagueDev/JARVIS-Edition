@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jarvis Edition – Benutzerhandbuch V3.0 (September 2026)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --secondary: #64748b;
+            --accent: #8b5cf6;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg-dark: #0f172a;
+            --bg-sidebar: #1e293b;
+            --bg-content: #f8fafc;
+            --text-light: #f1f5f9;
+            --text-dark: #1e293b;
+            --border: #e2e8f0;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            color: var(--text-dark);
+            background: var(--bg-content);
+            line-height: 1.6;
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 280px;
+            height: 100vh;
+            background: var(--bg-sidebar);
+            color: var(--text-light);
+            padding: 1.5rem;
+            overflow-y: auto;
+            z-index: 100;
+            border-right: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .sidebar-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 1.5rem;
+        }
+        
+        .sidebar-header h1 {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+        
+        .sidebar-header .version {
+            font-size: 0.75rem;
+            background: var(--accent);
+            padding: 0.125rem 0.5rem;
+            border-radius: 9999px;
+        }
+        
+        .nav-section {
+            margin-bottom: 1.5rem;
+        }
+        
+        .nav-section-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--secondary);
+            margin-bottom: 0.75rem;
+        }
+        
+        .nav-item {
+            display: block;
+            padding: 0.5rem 0.75rem;
+            color: var(--text-light);
+            text-decoration: none;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+            margin-bottom: 0.25rem;
+        }
+        
+        .nav-item:hover {
+            background: rgba(255,255,255,0.1);
+        }
+        
+        .nav-item.active {
+            background: var(--primary);
+        }
+        
+        .nav-item.sub {
+            padding-left: 1.5rem;
+            font-size: 0.8125rem;
+        }
+        
+        /* Main Content */
+        .main {
+            margin-left: 280px;
+            padding: 2rem 3rem;
+            max-width: 900px;
+        }
+        
+        /* Header */
+        .doc-header {
+            margin-bottom: 3rem;
+            padding-bottom: 2rem;
+            border-bottom: 2px solid var(--border);
+        }
+        
+        .doc-header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--bg-dark);
+            margin-bottom: 1rem;
+        }
+        
+        .doc-header .subtitle {
+            font-size: 1.25rem;
+            color: var(--secondary);
+        }
+        
+        /* Sections */
+        .section {
+            margin-bottom: 3rem;
+            scroll-margin-top: 2rem;
+        }
+        
+        .section h2 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--bg-dark);
+            margin-bottom: 1.5rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--primary);
+            display: inline-block;
+        }
+        
+        .section h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--bg-dark);
+            margin: 1.5rem 0 1rem;
+        }
+        
+        .section h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--bg-dark);
+            margin: 1rem 0 0.5rem;
+        }
+        
+        .section p {
+            margin-bottom: 1rem;
+            color: #475569;
+        }
+        
+        /* Code Blocks */
+        pre, code {
+            font-family: 'Fira Code', 'Monaco', 'Consolas', monospace;
+            font-size: 0.875rem;
+        }
+        
+        pre {
+            background: var(--bg-dark);
+            color: var(--text-light);
+            padding: 1rem 1.25rem;
+            border-radius: 0.75rem;
+            overflow-x: auto;
+            margin: 1rem 0;
+        }
+        
+        code {
+            background: #f1f5f9;
+            padding: 0.125rem 0.375rem;
+            border-radius: 0.25rem;
+            color: var(--danger);
+        }
+        
+        pre code {
+            background: transparent;
+            padding: 0;
+            color: inherit;
+        }
+        
+        /* Lists */
+        ul, ol {
+            margin: 1rem 0 1rem 1.5rem;
+            color: #475569;
+        }
+        
+        li {
+            margin-bottom: 0.5rem;
+        }
+        
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5rem 0;
+            font-size: 0.875rem;
+        }
+        
+        th, td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        th {
+            background: #f8fafc;
+            font-weight: 600;
+            color: var(--bg-dark);
+        }
+        
+        tr:hover {
+            background: #f8fafc;
+        }
+        
+        /* Info Boxes */
+        .box {
+            padding: 1rem 1.25rem;
+            border-radius: 0.75rem;
+            margin: 1.5rem 0;
+        }
+        
+        .box-info {
+            background: #eff6ff;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .box-tip {
+            background: #f0fdf4;
+            border-left: 4px solid var(--success);
+        }
+        
+        .box-warning {
+            background: #fffbeb;
+            border-left: 4px solid var(--warning);
+        }
+        
+        .box-danger {
+            background: #fef2f2;
+            border-left: 4px solid var(--danger);
+        }
+        
+        .box-title {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        /* Workflow Cards */
+        .workflow {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin: 1.5rem 0;
+        }
+        
+        .workflow-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .workflow-number {
+            width: 2.5rem;
+            height: 2.5rem;
+            background: var(--primary);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 1.25rem;
+        }
+        
+        .workflow-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+        
+        .workflow-steps {
+            display: grid;
+            gap: 0.75rem;
+        }
+        
+        .workflow-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: 0.75rem;
+            background: #f8fafc;
+            border-radius: 0.5rem;
+        }
+        
+        .step-number {
+            width: 1.5rem;
+            height: 1.5rem;
+            background: var(--secondary);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+        
+        /* Token Box Demo */
+        .token-box-demo {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            padding: 1rem;
+            background: #f8fafc;
+            border-radius: 0.75rem;
+            margin: 1rem 0;
+        }
+        
+        .token-box {
+            background: #f0f2f5;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.8125rem;
+            border: 1px solid #e1e4e8;
+        }
+        
+        .token-box.fast {
+            background: #d4edda;
+            border-color: #28a745;
+        }
+        
+        .token-box.medium {
+            background: #fff3cd;
+            border-color: #ffc107;
+        }
+        
+        .token-box.slow {
+            background: #f8d7da;
+            border-color: #dc3545;
+        }
+        
+        .token-box.tool {
+            background: #fff3cd;
+            border-color: #ffc107;
+            animation: pulse 1.5s infinite;
+        }
+        
+        .token-box.mode-edit {
+            background: #cce5ff;
+            border-color: #007bff;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        /* Glossary */
+        .glossary-term {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            padding: 1rem 1.25rem;
+            margin-bottom: 1rem;
+        }
+        
+        .glossary-term h4 {
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+        
+        .glossary-term p {
+            margin: 0;
+            font-size: 0.9375rem;
+        }
+        
+        /* TOC in Page */
+        .toc {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .toc h3 {
+            margin-top: 0;
+        }
+        
+        .toc ul {
+            margin: 0.5rem 0 0.5rem 1.25rem;
+        }
+        
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .btn:hover {
+            background: var(--primary-dark);
+        }
+        
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .sidebar {
+                width: 240px;
+            }
+            .main {
+                margin-left: 240px;
+                padding: 1.5rem;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar {
+                display: none;
+            }
+            .main {
+                margin-left: 0;
+            }
+        }
+        
+        /* Print Styles */
+        @media print {
+            .sidebar {
+                display: none;
+            }
+            .main {
+                margin-left: 0;
+            }
+            .section {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div>🤖</div>
+            <div>
+                <h1>Jarvis Edition</h1>
+                <span class="version">Handbuch V3.0</span>
+            </div>
+        </div>
+        <div class="nav-section">
+            <div class="nav-section-title">Inhalt</div>
+            <a href="#start" class="nav-item">1. Überblick</a>
+            <a href="#installation" class="nav-item">2. Installation</a>
+            <a href="#erste-schritte" class="nav-item">3. Erste Schritte</a>
+            <a href="#chat" class="nav-item">4. Chat-Funktionen</a>
+            <a href="#chat-41-chatverläufe-verwalten" class="nav-item sub">4.1 Chatverläufe verwalten</a>
+            <a href="#chat-42-bilder-analysieren" class="nav-item sub">4.2 Bilder analysieren</a>
+            <a href="#chat-43-text-vorlesen-lassen" class="nav-item sub">4.3 Text vorlesen lassen</a>
+            <a href="#chat-44-chat-exportieren" class="nav-item sub">4.4 Chat exportieren</a>
+            <a href="#chat-45-direkter-tool-router-chat-kommandos" class="nav-item sub">4.5 Direkter Tool-Router (Chat-Kommandos)</a>
+            <a href="#chat-46-token-monitoring-llamacpp" class="nav-item sub">4.6 Token-Monitoring (llama.cpp)</a>
+            <a href="#chat-47-thinking-trennung" class="nav-item sub">4.7 Thinking-Trennung</a>
+            <a href="#chat-48-tool-status" class="nav-item sub">4.8 Tool-Status</a>
+            <a href="#setup-tab" class="nav-item">5. Setup-Dashboard 2.0</a>
+            <a href="#parameter-tab" class="nav-item">6. Parameter-Tab</a>
+            <a href="#rag-tab" class="nav-item">7. RAG-Tab (Dokumente)</a>
+            <a href="#tools-tab" class="nav-item">8. Tools-Tab</a>
+            <a href="#tools-tab-81-modus-wählen" class="nav-item sub">8.1 Modus wählen</a>
+            <a href="#tools-tab-82-prompt-injection-schutz" class="nav-item sub">8.2 Prompt-Injection Schutz</a>
+            <a href="#tools-tab-83-erlaubter-ordner" class="nav-item sub">8.3 Erlaubter Ordner</a>
+            <a href="#tools-tab-84-projekt-analysieren" class="nav-item sub">8.4 Projekt analysieren</a>
+            <a href="#tools-tab-85-projekt-rag-nutzen" class="nav-item sub">8.5 Projekt-RAG nutzen</a>
+            <a href="#tools-tab-86-duckduckgo-websuche" class="nav-item sub">8.6 DuckDuckGo Websuche</a>
+            <a href="#tools-tab-87-projekt-vergessen" class="nav-item sub">8.7 Projekt vergessen</a>
+            <a href="#tools-tab-88-datei-tools" class="nav-item sub">8.8 Datei-Tools</a>
+            <a href="#tools-tab-89-projekt-tools" class="nav-item sub">8.9 Projekt-Tools</a>
+            <a href="#memory-tab" class="nav-item">9. Memory-Tab (Gedächtnis)</a>
+            <a href="#trend-tools" class="nav-item">10. Trend-Tools</a>
+            <a href="#info-tools" class="nav-item">11. Info-Tools</a>
+            <a href="#workflows" class="nav-item">12. Workflows (Anwendungsfälle)</a>
+            <a href="#glossar" class="nav-item">13. Glossar</a>
+            <a href="#faq" class="nav-item">14. FAQ (Häufige Fragen)</a>
+            <a href="#troubleshooting" class="nav-item">15. Troubleshooting</a>
+            <a href="#kontext-management" class="nav-item">16. Intelligentes Kontext-Management</a>
+            <a href="#neue-features" class="nav-item">17. Neue Features (April 2026)</a>
+            <a href="#mcp-server" class="nav-item">18. MCP-Server (Model Context Protocol)</a>
+            <a href="#mcp-server-181-was-ist-mcp" class="nav-item sub">18.1 Was ist MCP?</a>
+            <a href="#mcp-server-182-nutzung-mit-llamacpp-webui" class="nav-item sub">18.2 Nutzung mit llama.cpp WebUI</a>
+            <a href="#mcp-server-183-verfügbare-mcp-tools" class="nav-item sub">18.3 Verfügbare MCP-Tools</a>
+            <a href="#mcp-server-184-sicherheit" class="nav-item sub">18.4 Sicherheit</a>
+            <a href="#netzwerk-zugriff" class="nav-item">19. Netzwerk-Zugriff (LAN / iOS / Android)</a>
+            <a href="#mobile-optimierung" class="nav-item">20. Mobile-Optimierung</a>
+            <a href="#tavily-suche" class="nav-item">21. Tavily AI Suche</a>
+            <a href="#mermaid-diagramme" class="nav-item">22. Mermaid-Diagramme</a>
+            <a href="#self-learning-browser" class="nav-item">23. Self-Learning &amp; Browser-Erweiterungen</a>
+            <a href="#externe-mcp-server" class="nav-item">24. Externe MCP-Server</a>
+        </div>
+    </nav>
+
+    <main class="main">
+        <header class="doc-header">
+            <h1>Jarvis Edition – Benutzerhandbuch</h1>
+            <p class="subtitle">Vollständige Anleitung zur Nutzung deines lokalen KI-Assistenten</p>
+        </header>
+
+        <nav class="toc">
+            <h3>📑 Inhaltsverzeichnis</h3>
+            <ol style="list-style:none;padding-left:0">
+                <li><a href="#start">1. Überblick</a></li>
+                <li><a href="#installation">2. Installation</a></li>
+                <li><a href="#erste-schritte">3. Erste Schritte</a></li>
+                <li><a href="#chat">4. Chat-Funktionen</a></li>
+                <li><a href="#setup-tab">5. Setup-Dashboard 2.0</a></li>
+                <li><a href="#parameter-tab">6. Parameter-Tab</a></li>
+                <li><a href="#rag-tab">7. RAG-Tab (Dokumente)</a></li>
+                <li><a href="#tools-tab">8. Tools-Tab</a></li>
+                <li><a href="#memory-tab">9. Memory-Tab (Gedächtnis)</a></li>
+                <li><a href="#trend-tools">10. Trend-Tools</a></li>
+                <li><a href="#info-tools">11. Info-Tools</a></li>
+                <li><a href="#workflows">12. Workflows (Anwendungsfälle)</a></li>
+                <li><a href="#glossar">13. Glossar</a></li>
+                <li><a href="#faq">14. FAQ (Häufige Fragen)</a></li>
+                <li><a href="#troubleshooting">15. Troubleshooting</a></li>
+                <li><a href="#kontext-management">16. Intelligentes Kontext-Management</a></li>
+                <li><a href="#neue-features">17. Neue Features (April 2026)</a></li>
+                <li><a href="#mcp-server">18. MCP-Server (Model Context Protocol)</a></li>
+                <li><a href="#netzwerk-zugriff">19. Netzwerk-Zugriff (LAN / iOS / Android)</a></li>
+                <li><a href="#mobile-optimierung">20. Mobile-Optimierung</a></li>
+                <li><a href="#tavily-suche">21. Tavily AI Suche</a></li>
+                <li><a href="#mermaid-diagramme">22. Mermaid-Diagramme</a></li>
+                <li><a href="#self-learning-browser">23. Self-Learning &amp; Browser-Erweiterungen</a></li>
+                <li><a href="#externe-mcp-server">24. Externe MCP-Server</a></li>
+            </ol>
+        </nav>
+
+        <section id="start" class="section">
+            <h2>1. Überblick</h2>
+<p><strong>Jarvis Edition</strong> ist ein vollständig lokaler <strong>KI-Assistent</strong>, der auf deinem Computer läuft. Er kombiniert ein leistungsstarkes Sprachmodell mit Werkzeugen zur Dateiverarbeitung, Web-Recherche und Dokumentenanalyse.</p>
+<h3 id="start-hauptfunktionen">Hauptfunktionen</h3>
+<ul>
+<li><strong>LLM-Unterstützung:</strong> <strong>Qwen3</strong>, <strong>Gemma4</strong> und weitere GGUF-Modelle.</li>
+<li><strong>Tool Use:</strong> Das Modell kann Dateien lesen, schreiben und bearbeiten.</li>
+<li><strong>RAG:</strong> Dokumente hochladen und Fragen dazu stellen.</li>
+<li><strong>Projekt-Analyse:</strong> Automatische Framework-Erkennung und semantisches RAG-Chunking (<code>search_files</code>).</li>
+<li><strong>DuckDuckGo Websuche:</strong> Aktuelle Informationen im Internet suchen.</li>
+<li><strong>Intelligentes Kontext-Management:</strong> Historie-Komprimierung, Multi-Step Detection, Chat-Historie RAG.</li>
+<li><strong>Trend-Tools:</strong> YouTube, GitHub, Hacker News, Google Trends, Crypto.</li>
+<li><strong>Info-Tools:</strong> Wikipedia, Reddit, Wetter, IMDB, Nachrichten.</li>
+<li><strong>Langzeit-Gedächtnis:</strong> Persönliche Fakten merken.</li>
+</ul>
+<div class="box box-tip"><div class="box-title">💡 Gut zu wissen:</div><p>Alle Daten bleiben lokal auf deinem Rechner. Es werden <strong>keine Daten an externe Server gesendet</strong>. Du brauchst auch keine API-Keys für die Trend- und Info-Tools.</p></div>
+        </section>
+        <section id="installation" class="section">
+            <h2>2. Installation</h2>
+<h3 id="installation-21-systemanforderungen">2.1 Systemanforderungen</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Komponente</th>
+<th style="text-align: left;">Empfehlung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Betriebssystem</strong></td>
+<td style="text-align: left;">Linux (NVIDIA GPU mit CUDA), macOS, Windows</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Python</strong></td>
+<td style="text-align: left;">3.10+ (empfohlen 3.10-3.12)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>RAM</strong></td>
+<td style="text-align: left;">16 GB+ (für größere Modelle)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>VRAM</strong></td>
+<td style="text-align: left;">8 GB+ (NVIDIA GeForce/RTX mit CUDA)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>GPU</strong></td>
+<td style="text-align: left;">NVIDIA mit CUDA-Treiber (Linux/Windows) oder Metal (macOS); AMD alternativ mit Vulkan</td>
+</tr>
+</tbody>
+</table>
+<h3 id="installation-22-abhängigkeiten-installieren">2.2 Abhängigkeiten installieren</h3>
+<pre><code class="language-bash"># 1. Virtuelles Environment erstellen
+python3 -m venv venv
+source venv/bin/activate
+
+# 2. Abhängigkeiten installieren
+pip install --upgrade pip
+pip install -r requirements.txt
+
+# 3. Ollama für Embeddings (optional aber empfohlen)
+ollama serve &amp;
+ollama pull nomic-embed-text
+</code></pre>
+<h3 id="installation-23-llama-server-herunterladen">2.3 llama-server herunterladen</h3>
+<p>Lade <code>llama.cpp</code> herunter und kompiliere es, oder lade das fertige Binary herunter. Das Binary sollte im Pfad <code>/home/Downloads/llama.cpp/build/bin/llama-server</code> liegen.</p>
+<div class="box box-tip"><div class="box-title">💡 Tipp:</div><p>Mit dem Skript <code>start.sh</code> kannst du den Server automatisch starten:</p></div>
+<pre><code class="language-bash">./start.sh Qwen3.5-9B
+</code></pre>
+        </section>
+        <section id="erste-schritte" class="section">
+            <h2>3. Erste Schritte</h2>
+<h3 id="erste-schritte-31-app-starten">3.1 App starten</h3>
+<pre><code class="language-bash">source venv/bin/activate
+python3 server.py
+</code></pre>
+<p>Die App öffnet sich im Browser unter <code>http://127.0.0.1:7860</code>.</p>
+<h3 id="erste-schritte-32-modell-laden">3.2 Modell laden</h3>
+<p>Es gibt zwei Möglichkeiten:</p>
+<p><strong>Option A: Mit <code>start.sh</code></strong></p>
+<pre><code class="language-bash">./start.sh Qwen3.5-9B   # Qwen3.5 (Standard)
+./start.sh Qwen3-8B      # Qwen3
+./start.sh Llama-8B      # Llama 3.1
+</code></pre>
+<p><strong>Option B: Manuell in der App</strong>
+1.  Öffne den <strong>Setup-Tab</strong>.
+2.  Trage den Modell-Ordner ein: <code>/media/Modelle</code>.
+3.  Klicke auf 🔍 Scan.
+4.  Wähle ein Modell aus dem Dropdown.
+5.  Klicke auf 🚀 Server starten.</p>
+<p>⏱️ <strong>Geduld:</strong> Das Laden des Modells kann 60-120 Sekunden dauern, abhängig von der Modellgröße und deiner GPU. Der Fortschritt wird in der Status-Box angezeigt.</p>
+<h3 id="erste-schritte-33-erste-konversation">3.3 Erste Konversation</h3>
+<p>Gib eine Frage in das Chat-Feld ein und drücke Enter:
+<em>User:</em> Hallo, wer bist du?
+<em>Jarvis:</em> Ich bin Jarvis, dein lokaler KI-Assistent...</p>
+        </section>
+        <section id="chat" class="section">
+            <h2>4. Chat-Funktionen</h2>
+<h3 id="chat-41-chatverläufe-verwalten">4.1 Chatverläufe verwalten</h3>
+<p>In der linken Sidebar kannst du <strong>Chatverläufe</strong> verwalten:
+*   ➕ <strong>Neuer Chat</strong>: Leert den Chat und startet neu.
+*   🔄 <strong>Aktualisieren</strong>: Lädt die Liste der gespeicherten Chats neu.
+*   🗑️ <strong>Löschen</strong>: Löscht den ausgewählten Chat.
+*   Dropdown: Wähle einen gespeicherten Chat zum Laden.</p>
+<h3 id="chat-42-bilder-analysieren">4.2 Bilder analysieren</h3>
+<p>Du kannst Bilder an deine Nachrichten anhängen. Unter dem Chat-Feld befindet sich ein Bild-Upload-Bereich. Unterstützte Formate: <strong>JPEG, PNG, HEIC, AVIF, WEBP, TIFF</strong>.</p>
+<p><em>User:</em> [Bild] Was ist auf diesem Bild zu sehen?
+<em>Jarvis:</em> Auf dem Bild ist ein...</p>
+<h3 id="chat-43-text-vorlesen-lassen">4.3 Text vorlesen lassen</h3>
+<p>Aktiviere die Checkbox 🔊 <strong>Vorlesen</strong> und die Antwort wird automatisch vorgelesen (Linux: espeak, macOS: say).</p>
+<h3 id="chat-44-chat-exportieren">4.4 Chat exportieren</h3>
+<p>Klicke auf 📦 <strong>Export</strong>, um den aktuellen Chat als JSON-Datei herunterzuladen.</p>
+<h3 id="chat-45-direkter-tool-router-chat-kommandos">4.5 Direkter Tool-Router (Chat-Kommandos)</h3>
+<p>Bestimmte Kurzbefehle werden im Chat ohne Modell direkt ausgeführt:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Befehl</th>
+<th style="text-align: left;">Ausgeführtes Tool</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>list memory</code> / <code>merke: &lt;fakt&gt;</code></td>
+<td style="text-align: left;"><code>save_memory</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>search memory: &lt;query&gt;</code></td>
+<td style="text-align: left;"><code>search_memory</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>get memory: &lt;id&gt;</code></td>
+<td style="text-align: left;"><code>get_memory</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>delete memory: &lt;id&gt;</code></td>
+<td style="text-align: left;"><code>delete_memory</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>documents</code></td>
+<td style="text-align: left;"><code>list_documents</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>rag stats</code></td>
+<td style="text-align: left;"><code>rag_stats</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>status / jarvis status</code></td>
+<td style="text-align: left;"><code>jarvis_status</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>skills</code></td>
+<td style="text-align: left;"><code>list_skills</code></td>
+</tr>
+</tbody>
+</table>
+<div class="box box-tip"><div class="box-title">💡 Gut zu wissen:</div><p>Die Erkennung ist bewusst konservativ: Nur kurze Kommandos (<strong>max. 80 Zeichen</strong>) werden direkt geroutet – normale Sätze laufen wie gewohnt über das Modell. Exakte Tool-Namen (z.B. <code>list_memory</code>) werden ebenfalls direkt erkannt.</p></div>
+<h3 id="chat-46-token-monitoring-llamacpp">4.6 Token-Monitoring (<code>llama.cpp</code>)</h3>
+<p>In der linken Sidebar, unter den Chatverläufen, siehst du die <strong>Token-Boxen</strong>. Diese zeigen Echtzeit-Informationen während der Generierung:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Box</th>
+<th style="text-align: left;">Bedeutung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">🚀 <strong>Speed</strong></td>
+<td style="text-align: left;">Tokens pro Sekunde. Farbe: 🟢 ≥10/s, 🟡 5-10/s, 🔴 &lt;5/s</td>
+</tr>
+<tr>
+<td style="text-align: left;">📥 <strong>In</strong></td>
+<td style="text-align: left;">Input-Tokens (deine Frage + System-Prompt + Kontext)</td>
+</tr>
+<tr>
+<td style="text-align: left;">📤 <strong>Out</strong></td>
+<td style="text-align: left;">Output-Tokens (generierte Antwort)</td>
+</tr>
+<tr>
+<td style="text-align: left;">📊 <strong>Total</strong></td>
+<td style="text-align: left;">Gesamttokens für diese Anfrage</td>
+</tr>
+<tr>
+<td style="text-align: left;">⏱️ <strong>Zeit</strong></td>
+<td style="text-align: left;">Dauer der aktuellen Anfrage</td>
+</tr>
+<tr>
+<td style="text-align: left;">🕐 <strong>Gesamt</strong></td>
+<td style="text-align: left;">Kumulative Zeit aller Anfragen in dieser Session</td>
+</tr>
+<tr>
+<td style="text-align: left;">✏️ <strong>Modus</strong></td>
+<td style="text-align: left;">Aktueller Tool-Use-Modus: <code>edit</code> (schreiben erlaubt) oder <code>readonly</code></td>
+</tr>
+</tbody>
+</table>
+<div class="box box-tip"><div class="box-title">💡 Tipp:</div><p>Die Gesamtzeit wird in <code>config.json</code> gespeichert und bleibt auch nach App-Neustart erhalten.</p></div>
+<h3 id="chat-47-thinking-trennung">4.7 Thinking-Trennung</h3>
+<p>Modelle wie Qwen3.5 haben einen eingebauten Denkprozess. Dieser wird jetzt separat von der eigentlichen Antwort angezeigt:</p>
+<blockquote>
+<p>Antwort hier...
+<code>&lt;details&gt;&lt;summary&gt;🧠 Denkprozess (klicken zum Öffnen)&lt;/summary&gt;Der Denkprozess hier...&lt;/details&gt;</code></p>
+</blockquote>
+<p>Der Denkprozess ist standardmäßig eingeklappt. Du siehst sofort die Antwort und kannst den Denkprozess bei Bedarf aufklappen.</p>
+<h3 id="chat-48-tool-status">4.8 Tool-Status</h3>
+<p>Wenn das Modell ein <strong>Tool</strong> ausführt, erscheint eine gelbe Box in der Sidebar: <code>🔧 write_file läuft...</code>. Die Box pulsiert, um anzuzeigen, dass gerade gearbeitet wird. Sobald das Tool fertig ist, verschwindet die Box.</p>
+<div class="box box-tip"><div class="box-title">💡 Gut zu wissen:</div><p>Tool-Ausführungen können länger dauern (z.B. Dateien schreiben, Webseiten abrufen). Die <strong>Tool-Status-Box</strong> informiert dich darüber, dass das System nicht hängt, sondern arbeitet.</p></div>
+        </section>
+        <section id="setup-tab" class="section">
+            <h2>5. Setup-Dashboard 2.0</h2>
+<p>Das <strong>Setup-Tab</strong> wurde in Version 2.5 komplett überarbeitet und dient nun als zentrales Kontrollzentrum. Es ist in logische Funktionskarten (Cards) unterteilt.</p>
+<h3 id="setup-tab-ℹ-live-überwachung">ℹ️ Live-Überwachung</h3>
+<p>Rechts neben der Server-Verbindung findest du das neue <strong>Server-Log</strong>. Es zeigt dir in Echtzeit die echten Ausgaben des <code>llama-server</code> an. Du siehst sofort, wenn Layer geladen werden oder Speicherprobleme auftreten.</p>
+<h3 id="setup-tab-51-die-dashboard-karten">5.1 Die Dashboard-Karten</h3>
+<ul>
+<li><strong>Server-Verbindung:</strong> Status und manuelle Verbindung via IP (Standard: <code>127.0.0.1</code>).</li>
+<li><strong>Modell-Auswahl:</strong> Ordner scannen, Modell wählen und Start/Stop Steuerung.</li>
+<li><strong>Basis-Parameter:</strong> Einstellung von Kontext-Größe (bis 128k), GPU-Layern und Threads.</li>
+<li><strong>Speicher-Optimierung:</strong> <strong>KV-Cache Komprimierung</strong> (<code>q4_0</code> spart ~72% VRAM) und Flash Attention.</li>
+<li><strong>Beschleunigung (MTP):</strong> Der Turbo-Modus für Multi-Token Prediction Modelle.</li>
+</ul>
+<h3 id="setup-tab-52-multi-token-prediction-mtp">5.2 Multi-Token Prediction (MTP)</h3>
+<p>MTP ist eine moderne Technik, bei der das Modell mehrere Token gleichzeitig vorhersagt.
+*   Aktiviere den Haken <strong>Multi-Token Prediction</strong>.
+*   Wähle die Anzahl der Draft Tokens (Empfehlung: 4).
+*   Starte ein kompatibles MTP-Modell.</p>
+<h4>Batch &amp; Ubatch</h4>
+<p>In der MTP-Card kannst du zusätzlich <strong>Batch Size</strong> und <strong>Ubatch Size</strong> einstellen (Standard: 512 / 64, in 64er-Schritten). Diese Werte werden an den <code>llama-server</code> als <code>-b</code> und <code>-ub</code> übergeben:
+*   <strong>Batch Size (<code>-b</code>):</strong> Wie viele Tokens der Server in einem Durchlauf verarbeitet. Höhere Werte erhöhen den Durchsatz, aber auch den VRAM-Verbrauch.
+*   <strong>Ubatch Size (<code>-ub</code>):</strong> Micro-Batch – die effektive Verarbeitungsmenge pro Schritt. Muss ein Teiler der Batch Size sein.</p>
+<div class="box box-tip"><div class="box-title">💡 Persistenz:</div><p>Die Werte werden in <code>config.json</code> gespeichert und beim nächsten Server-Start automatisch übernommen.</p></div>
+<h3 id="setup-tab-53-persistenter-workspace">5.3 Persistenter Workspace</h3>
+<p>Der gewählte Modell-Ordner und der Workspace bleiben nun dauerhaft gespeichert. Relative Dateinamen (wie <code>index.html</code>) werden automatisch im Workspace gesucht. Änderungen in der <strong>Jarvis-UI</strong> werden sofort vom <strong>MCP-Server</strong> (<code>llama.cpp</code>) übernommen.</p>
+<p>⚖️ <strong>Der Hardware "Sweet Spot" (Stabilität)</strong>
+Wenn du große Modelle (<strong>12B+</strong>) auf einer 8GB Karte nutzt, kann der VRAM bei langen Chats vollaufen und zu Verbindungsabbrüchen führen.
+*   <strong>Das Problem:</strong> NGL 99 zwingt alles in den VRAM. Ist dieser voll, stürzt der Server ab.
+*   <strong>Die Lösung:</strong> Reduziere die <strong>GPU-Layer auf 60-80</strong>. Jarvis nutzt dann dein System-RAM als Puffer.
+*   <strong>Ergebnis:</strong> Das Modell wird zwar etwas langsamer, wenn der VRAM voll ist, aber es bleibt absolut stabil und bricht den Chat nicht mehr ab.</p>
+        </section>
+        <section id="parameter-tab" class="section">
+            <h2>6. Parameter-Tab</h2>
+<p>Hier kannst du die Generierungsparameter anpassen.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Parameter</th>
+<th style="text-align: left;">Bereich</th>
+<th style="text-align: left;">Beschreibung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Temperature</strong></td>
+<td style="text-align: left;">0.1 - 2.0</td>
+<td style="text-align: left;">Kreativität der Antworten. Niedrig = deterministisch, Hoch = kreativ</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Max Tokens</strong></td>
+<td style="text-align: left;">256 - 262144</td>
+<td style="text-align: left;">Maximale Länge der Antwort. Standard: 16384</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Context</strong></td>
+<td style="text-align: left;">1024 - 131072</td>
+<td style="text-align: left;">Kontextfenster-Größe (wie viel Text das Modell "sehen" kann). Standard: 32768</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Repeat Penalty</strong></td>
+<td style="text-align: left;">0.8 - 1.5</td>
+<td style="text-align: left;">Bestraft Wiederholungen. Höher = weniger Wiederholungen. Standard: 1.0</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Top P</strong></td>
+<td style="text-align: left;">0.0 - 1.0</td>
+<td style="text-align: left;">Nucleus Sampling. Niedriger = fokussierter, Höher = vielfältiger. Standard: 0.9</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Top K</strong></td>
+<td style="text-align: left;">0 - 100</td>
+<td style="text-align: left;">Anzahl der Token die betrachtet werden. 0=Alle, 40=Standard, 100=Mehr Vielfalt</td>
+</tr>
+</tbody>
+</table>
+<h3 id="parameter-tab-presets">Presets</h3>
+<p>Wähle ein Preset aus dem Dropdown für schnelle Voreinstellungen:
+*   <strong>Standard Assistent</strong>: Ausgewogene Einstellungen
+*   <strong>Dokumenten-Profi</strong>: Optimiert für Dokumentenanalyse
+*   <strong>Coder</strong>: Optimiert für Programmieraufgaben
+*   <strong>Kurz &amp; Knapp</strong>: Kurze, präzise Antworten</p>
+<h3 id="parameter-tab-kv-cache-komprimierung">KV-Cache Komprimierung</h3>
+<p>Im Setup-Tab kannst du die <strong>KV-Cache Komprimierung</strong> aktivieren, um VRAM zu sparen:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Cache-Typ</th>
+<th style="text-align: left;">Kompression</th>
+<th style="text-align: left;">VRAM-Ersparnis</th>
+<th style="text-align: left;">Qualität</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">f16 (Standard)</td>
+<td style="text-align: left;">1×</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">100%</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>q4_0 (Empfohlen)</strong></td>
+<td style="text-align: left;"><strong>3.56×</strong></td>
+<td style="text-align: left;"><strong>~72%</strong></td>
+<td style="text-align: left;"><strong>~99%</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">q4_1</td>
+<td style="text-align: left;">3.88×</td>
+<td style="text-align: left;">~74%</td>
+<td style="text-align: left;">~99%</td>
+</tr>
+<tr>
+<td style="text-align: left;">iq4_nl</td>
+<td style="text-align: left;">3.44×</td>
+<td style="text-align: left;">~71%</td>
+<td style="text-align: left;">~99%</td>
+</tr>
+<tr>
+<td style="text-align: left;">q5_0</td>
+<td style="text-align: left;">4.33×</td>
+<td style="text-align: left;">~77%</td>
+<td style="text-align: left;">~99.5%</td>
+</tr>
+</tbody>
+</table>
+<div class="box box-warning"><div class="box-title">⚠️ Flash Attention:</div><p>Mit NVIDIA CUDA wird Flash Attention unterstützt. Bei einem Vulkan-Build (AMD) funktioniert es <strong>NICHT</strong> – bei Timeout beim Modell-Laden dann Flash Attention deaktivieren.</p></div>
+        </section>
+        <section id="rag-tab" class="section">
+            <h2>7. RAG-Tab (Dokumente)</h2>
+<p><strong>RAG (Retrieval-Augmented Generation)</strong> ermöglicht es, Dokumente hochzuladen und Fragen dazu zu stellen.</p>
+<h3 id="rag-tab-71-dokument-hochladen">7.1 Dokument hochladen</h3>
+<p>Wechsle zum RAG-Tab. Ziehe eine Datei in den Upload-Bereich oder klicke zum Durchsuchen. Unterstützte Formate: <strong>PDF, TXT, MD, DOCX</strong>. Das Dokument wird in Chunks zerlegt und in <strong>ChromaDB</strong> gespeichert.</p>
+<h3 id="rag-tab-72-web-url-einspeisen">7.2 Web-URL einspeisen</h3>
+<p>Trage eine URL ein (z.B. <code>https://example.com</code>). Klicke auf 🌐 Laden. Der Inhalt wird heruntergeladen und indexiert.</p>
+<h3 id="rag-tab-73-fragen-stellen">7.3 Fragen stellen</h3>
+<p>Nach dem Hochladen kannst du im Chat Fragen zum Dokument stellen. Das Modell nutzt den <strong>RAG-Kontext</strong> automatisch.</p>
+<p><em>User:</em> Was sind die Hauptpunkte des Dokuments?
+<em>Jarvis:</em> Basierend auf dem Dokument sind die Hauptpunkte...</p>
+<h3 id="rag-tab-74-debug-tools">7.4 Debug-Tools</h3>
+<p>Im RAG-Tab findest du auch Debug-Tools:
+*   <code>list_documents</code>: Zeigt alle gespeicherten Dokumente.
+*   <code>inspect_document</code>: Zeigt Chunks eines Dokuments.
+*   <code>query_rag_debug</code>: Debug: Was findet <strong>RAG</strong> für eine Frage?
+*   <code>rag_stats</code>: Statistiken (Anzahl Dokumente, Chunks).</p>
+        </section>
+        <section id="tools-tab" class="section">
+            <h2>8. Tools-Tab</h2>
+<p>Der <strong>Tools-Tab</strong> ermöglicht erweiterte Funktionen wie Dateiverarbeitung und Projektanalyse.</p>
+<h3 id="tools-tab-81-modus-wählen">8.1 Modus wählen</h3>
+<ul>
+<li><code>read_only</code>: Nur Dateien lesen, keine Änderungen.</li>
+<li><code>edit</code>: Dateien lesen <strong>UND</strong> schreiben/bearbeiten.</li>
+</ul>
+<div class="box box-warning"><div class="box-title">⚠️ Achtung:</div><p>Im <code>edit</code>-Modus kann das Modell Dateien erstellen, ändern und löschen. Jarvis hat jedoch einen integrierten <strong>Prompt-Injection Schutz</strong>.</p></div>
+<h3 id="tools-tab-82-prompt-injection-schutz">8.2 Prompt-Injection Schutz</h3>
+<p>Jarvis verfügt über einen integrierten Schutz gegen schädliche Prompts:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Kategorie</th>
+<th style="text-align: left;">Blockierte Befehle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Dateisystem</strong></td>
+<td style="text-align: left;"><code>rm -rf /</code>, <code>dd of=/dev/sda</code>, <code>shred</code>, <code>mkfs</code>, <code>format</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Netzwerk</strong></td>
+<td style="text-align: left;"><code>ssh user@host</code>, <code>nc -e /bin/sh</code>, <code>wget (extern)</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Privilege Escalation</strong></td>
+<td style="text-align: left;"><code>sudo rm</code>, <code>chmod 777</code>, <code>chown root:</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Path Traversal</strong></td>
+<td style="text-align: left;"><code>../../../etc/passwd</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Shell-Injection</strong></td>
+<td style="text-align: left;"><code>; rm -rf</code>, <code>| sh</code>, <code>&amp;&amp; rm</code></td>
+</tr>
+</tbody>
+</table>
+<p>Blockierte Events werden in <code>security.log</code> protokolliert.</p>
+<h3 id="tools-tab-83-erlaubter-ordner">8.3 Erlaubter Ordner</h3>
+<p>Aus Sicherheitsgründen kann das Modell nur auf Dateien in einem festgelegten Ordner zugreifen. Trage den Pfad ein (z.B. <code>/home/Dokumente</code>) und klicke auf ✓ Setzen.</p>
+<h3 id="tools-tab-84-projekt-analysieren">8.4 Projekt analysieren</h3>
+<p>Jarvis kann beliebige Software-Projekte automatisch verstehen. Gib den Projektpfad ein (z.B. <code>/home/Projekt</code>) und klicke auf 🔍 Analysieren. Jarvis erkennt automatisch:
+*   Frameworks (<strong>FastAPI</strong>, <strong>React</strong>, <strong>Flask</strong>, etc.)
+*   Sprachen (<strong>Python</strong>, <strong>JavaScript</strong>, <strong>TypeScript</strong>, <strong>HTML</strong>)
+*   Abhängigkeiten und Imports
+*   Hauptdateien und Konfiguration</p>
+<p>Klicke auf 🧠 In RAG laden für semantische Suche.</p>
+<h3 id="tools-tab-85-projekt-rag-nutzen">8.5 Projekt-RAG nutzen</h3>
+<p>Nach dem Laden in RAG kannst du projektbezogene Fragen stellen:
+<em>User:</em> Erkläre die Projektstruktur
+<em>User:</em> Was macht <code>generate_chat</code>?</p>
+<div class="box box-tip"><div class="box-title">💡 Tipp:</div><p>Wichtig: Deaktiviere die <strong>DuckDuckGo-Checkbox</strong> für Projekt-Fragen! Siehe Abschnitt 8.6.</p></div>
+<h3 id="tools-tab-86-duckduckgo-websuche">8.6 DuckDuckGo Websuche</h3>
+<p>Im Tools-Tab findest du die <strong>DuckDuckGo-Checkbox</strong>:
+*   ☑️ <strong>AN</strong>: Allgemeine Fragen (Wetter, News, Trends, aktuelle Infos).
+*   ☐ <strong>AUS</strong>: Projektbezogene Fragen (Codestruktur, Funktionen, Bugs).</p>
+<h3 id="tools-tab-87-projekt-vergessen">8.7 Projekt vergessen</h3>
+<p>Klicke auf 🗑️ <strong>Projekt vergessen</strong>, um den Projekt-RAG zu löschen und mit einem neuen Projekt zu starten.</p>
+<h3 id="tools-tab-88-datei-tools">8.8 Datei-Tools</h3>
+<p>Das Modell kann verschiedene Dateioperationen durchführen. Diese werden automatisch via Tool-Calling aufgerufen.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Tool</th>
+<th style="text-align: left;">Beschreibung</th>
+<th style="text-align: left;">Modus</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>read_file</code></td>
+<td style="text-align: left;">Datei lesen (max 2000 Zeichen)</td>
+<td style="text-align: left;">readonly, edit</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>read_file_full</code></td>
+<td style="text-align: left;">Datei komplett lesen (bis 50000 Zeichen)</td>
+<td style="text-align: left;">readonly, edit</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>write_file</code></td>
+<td style="text-align: left;">Neue Datei erstellen / Datei schreiben</td>
+<td style="text-align: left;">edit</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>append_to_file</code></td>
+<td style="text-align: left;">Content am Ende einer Datei anfügen</td>
+<td style="text-align: left;">edit</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>patch_file</code></td>
+<td style="text-align: left;">Text ersetzen / Zeilen ändern</td>
+<td style="text-align: left;">edit</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>delete_file</code></td>
+<td style="text-align: left;">Datei löschen (mit Backup)</td>
+<td style="text-align: left;">edit</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>list_directory</code></td>
+<td style="text-align: left;">Verzeichnis-Inhalt auflisten</td>
+<td style="text-align: left;">readonly, edit</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>create_directory</code></td>
+<td style="text-align: left;">Neues Verzeichnis erstellen</td>
+<td style="text-align: left;">edit</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>get_file_info</code></td>
+<td style="text-align: left;">Datei-Informationen abrufen</td>
+<td style="text-align: left;">readonly, edit</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>grep</code></td>
+<td style="text-align: left;">Dateien nach Regex durchsuchen (rekursiv, mit Zeilennummern)</td>
+<td style="text-align: left;">readonly, edit</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>search_files</code></td>
+<td style="text-align: left;">Dateien nach Textmuster durchsuchen</td>
+<td style="text-align: left;">readonly, edit</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>scan_folder</code></td>
+<td style="text-align: left;">Ordner scannen &amp; Projekt-Analyse</td>
+<td style="text-align: left;">readonly, edit</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tools-tab-89-projekt-tools">8.9 Projekt-Tools</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Tool</th>
+<th style="text-align: left;">Beschreibung</th>
+<th style="text-align: left;">Modus</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>analyze_project</code></td>
+<td style="text-align: left;">Projekt analysieren (Framework, Sprachen, Abhängigkeiten)</td>
+<td style="text-align: left;">readonly</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>add_project_to_rag</code></td>
+<td style="text-align: left;">Projekt in RAG für semantische Suche laden</td>
+<td style="text-align: left;">readonly</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>clear_project_rag</code></td>
+<td style="text-align: left;">Projekt-RAG löschen</td>
+<td style="text-align: left;">readonly</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>list_documents</code></td>
+<td style="text-align: left;">Alle RAG-Dokumente mit Chunk-Zahlen auflisten</td>
+<td style="text-align: left;">readonly</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>inspect_document</code></td>
+<td style="text-align: left;">Alle Chunks eines Dokuments anzeigen</td>
+<td style="text-align: left;">readonly</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>query_rag_debug</code></td>
+<td style="text-align: left;">RAG-Debug: Top-N Chunks vor der Nutzung anzeigen</td>
+<td style="text-align: left;">readonly</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>rag_stats</code></td>
+<td style="text-align: left;">RAG-Statistiken (Dokumente, Chunks, Größe)</td>
+<td style="text-align: left;">readonly</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Beispiele für Datei-Operationen</strong>
+<em>User:</em> Lies die Datei <code>/home/test.py</code> $\rightarrow$ Modell nutzt <code>read_file</code>
+<em>User:</em> Erstelle eine Datei <code>hello.txt</code> mit "Hallo Welt" $\rightarrow$ Modell nutzt <code>write_file</code>
+<em>User:</em> Ersetze in <code>test.py</code> alle "foo" durch "bar" $\rightarrow$ Modell nutzt <code>patch_file</code></p>
+        </section>
+        <section id="memory-tab" class="section">
+            <h2>9. Memory-Tab (Gedächtnis)</h2>
+<p>Das <strong>Langzeit-Gedächtnis</strong> speichert wichtige Fakten dauerhaft.</p>
+<h3 id="memory-tab-91-fakten-speichern">9.1 Fakten speichern</h3>
+<p>Trage einen Fakt ein (z.B. "Mein Name ist Max"). Wähle die Wichtigkeit: <strong>LOW, NORMAL, HIGH</strong>. Klicke auf 💾 Merken.</p>
+<h3 id="memory-tab-92-erinnerungen-abrufen">9.2 Erinnerungen abrufen</h3>
+<p>Trage einen Suchbegriff ein und klicke auf 🔍. Passende Erinnerungen werden angezeigt.</p>
+<h3 id="memory-tab-93-ram-warmup">9.3 RAM-Warmup</h3>
+<p>Klicke auf 🚀 <strong>RAM Warmup</strong>, um alle Vektoren in den RAM zu laden für maximale Geschwindigkeit.</p>
+<h3 id="memory-tab-94-automatische-erinnerung">9.4 Automatische Erinnerung</h3>
+<p>Du kannst dem Modell auch im Chat sagen, dass es sich etwas merken soll:
+<em>User:</em> Merke dir, dass mein Lieblingsfilm Interstellar ist
+<em>Jarvis:</em> Ich habe es mir gemerkt! Dein Lieblingsfilm ist Interstellar.</p>
+<h3 id="memory-tab-95-erinnerungen-löschen">9.5 Erinnerungen löschen</h3>
+<ol>
+<li>Verwende <code>list_memory</code> um alle Erinnerungen mit IDs anzuzeigen.</li>
+<li>Finde die ID der Erinnerung, die du löschen möchtest.</li>
+<li>Verwende <code>delete_memory</code> mit der entsprechenden ID.</li>
+</ol>
+<p><em>User:</em> Liste meine Erinnerungen auf
+<em>Assistant:</em> 1. ID: <code>mem_abc123</code> - Mein Name ist Max
+2. ID: <code>mem_def456</code> - Ich mag Kaffee
+<em>User:</em> Lösche die Erinnerung <code>mem_abc123</code>
+<em>Assistant:</em> ✓ Erinnerung gelöscht: <code>mem_abc123</code></p>
+<p><strong>Verfügbare Memory-Tools:</strong>
+*   <code>save_memory</code>: Fakt speichern (Wichtigkeit: low, normal, high)
+*   <code>search_memory</code>: Erinnerungen durchsuchen
+*   <code>list_memory</code>: Alle Erinnerungen mit IDs auflisten
+*   <code>get_memory</code>: Einzelne Erinnerung per ID abrufen
+*   <code>delete_memory</code>: Bestimmte Erinnerung löschen</p>
+<p>⚡ <strong>Direkt im Chat:</strong> Diese Tools lassen sich auch als Chat-Kommandos nutzen: <code>list memory</code>, <code>merke: &lt;fakt&gt;</code>, <code>search memory: &lt;query&gt;</code>, <code>get memory: &lt;id&gt;</code> oder <code>delete memory: &lt;id&gt;</code> – siehe Abschnitt 4.5.</p>
+        </section>
+        <section id="trend-tools" class="section">
+            <h2>10. Trend-Tools</h2>
+<p>Jarvis kann aktuelle Trends aus verschiedenen Quellen abrufen. Alle Tools sind kostenlos und erfordern keine API-Keys.</p>
+<ul>
+<li><strong>YouTube Trending:</strong> <em>User:</em> Was ist gerade auf YouTube trending? $\rightarrow$ Modell nutzt <code>youtube_trending</code>.</li>
+<li><strong>GitHub Trending:</strong> <em>User:</em> Zeig mir die Top-Repositories für Python $\rightarrow$ Modell nutzt <code>github_trending(language="python")</code>.</li>
+<li><strong>Hacker News:</strong> <em>User:</em> Was sind die aktuellen Hacker News? $\rightarrow$ Modell nutzt <code>hackernews_trending()</code>.</li>
+<li><strong>Google Trends:</strong> <em>User:</em> Vergleiche die Suchtrends für Apple und Tesla $\rightarrow$ Modell nutzt <code>google_trends(keywords="Apple,Tesla")</code>.</li>
+<li><strong>Crypto:</strong> <em>User:</em> Was sind die Top 5 Kryptowährungen? $\rightarrow$ Modell nutzt <code>crypto_trending(limit=5)</code>.</li>
+</ul>
+        </section>
+        <section id="info-tools" class="section">
+            <h2>11. Info-Tools</h2>
+<p>Zusätzliche Informationsquellen:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Tool</th>
+<th style="text-align: left;">Beschreibung</th>
+<th style="text-align: left;">Beispiel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>reddit_trending</code></td>
+<td style="text-align: left;">Beliebte Reddit Posts</td>
+<td style="text-align: left;">Zeig Posts von r/programming</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>wikipedia_search</code></td>
+<td style="text-align: left;">Wikipedia Artikel suchen</td>
+<td style="text-align: left;">Was sagt Wikipedia über München?</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>weather</code></td>
+<td style="text-align: left;">Wetter inkl. Prognose</td>
+<td style="text-align: left;">Wie wird das Wetter in Berlin?</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>imdb_search</code></td>
+<td style="text-align: left;">Filme/Serien auf IMDB</td>
+<td style="text-align: left;">Suche Action-Filme auf IMDB</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>news_headlines</code></td>
+<td style="text-align: left;">Aktuelle Nachrichten</td>
+<td style="text-align: left;">Was gibt es Neues bei der Tagesschau?</td>
+</tr>
+</tbody>
+</table>
+        </section>
+        <section id="workflows" class="section">
+            <h2>12. Workflows (Anwendungsfälle)</h2>
+<p>Jarvis kann komplexe Aufgaben durch eine Abfolge von Schritten lösen:</p>
+<h3 id="workflows-code-debuggen">Code debuggen</h3>
+<ol>
+<li>Scanne den Projekt-Ordner im Tools-Tab.</li>
+<li>Setze den Modus auf <strong>"edit"</strong>.</li>
+<li>Frage: "Analysiere das Projekt in <code>/pfad/</code> und finde Fehler".</li>
+<li>Jarvis liest die Dateien und identifiziert Probleme.</li>
+<li>Frage: "Behebe den Fehler in <code>test.py</code>".</li>
+<li>Jarvis wendet den Fix an.</li>
+</ol>
+<h3 id="workflows-dokument-analysieren">Dokument analysieren</h3>
+<ol>
+<li>Lade das Dokument im RAG-Tab hoch (PDF, TXT, MD).</li>
+<li>Wechsle zum Chat-Tab.</li>
+<li>Frage: "Was sind die Hauptpunkte dieses Dokuments?".</li>
+<li>Jarvis analysiert und fasst zusammen.</li>
+<li>Folgefragen möglich: "Erkläre Punkt 3 genauer".</li>
+</ol>
+<h3 id="workflows-datei-erstellen">Datei erstellen</h3>
+<ol>
+<li>Setze Modus auf <strong>"edit"</strong> im Tools-Tab.</li>
+<li>Setze erlaubten Ordner auf <code>/home/Dokumente</code>.</li>
+<li>Frage: "Erstelle eine <code>index.html</code> mit Hello World".</li>
+<li>Jarvis erstellt die Datei mit <code>write_file</code>.</li>
+<li>Bestätigung: "✅ Datei gespeichert".</li>
+</ol>
+<h3 id="workflows-web-recherche">Web-Recherche</h3>
+<ol>
+<li>Frage: "Was sind die neuesten Nachrichten?"</li>
+<li>Jarvis nutzt das <strong><code>news_headlines</code> Tool</strong>.</li>
+<li>Jarvis fasst die Ergebnisse zusammen.</li>
+<li>Optional: "Speichere als Tabelle".</li>
+</ol>
+<h3 id="workflows-persönliche-daten-merken">Persönliche Daten merken</h3>
+<ol>
+<li>Im Chat: "Merke dir, dass mein Name Max ist".</li>
+<li>Jarvis speichert im <strong>Langzeit-Gedächtnis</strong>.</li>
+<li>Später: "Wer bin ich?" $\rightarrow$ Jarvis antwortet: "Du bist Max".</li>
+</ol>
+<h3 id="workflows-projekt-analysieren-code-verstehen">Projekt analysieren &amp; Code verstehen</h3>
+<ol>
+<li>Wechsle zum Tools-Tab.</li>
+<li>Gib den Projektpfad ein.</li>
+<li>Klicke auf 🔍 <strong>Analysieren</strong>.</li>
+<li>Klicke auf 🧠 <strong>In RAG laden</strong>.</li>
+<li>Wechsle zum Chat-Tab.</li>
+<li>Frage: "Erkläre die Projektstruktur".</li>
+<li><strong>Wichtig:</strong> Deaktiviere die DuckDuckGo-Checkbox für weitere Fragen!</li>
+</ol>
+        </section>
+        <section id="glossar" class="section">
+            <h2>13. Glossar</h2>
+<ul>
+<li><strong>GGUF (GPT-Generated Unified Format):</strong> Ein Dateiformat für quantisierte Sprachmodelle. GGUF-Dateien können direkt von <code>llama.cpp</code> geladen werden und enthalten das komplette Modell.</li>
+<li><strong>RAG (Retrieval-Augmented Generation):</strong> Eine Technik, bei der ein LLM durch externe Datenquellen ergänzt wird. Dokumente werden in Vektoren zerlegt und bei Fragen ähnlichste Textstellen als Kontext hinzugefügt.</li>
+<li><strong>ChromaDB:</strong> Eine <strong>Vektordatenbank</strong>, die für RAG verwendet wird. Sie speichert Dokument-Embeddings und ermöglicht schnelle Ähnlichkeitssuche.</li>
+<li><strong>llama-server:</strong> Der HTTP-Server von <code>llama.cpp</code>, der Modelle inference-fähig macht. Die Jarvis-App kommuniziert via REST-API mit ihm.</li>
+<li><strong>Token:</strong> Die kleinste Verarbeitungseinheit für LLMs. Ein Token entspricht etwa 0.75 Wörtern im Durchschnitt. Die Gesamtlänge wird in Tokens gemessen (Input + Output).</li>
+<li><strong>Tool Use / Function Calling:</strong> Die Fähigkeit eines LLMs, externe Werkzeuge aufzurufen. Jarvis kann z.B. Dateien lesen/schreiben, Webseiten abrufen oder das Wetter abfragen.</li>
+<li><strong>Embedding:</strong> Numerische Repräsentation von Text. Ähnliche Texte haben ähnliche Embeddings. Diese werden für Ähnlichkeitssuche in der Vektordatenbank verwendet.</li>
+<li><strong>Temperature:</strong> Ein Parameter, der die "Kreativität" der Antwort steuert. Niedrige Werte (0.0-0.3) = deterministisch, hohe Werte (0.7-1.0) = kreativ/überraschend.</li>
+<li><strong>Context Window:</strong> Die maximale Anzahl an Tokens, die ein Modell "sehen" kann. Bei 4096 Tokens kann das Modell 3000-4000 Wörter verarbeiten.</li>
+<li><strong>Projekt-RAG:</strong> Ein spezieller RAG-Index für Software-Projekte. Nach dem Laden werden alle Dateien semantisch indexiert. Bei Fragen zum Code werden automatisch relevante Stellen gefunden.</li>
+<li><strong>Semantisches Chunking:</strong> Das Aufteilen von Code in logische Einheiten (Funktionen, Klassen). Statt random Chunks werden Code-Blöcke zusammengehalten für bessere Kontext-Erkennung.</li>
+<li><strong>Historie-Komprimierung:</strong> Automatische Optimierung der Chat-Historie bei 85% Token-Nutzung. Die Historie wird zusammengefasst, wobei wichtige Tool-Results und die aktuelle Frage erhalten bleiben.</li>
+<li><strong>Multi-Step Detection:</strong> Automatische Erkennung unvollständiger Aufgaben nach Tool-Ausführungen. Jarvis prüft nach jedem Tool, ob die ursprüngliche Aufgabe noch nicht abgeschlossen ist und führt sie automatisch fort.</li>
+<li><strong>Chat-Historie RAG:</strong> Projekt-basierte Speicherung der Konversationshistorie in ChromaDB. Ermöglicht semantische Suche in alten Gesprächen und unbegrenzte Kontexthistorie ohne Token-Limit.</li>
+<li><strong>MCP (Model Context Protocol):</strong> Ein offenes Protokoll von Anthropic, das KI-Anwendungen mit externen Tools und Datenquellen verbindet. Jarvis fungiert als MCP-Server und stellt seine <strong>21 Tools</strong> (Datei, Web, Trends, Info) für andere AI-Apps wie <code>llama.cpp</code> WebUI bereit.</li>
+</ul>
+        </section>
+        <section id="faq" class="section">
+            <h2>14. FAQ (Häufige Fragen)</h2>
+<p><strong>Brauche ich eine Internetverbindung?</strong>
+Nein. Alle Funktionen laufen lokal. Die Trend- und Info-Tools greifen zwar auf Webseiten zu, aber das Modell selbst und alle Daten bleiben auf deinem Rechner.</p>
+<p><strong>Welches Modell soll ich verwenden?</strong>
+Für die besten Ergebnisse empfehlen wir Modelle im <strong>Q4_K_M</strong> oder <strong>Q5_K_M</strong> Quantisierungsbereich. Qwen3.5-9B bietet gute Balance zwischen Qualität und Geschwindigkeit.</p>
+<p><strong>Warum ist das Modell so langsam?</strong>
+Mögliche Ursachen:
+*   GPU nicht aktiv (Prüfe mit <code>nvidia-smi</code> oder <code>gpustat</code>).
+*   Modell zu groß für VRAM (Reduziere Kontextgröße).
+*   CPU-Limit erreicht (Reduziere Threads).</p>
+<p><strong>Kann ich eigene Daten hochladen?</strong>
+Ja! Nutze den <strong>RAG-Tab</strong> für Dokumente (PDF, TXT, MD, DOCX) oder Web-URLs. Diese werden lokal indexiert.</p>
+<p><strong>Wie sicher ist Jarvis?</strong>
+Alle Daten bleiben lokal. Der erlaubte Ordner begrenzt den Dateizugriff. Im <code>read_only</code>-Modus können keine Dateien geändert werden. Backups werden automatisch in <code>.backups/</code> erstellt.</p>
+        </section>
+        <section id="troubleshooting" class="section">
+            <h2>15. Troubleshooting</h2>
+<h3 id="troubleshooting-server-startet-nicht">Server startet nicht</h3>
+<p><strong>Mögliche Ursachen:</strong>
+*   Port 8080 bereits belegt $\rightarrow$ Server stoppen oder anderen Port wählen.
+*   Modell-Datei nicht gefunden $\rightarrow$ Pfad prüfen.
+*   VRAM voll $\rightarrow$ Mit kleinerem Modell oder weniger Context versuchen.</p>
+<h3 id="troubleshooting-token-box-zeigt-00s">Token-Box zeigt 0.0/s</h3>
+<p>Das bedeutet, dass die Generierung noch nicht gestartet wurde oder der Server nicht erreichbar ist. Prüfe:
+1.  Ist der Server gestartet?
+2.  Stimmt die Server-URL?
+3.  Ist das Modell geladen?</p>
+<h3 id="troubleshooting-modell-antwortet-nicht-auf-tool-calls">Modell antwortet nicht auf Tool-Calls</h3>
+<p>Stelle sicher, dass:
+*   Der Modus auf <strong>"edit"</strong> gesetzt ist (für Schreib-Operationen).
+*   Der erlaubte Ordner korrekt konfiguriert ist.
+*   Die Datei im erlaubten Ordner liegt.</p>
+<h3 id="troubleshooting-rag-findet-keine-dokumente">RAG findet keine Dokumente</h3>
+<p>Prüfe im RAG-Tab:
+*   Ist das Dokument hochgeladen? (Nutze <code>list_documents</code>).
+*   Sind die Stats korrekt? (Nutze <code>rag_stats</code>).
+*   Ist <strong>Ollama</strong> mit <code>nomic-embed-text</code> gestartet?</p>
+<h3 id="troubleshooting-app-startet-nicht">App startet nicht</h3>
+<pre><code class="language-bash"># Prüfe Python-Version
+python3 --version  # Sollte 3.10+ sein
+
+# Prüfe virtuelle Umgebung
+source venv/bin/activate
+pip list  # Zeigt installierte Pakete
+
+# Fehlende Pakete installieren
+pip install -r requirements.txt
+</code></pre>
+        </section>
+        <section id="kontext-management" class="section">
+            <h2>16. Intelligentes Kontext-Management</h2>
+<p>Jarvis verfügt über ein intelligentes Kontext-Management-System, das automatisch die Konversation optimiert, um lange Gespräche effizient zu verarbeiten.</p>
+<h3 id="kontext-management-161-historie-komprimierung">16.1 Historie-Komprimierung</h3>
+<p>Wenn der Token-Verbrauch <strong>85%</strong> des Limits überschreitet, wird die Historie automatisch komprimiert:
+*   System-Prompt bleibt erhalten.
+*   Wichtige Tool-Results werden extrahiert (max 5).
+*   Assistant-Zusammenfassungen werden komprimiert (max 3).
+*   Aktuelle Frage bleibt vollständig erhalten.</p>
+<div class="box box-tip"><div class="box-title">💡 Automatisch:</div><p>Die Komprimierung erfolgt automatisch bei 85% Token-Nutzung. Du musst nichts manuell tun.</p></div>
+<h3 id="kontext-management-162-multi-step-detection">16.2 Multi-Step Detection</h3>
+<p>Jarvis erkennt automatisch, wenn eine Aufgabe nach einer Tool-Ausführung noch nicht abgeschlossen ist:
+<strong>Beispiel:</strong>
+<em>User:</em> "Erstelle <code>stable1.html</code> aus <code>webui_vulkan.py</code>"
+<em>Jarvis:</em>
+1. Liest die <code>webui_vulkan.py</code> Datei ✓
+2. Erkennt: "Datei wurde gelesen, aber noch nicht erstellt!"
+3. Erstellt <code>stable1.html</code> automatisch ✓</p>
+<p>Das Modell wird im System-Prompt angewiesen, nach jeder Tool-Ausführung zu prüfen, ob die ursprüngliche Aufgabe abgeschlossen ist.</p>
+<h3 id="kontext-management-163-chat-historie-rag">16.3 Chat-Historie RAG</h3>
+<p>Für jedes Projekt wird eine separate Chat-Historie in ChromaDB gespeichert:
+*   <strong>Projekt-basiert:</strong> Separate Collection pro Projekt (z.B. <code>chat_history_Stable</code>).
+*   <strong>Semantische Suche:</strong> Finde alte Gespräche über bestimmte Themen.
+*   <strong>Unbegrenzte Historie:</strong> Keine Token-Limitierung für alte Gespräche.</p>
+<h3 id="kontext-management-164-kombinierte-nutzung">16.4 Kombinierte Nutzung</h3>
+<p>Alle drei Komponenten arbeiten zusammen für ein nahtloses Konversationserlebnis:
+1. Historie-Komprimierung bei &gt;85% Tokens.
+2. Multi-Step Detection für unvollständige Tasks.
+3. RAG für Chat-Historie pro Projekt.
+4. Modell erhält optimierten Kontext.</p>
+<div class="box box-tip"><div class="box-title">💡 Vorteile:</div><p>Keine "hängengebliebenen" Konversationen mehr, automatische Weiterführung von Aufgaben, effiziente Nutzung des Token-Limits.</p></div>
+        </section>
+        <section id="neue-features" class="section">
+            <h2>17. Neue Features (April 2026)</h2>
+<h3 id="neue-features-171-kv-cache-komprimierung">17.1 KV-Cache Komprimierung</h3>
+<p>Neu: <strong>KV-Cache Komprimierung</strong> für VRAM-Ersparnis! Wähle im Setup-Tab:
+*   K-Cache Type: <code>q4_0</code> (empfohlen) für ~72% VRAM-Ersparnis.
+*   V-Cache Type: <code>q4_0</code> (empfohlen).</p>
+<h3 id="neue-features-172-top-k-parameter">17.2 Top-K Parameter</h3>
+<p>Neu im Settings-Tab: <strong>Top-K Slider (0-100)</strong>. Kontrolliert die Token-Vielfalt:
+*   <strong>0</strong>: Aus (alle Token möglich)
+*   <strong>40</strong>: Standard
+*   <strong>100</strong>: Mehr Diversity</p>
+<h3 id="neue-features-173-max-tokens-erhöht">17.3 Max Tokens Erhöht</h3>
+<p>Max Tokens jetzt bis zu <strong>262144 (256K)</strong> einstellbar.</p>
+<h3 id="neue-features-174-gemma-4-support">17.4 Gemma 4 Support</h3>
+<p>Neues <code>llama.cpp</code> in <code>llama.cpp_new/</code> mit <strong>Gemma 4 Support</strong>. Unterstützt Gemma 4 E4B und 26B A4B MoE Modelle.</p>
+<h3 id="neue-features-175-prompt-injection-schutz">17.5 Prompt-Injection Schutz</h3>
+<p>Jarvis hat jetzt einen integrierten Schutz gegen schädliche Prompts:
+*   Command-Blacklist (<code>rm -rf</code>, <code>dd</code>, <code>sudo</code>, etc.).
+*   Path-Safety (geschützte System-Pfade).
+*   Content-Scanning (Shell-Injection Detection).
+*   Security-Log in <code>security.log</code>.</p>
+<h3 id="neue-features-176-verbesserte-tool-fehler-behandlung">17.6 Verbesserte Tool-Fehler Behandlung</h3>
+<p>Bei Tool-Fehlern fragt Jarvis jetzt nach Alternativen:
+❌ <em>Zeile nicht gefunden</em>
+<strong>Mögliche Alternativen:</strong>
+1. Überprüfe die Schreibweise
+2. Nutze Teilstrings
+3. Lies die Datei erneut
+4. Nutze <code>start_line</code>/<code>end_line</code></p>
+<p>"Soll ich es anders versuchen?"</p>
+        </section>
+        <section id="mcp-server" class="section">
+            <h2>18. MCP-Server (Model Context Protocol)</h2>
+<p>Jarvis kann als <strong>MCP-Server</strong> fungieren und seine Tools für andere KI-Anwendungen bereitstellen. Mit <strong>MCP</strong> können andere AI-Apps wie <code>llama.cpp</code> WebUI auf Jarvis-Tools zugreifen.</p>
+<h3 id="mcp-server-181-was-ist-mcp">18.1 Was ist MCP?</h3>
+<p>Das Model Context Protocol (MCP) ist ein offenes Protokoll von Anthropic, das KI-Anwendungen mit externen Tools und Datenquellen verbindet. Es ermöglicht:
+*   <strong>Tool-Sharing:</strong> Tools eines Systems für andere Apps verfügbar machen.
+*   <strong>Standardisiertes Interface:</strong> Einheitliche Kommunikation zwischen AI-Apps.
+*   <strong>Erweiterbarkeit:</strong> Neue Tools können einfach hinzugefügt werden.</p>
+<h3 id="mcp-server-182-nutzung-mit-llamacpp-webui">18.2 Nutzung mit <code>llama.cpp</code> WebUI</h3>
+<p>Die einfachste Möglichkeit, MCP mit Jarvis zu nutzen, ist über die <code>llama.cpp</code> WebUI.</p>
+<p><strong>Voraussetzungen:</strong>
+*   Jarvis muss mit dem Custom UI laufen (<code>server.py</code>).
+*   <code>llama-server</code> muss mit <code>--webui-mcp-proxy</code> Flag gestartet werden (Automatisch aktiviert in Jarvis).</p>
+<p><strong>Schritt für Schritt:</strong>
+1. MCP-Server starten (im Jarvis-UI).
+2. Öffne die <code>llama.cpp</code> WebUI im Browser.
+3. Gehe zu MCP/Einstellungen $\rightarrow$ Füge neuen MCP-Server hinzu: Name: Jarvis, URL: <code>http://localhost:8000/mcp</code>, Transport: <code>streamable-http</code>.
+4. Tools verwenden: Alle <strong>62 Jarvis-Tools</strong> sind jetzt verfügbar.</p>
+<h3 id="mcp-server-183-verfügbare-mcp-tools">18.3 Verfügbare MCP-Tools</h3>
+<p>Jarvis stellt 62 Tools über MCP bereit, darunter:
+*   <strong>Datei-Operationen (11 Tools):</strong> <code>read_file</code>, <code>write_file</code>, <code>append_to_file</code>, <code>patch_file</code>, etc.
+*   <strong>Browser-Automation (14 Tools):</strong> <code>browser_open</code>, <code>browser_navigate</code>, <code>browser_click</code>, etc.
+*   <strong>Web &amp; Suche (7 Tools):</strong> <code>web_scrape</code>, <code>duckduckgo_search</code>, <code>tavily_search</code>, etc.
+*   <strong>Trends (7 Tools):</strong> <code>youtube_trending</code>, <code>github_trending</code>, <code>google_trends</code>, etc.
+*   <strong>Info &amp; Utilities (5 Tools):</strong> <code>weather</code>, <code>jarvis_status</code>, <code>create_diagram</code>, etc.
+*   <strong>Self-Learning &amp; Skills (8 Tools):</strong> <code>learn_skill</code>, <code>use_skill</code>, <code>list_skills</code>, etc.
+*   <strong>Gedächtnis (5 Tools):</strong> <code>save_memory</code>, <code>search_memory</code>, <code>list_memory</code>, etc.
+*   <strong>Projekt &amp; RAG (3 Tools):</strong> <code>analyze_project</code>, <code>add_project_to_rag</code>, <code>clear_project_rag</code>.</p>
+<h3 id="mcp-server-184-sicherheit">18.4 Sicherheit</h3>
+<p>Der MCP-Server hat dieselben Sicherheitsmechanismen wie Jarvis:
+*   <strong>Lokaler Zugriff:</strong> Nur <code>localhost</code> (Port 8000).
+*   <strong>Prompt-Injection Schutz:</strong> Gefährliche Befehle werden blockiert.
+*   <strong>Path Safety:</strong> Nur erlaubte Dateipfade sind zugänglich.
+*   <strong>Command Blacklist:</strong> <code>rm -rf</code>, <code>dd</code>, <code>sudo</code>, etc. sind verboten.</p>
+<div class="box box-tip"><div class="box-title">💡 Gut zu wissen:</div><p>Der MCP-Server läuft unabhängig vom Chat. Du kannst Jarvis normal weiter nutzen, während andere AI-Apps auf die Tools zugreifen.</p></div>
+        </section>
+        <section id="netzwerk-zugriff" class="section">
+            <h2>19. Netzwerk-Zugriff (LAN / iOS / Android)</h2>
+            <p>
+                Jarvis kann von anderen Geräten im lokalen Netzwerk aus genutzt werden,
+                z.B. von einem iPhone, iPad oder Android-Gerät.
+            </p>
+            
+            <h3 id="netzwerk-aktivierung">19.1 Aktivierung</h3>
+            <p>
+                In der Standard-Konfiguration ist der Server auf <code>0.0.0.0</code> gesetzt,
+                sodass er im gesamten lokalen Netzwerk erreichbar ist.
+            </p>
+            <pre><code># In server.py (Standard)
+def start_server(host="0.0.0.0", port=7860):</code></pre>
+            
+            <h4>IP-Adresse herausfinden</h4>
+            <pre><code>hostname -I</code></pre>
+            <p>Die Ausgabe zeigt z.B. <code>192.168.1.100</code></p>
+            
+            <h3 id="netzwerk-zugriff-mobile">19.2 Zugriff von Mobile-Geräten</h3>
+            
+            <h4>iPhone / iPad</h4>
+            <ol>
+                <li>Öffne den Safari-Browser</li>
+                <li>Gib ein: <code>http://192.168.1.100:7860</code></li>
+                <li>Jarvis UI wird geladen</li>
+            </ol>
+            
+            <h4>Android</h4>
+            <ol>
+                <li>Öffne einen beliebigen Browser</li>
+                <li>Gib ein: <code>http://192.168.1.100:7860</code></li>
+                <li>Jarvis UI wird geladen</li>
+            </ol>
+            
+            <div class="box box-warning">
+                <div class="box-title">⚠️ Sicherheit</div>
+                <p>
+                    Der Zugriff ist ohne Passwort-Schutz. Nutze diese Funktion nur in deinem
+                    privaten WLAN. Der llama-server und MCP-Server bleiben lokal (nur localhost).
+                </p>
+            </div>
+        </section>
+        <section id="mobile-optimierung" class="section">
+            <h2>20. Mobile-Optimierung</h2>
+            <p>
+                Jarvis UI ist für die Nutzung auf mobilen Geräten optimiert.
+            </p>
+            
+            <h3>Features</h3>
+            <ul>
+                <li><strong>Responsive Tabs:</strong> Scrollbare Tab-Leiste auf kleinen Bildschirmen</li>
+                <li><strong>Adaptive Grids:</strong> 1 Spalte (Mobile) → 2 Spalten (Tablet) → 3 Spalten (Desktop)</li>
+                <li><strong>Touch-optimiert:</strong> Größere Buttons und Input-Felder für Touch-Bedienung</li>
+                <li><strong>Versteckte Scrollbars:</strong> Sauberes Design ohne Scrollbalken</li>
+            </ul>
+            
+            <h3>Breakpoints</h3>
+            <table>
+                <tr>
+                    <th>Gerät</th>
+                    <th>Grid-Spalten</th>
+                    <th>Tabs</th>
+                </tr>
+                <tr>
+                    <td>Mobile (&lt;768px)</td>
+                    <td>1</td>
+                    <td>Icons + Kurzname</td>
+                </tr>
+                <tr>
+                    <td>Tablet (768-1024px)</td>
+                    <td>2</td>
+                    <td>Icons + Text</td>
+                </tr>
+                <tr>
+                    <td>Desktop (&gt;1024px)</td>
+                    <td>2-3</td>
+                    <td>Vollständig</td>
+                </tr>
+            </table>
+            
+            <h3>Neue Tools (2026)</h3>
+            <p>Folgende Tools wurden hinzugefügt:</p>
+            <ul>
+                <li><strong>append_to_file:</strong> Content an bestehende Datei anhängen</li>
+                <li><strong>grep:</strong> Dateien mit Regex durchsuchen</li>
+                <li><strong>tavily_search:</strong> Websuche mit Tavily AI</li>
+                <li><strong>tavily_news:</strong> Nachrichten mit Tavily AI</li>
+                <li><strong>tavily_deep_search:</strong> Tiefe Suche mit Tavily AI</li>
+            </ul>
+        </section>
+        <section id="tavily-suche" class="section">
+            <h2>21. Tavily AI Suche</h2>
+            <p>
+                Jarvis bietet drei Tavily AI Tools für hochwertige Websuche und aktuelle Nachrichten.
+                Tavily liefert bessere Ergebnisse als DuckDuckGo und bietet KI-generierte Antworten.
+            </p>
+            
+            <h3>21.1 Tavily API Key</h3>
+            <p>
+                Für Tavily wird ein API Key in <code>config.json</code> benötigt:
+            </p>
+            <pre><code>{
+  "tavily_api_key": "tvly-..."
+}</code></pre>
+            <p>Erhältlich unter: <a href="https://app.tavily.com" target="_blank">https://app.tavily.com</a></p>
+            
+            <h3>21.2 Verfügbare Tools</h3>
+            
+            <h4>tavily_search</h4>
+            <p>
+                Websuche mit Tavily AI. Liefert eine KI-generierte Antwort plus Suchergebnisse.
+            </p>
+            <pre><code>tavily_search(query="Python programming", search_depth="basic", max_results=10)</code></pre>
+            <p>
+                <strong>Parameter:</strong>
+                <ul>
+                    <li><code>query</code>: Suchbegriff oder Frage (erforderlich)</li>
+                    <li><code>search_depth</code>: "basic" oder "advanced" (Standard: "basic")</li>
+                    <li><code>max_results</code>: Anzahl Ergebnisse 1-20 (Standard: 10)</li>
+                </ul>
+            </p>
+            
+            <h4>tavily_news</h4>
+            <p>
+                Aktuelle Nachrichten zu einem Thema.
+            </p>
+            <pre><code>tavily_news(topic="AI news", max_results=10)</code></pre>
+            <p>
+                <strong>Parameter:</strong>
+                <ul>
+                    <li><code>topic</code>: Nachrichtenthema (Standard: "latest news")</li>
+                    <li><code>max_results</code>: Anzahl Artikel 1-20 (Standard: 10)</li>
+                </ul>
+            </p>
+            
+            <h4>tavily_deep_search</h4>
+            <p>
+                Tiefe/tiefergehende Suche mit erweitertem Suchalgorithmus.
+            </p>
+            <pre><code>tavily_deep_search(query="machine learning trends 2026", max_results=20)</code></pre>
+            <p>
+                <strong>Parameter:</strong>
+                <ul>
+                    <li><code>query</code>: Suchbegriff (erforderlich)</li>
+                    <li><code>max_results</code>: Anzahl Ergebnisse 1-30 (Standard: 20)</li>
+                </ul>
+            </p>
+            
+            <div class="box box-success">
+                <div class="box-title">💡 Tipp</div>
+                <p>
+                    Tavily eignet sich besonders für aktuelle Themen und Fragen die aktuelle 
+                    Informationen erfordern. Die KI-generierte Antwort hilft oft direkt.
+                </p>
+            </div>
+        </section>
+        <section id="mermaid-diagramme" class="section">
+            <h2>22. Mermaid-Diagramme</h2>
+            
+            <p>
+                Jarvis kann automatsich Mermaid-Diagramme generieren, die direkt im Chat gerendert werden.
+                Mermaid ist eine JavaScript-Bibliothek, die Diagramme aus Text beschreibt.
+            </p>
+            
+            <h3>22.1 Unterstützte Diagramm-Typen</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Typ</th>
+                        <th>Beschreibung</th>
+                        <th>Beispiel</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>flowchart</strong></td>
+                        <td>Workflows und Abläufe</td>
+                        <td>Entscheidungsbäume, Prozesse</td>
+                    </tr>
+                    <tr>
+                        <td><strong>architecture</strong></td>
+                        <td>System-Architektur</td>
+                        <td>Komponenten und Datenflüsse</td>
+                    </tr>
+                    <tr>
+                        <td><strong>sequence</strong></td>
+                        <td>Sequenz-Diagramme</td>
+                        <td>API-Aufrufe, Interaktionen</td>
+                    </tr>
+                    <tr>
+                        <td><strong>timeline</strong></td>
+                        <td>Zeitliche Abfolge</td>
+                        <td>Projekt-Phasen, Meilensteine</td>
+                    </tr>
+                    <tr>
+                        <td><strong>mindmap</strong></td>
+                        <td>Mind-Maps</td>
+                        <td>Brainstorming, Ideen</td>
+                    </tr>
+                    <tr>
+                        <td><strong>pie</strong></td>
+                        <td>Kuchen-Diagramme</td>
+                        <td>Verteilungen, Anteile</td>
+                    </tr>
+                    <tr>
+                        <td><strong>state</strong></td>
+                        <td>Zustands-Diagramme</td>
+                        <td>State Machines</td>
+                    </tr>
+                    <tr>
+                        <td><strong>journey</strong></td>
+                        <td>User Journeys</td>
+                        <td>Customer Flows</td>
+                    </tr>
+                    <tr>
+                        <td><strong>gantt</strong></td>
+                        <td>Gantt-Diagramme</td>
+                        <td>Projekt-Zeitpläne</td>
+                    </tr>
+                </tbody>
+            </table>
+            
+            <h3>22.2 Verwendung</h3>
+            <p>Frag einfach nach einem Diagramm:</p>
+            
+            <div class="box box-example">
+                <div class="box-title">Beispiel</div>
+                <p>"Zeig mir einen Workflow für eine Wetter-Abfrage"</p>
+                <p>"Erstelle ein Architektur-Diagramm für mein Projekt"</p>
+                <p>"Mach eine Sequenz-Diagramm für den Login-Prozess"</p>
+            </div>
+            
+            <h3>22.3 Mermaid-Syntax</h3>
+            <p>Jarvis generiert automatisch korrekte Mermaid-Syntax. Die wichtigsten Elemente:</p>
+            
+            <div class="box box-info">
+                <div class="box-title">Grundlagen</div>
+                <ul>
+                    <li><code>[Text]</code> – Rechteckige Knoten (Prozesse)</li>
+                    <li><code>{Frage}</code> – Rauten (Entscheidungen)</li>
+                    <li><code>--> </code> – Pfeile für Verbindungen</li>
+                    <li><code>|label|</code> – Beschriftung an Pfeilen</li>
+                    <li><code>-- Ja --> </code> – Bedingte Pfade</li>
+                </ul>
+            </div>
+            
+            <h3>22.4 Beispiel</h3>
+            <pre><code>flowchart TD
+    A[User: Wetter für Ort?] --> B[NLP analysiert]
+    B --> C{Ist der Ort bekannt?}
+    C -- Nein --> D[Nachfrage]
+    D --> A
+    C -- Ja --> E[API aufrufen]
+    E --> F[Daten formatieren]
+    F --> G[User: Ergebnis]</code></pre>
+            
+            <div class="box box-info">
+                <div class="box-title">💡 Hinweis</div>
+                <p>
+                    Mermaid-Diagramme werden im Browser gerendert und können interaktiv erkundet werden.
+                    Zoomen und Verschieben mit der Maus möglich.
+                </p>
+            </div>
+        </section>
+        <section id="self-learning-browser" class="section">
+            <h2>23. Self-Learning & Browser-Erweiterungen</h2>
+            
+            <p>
+                Jarvis Edition wurde um wichtige Funktionen erweitert: Das Self-Learning System wurde 
+                repariert und es gibt neue Browser-Tools für Tab-Management.
+            </p>
+            
+            <h3>23.1 Self-Learning Verbesserungen</h3>
+            <p>Das Self-Learning System wurde komplett überarbeitet:</p>
+            <ul>
+                <li><strong>Pattern-Erkennung</strong> – Erkennt sowohl einzelne Tool-Wiederholungen als auch Tool-Ketten</li>
+                <li><strong>Alle 60 MCP-Tools</strong> – Jetzt mit <code>_record_tool_call()</code> für Self-Learning integriert</li>
+                <li><strong>Automatische Skill-Erstellung</strong> – Nach 3+ Aufrufen wird ein Skill automatisch erstellt</li>
+                <li><strong>Tool-Chain Patterns</strong> – Erkennt Muster wie "open→click→screenshot"</li>
+            </ul>
+            
+            <div class="box box-info">
+                <div class="box-title">ℹ️ So funktioniert's</div>
+                <p>Wenn du ein Tool 3x in Folge nutzt (z.B. <code>browser_open</code>), erstellt Jarvis automatisch einen Skill:</p>
+                <ol>
+                    <li>Tool-Aufruf wird in ChromaDB gespeichert</li>
+                    <li>Nach 3 Aufrufen wird ein Pattern erkannt</li>
+                    <li>Skill wird automatisch in <code>jarvis_skills</code> Collection gespeichert</li>
+                    <li>Skill kann mit <code>use_skill</code> aufgerufen werden</li>
+                </ol>
+            </div>
+            
+            <h3>23.2 Neue Browser-Tools (Tab Management)</h3>
+            <p>6 neue Browser-Tools für besseres Tab-Management:</p>
+            
+            <table>
+                <thead>
+                    <tr>
+                        <th>Tool</th>
+                        <th>Beschreibung</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>browser_new_tab</strong></td>
+                        <td>Öffnet neuen Tab (optional mit URL)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>browser_switch_tab</strong></td>
+                        <td>Wechselt zu Tab (Index oder URL)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>browser_close_tab</strong></td>
+                        <td>Schließt aktuellen oder spezifischen Tab</td>
+                    </tr>
+                    <tr>
+                        <td><strong>browser_list_tabs</strong></td>
+                        <td>Listet alle offenen Tabs auf</td>
+                    </tr>
+                    <tr>
+                        <td><strong>browser_wait_for</strong></td>
+                        <td>Wartet auf CSS-Selector (max 30s)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>browser_wait_for_load</strong></td>
+                        <td>Wartet bis Seite vollständig geladen</td>
+                    </tr>
+                </tbody>
+            </table>
+            
+            <h3>23.3 Mermaid-Diagramme erweitert</h3>
+            <p>Jarvis unterstützt jetzt zusätzliche Mermaid-Diagramm-Typen:</p>
+            <ul>
+                <li><strong>pie</strong> – Kuchen-Diagramme für Verteilungen</li>
+                <li><strong>gantt</strong> – Projekt-Zeitpläne und Zeitachsen</li>
+                <li><strong>state</strong> – Zustands-Diagramme (State Machines)</li>
+                <li><strong>journey</strong> – User Journey Maps</li>
+                <li><strong>gitGraph</strong> – Git Branch-Diagramme</li>
+            </ul>
+            
+            <div class="box box-example">
+                <div class="box-title">Beispiel</div>
+                <p>"Erstelle ein Pie-Chart für die Verteilung der Programmiersprachen in meinem Projekt"</p>
+                <p>"Zeig mir einen Gantt-Chart für den Projektplan"</p>
+            </div>
+        </section>
+        <section id="externe-mcp-server" class="section">
+            <h2>24. Externe MCP-Server</h2>
+            <p>
+                Jarvis kann nicht nur als MCP-Server fungieren, sondern auch 
+                <strong>externe MCP-Server</strong> verbinden und deren Tools nutzen.
+            </p>
+            
+            <h3>24.1 Verfügbare Externe Server</h3>
+            
+            <table>
+                <tr>
+                    <th>Server</th>
+                    <th>URL</th>
+                    <th>Beschreibung</th>
+                </tr>
+                <tr>
+                    <td><strong>Context7</strong></td>
+                    <td><code>https://mcp.context7.com/mcp</code></td>
+                    <td>Code-Dokumentation (React, Node, Python, etc.)</td>
+                </tr>
+                <tr>
+                    <td><strong>Tavily</strong></td>
+                    <td><code>https://mcp.tavily.com/mcp?api_key=DEIN_KEY</code></td>
+                    <td>Websuche & News (benötigt API Key)</td>
+                </tr>
+            </table>
+            
+            <h3>24.2 Context7 nutzen</h3>
+            <p>Context7 bietet aktuelle Dokumentation für viele Programmiersprachen und Frameworks.</p>
+            <ol>
+                <li>Öffne den <strong>MCP-Tab</strong> in Jarvis</li>
+                <li>Klicke auf <strong>Server hinzufügen</strong></li>
+                <li>Gib ein: <code>https://mcp.context7.com/mcp</code></li>
+                <li>Klicke auf <strong>Verbinden</strong></li>
+            </ol>
+            <p>Danach kann das Modell aktuelle Dokumentation abrufen.</p>
+            
+            <h3>24.3 Tavily MCP</h3>
+            <p>
+                Der offizielle Tavily MCP-Server benötigt einen API-Key als Authorization Header.
+                Da der Header in der URL nicht unterstützt wird, empfehlen wir die integrierten
+                Tavily-Tools (Kapitel 21) zu nutzen.
+            </p>
+            
+            <div class="box box-info">
+                <div class="box-title">ℹ️ Hinweis</div>
+                <p>
+                    Externe MCP-Server werden über den MCP-Tab in Jarvis verwaltet.
+                    Die Integration erfordert HTTPS-fähigen llama-server (ist in Jarvis automatisch aktiviert).
+                </p>
+            </div>
+        </section>
+
+        <footer style="margin-top: 4rem; padding-top: 2rem; border-top: 1px solid var(--border); color: var(--secondary); font-size: 0.875rem;">
+            <p>
+                Jarvis Edition – Benutzerhandbuch V3.0<br>
+                Letzte Aktualisierung: September 2026<br>
+                Entwickelt von bagueDev
+            </p>
+        </footer>
+    </main>
+
+        <script>
+        // Smooth scroll for navigation
+        document.querySelectorAll('.nav-item').forEach(link => {
+            link.addEventListener('click', function(e) {
+                const href = this.getAttribute('href');
+                if (href.startsWith('#')) {
+                    e.preventDefault();
+                    const target = document.querySelector(href);
+                    if (target) {
+                        target.scrollIntoView({ behavior: 'smooth' });
+                        // Update active state
+                        document.querySelectorAll('.nav-item').forEach(l => l.classList.remove('active'));
+                        this.classList.add('active');
+                    }
+                }
+            });
+        });
+        
+        // Highlight active section on scroll
+        window.addEventListener('scroll', function() {
+            const sections = document.querySelectorAll('.section');
+            let current = '';
+            
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop;
+                if (scrollY >= sectionTop - 200) {
+                    current = section.getAttribute('id');
+                }
+            });
+            
+            document.querySelectorAll('.nav-item').forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('href') === '#' + current) {
+                    link.classList.add('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
+

@@ -37,7 +37,7 @@ A fully local, privacy-first AI assistant that combines the power of large langu
 ### 4. **Hybrid Architecture**
 - **Frontend**: Modern Tailwind CSS UI with streaming
 - **Backend**: FastAPI + Python, modular design
-- **LLM Layer**: llama.cpp with Vulkan GPU acceleration
+- **LLM Layer**: llama.cpp with NVIDIA CUDA GPU acceleration
 - **Memory**: ChromaDB for vector storage
 - **MCP**: Model Context Protocol for extensibility
 
@@ -82,8 +82,8 @@ A fully local, privacy-first AI assistant that combines the power of large langu
         │                   │                   │
         ▼                   ▼                   ▼
 ┌───────────────┐   ┌───────────────┐   ┌───────────────┐
-│   ChromaDB    │   │   GPU (AMD)   │   │ External      │
-│   Memory + RAG │   │   Vulkan      │   │ MCP Servers   │
+│   ChromaDB    │   │   GPU (NVIDIA)   │   │ External      │
+│   Memory + RAG │   │   CUDA        │   │ MCP Servers   │
 │   (Local)      │   │               │   │ (Context7,etc)│
 └───────────────┘   └───────────────┘   └───────────────┘
 ```
@@ -273,8 +273,8 @@ http://localhost:7860
 
 ### Requirements
 - Python 3.10+
-- llama.cpp (built with Vulkan)
-- GPU with Vulkan support (optional but recommended)
+- llama.cpp (built with CUDA)
+- NVIDIA GPU with CUDA support (optional but recommended)
 - 8GB+ VRAM for comfortable use
 
 ---
@@ -289,7 +289,7 @@ http://localhost:7860
 | **UI Framework** | Tailwind CSS + Vanilla JS |
 | **Backend** | FastAPI + Python |
 | **LLM Support** | Qwen, Gemma, Llama, Qwen-VL, etc. |
-| **GPU Acceleration** | Vulkan (AMD), CUDA (NVIDIA) |
+| **GPU Acceleration** | CUDA (NVIDIA), Vulkan (AMD, alternative) |
 
 ---
 
@@ -430,4 +430,4 @@ Jarvis represents the vision of AI that:
 ---
 
 *Last updated: Juli 2026*
-*Version: 2.5.1*
+*Version: 3.0*

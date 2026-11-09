@@ -1,0 +1,72 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# ChromaDB vector databases
+chroma_db/
+.chroma/
+
+# Config with potential secrets
+config.json
+.env
+
+# Tool outputs
+downloads/
+uploads/
+saved_chats/
+screenshots/
+temp/
+diagram_*.png
+diagram_*.svg
+diagram_*.mermaid
+
+# Logs
+*.log
+*.pid
+security.log
+startup.log
+app.log
+error.log
+server.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node / npx cache
+.npx-cache
+node_modules/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# IDE
+.vscode/
+.idea/
+
+# Backups
+*.bak
+.backups/
+*Kopie*
+* Backup*
+
+# Generated data
+data/
+*.deb
+llama-server-mcp
+llamaCppMCP/
+llama.cpp_new/
+
+# Misc
+
+# Lokale Notizen (nicht im Repo)
+todo.html
+mobilstoerung_flowchart*.md
+jarvis_konzept_klein
+pitch.md

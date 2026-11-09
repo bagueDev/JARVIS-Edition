@@ -1,0 +1,9 @@
+name: Jarvis Edition
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: Jarvis
+    type: streamable-http
+    url: http://localhost:8000/mcp
+    enabled: true
+    timeout: 60000

@@ -1,4 +1,4 @@
-# 🤖 Jarvis Edition – Benutzerhandbuch V2.5.1
+# 🤖 Jarvis Edition – Benutzerhandbuch V3.0
 
 ## 📑 Inhaltsverzeichnis
 
@@ -18,9 +18,9 @@
 6. [Parameter-Tab](#6-parameter-tab)
 7. [RAG-Tab (Dokumente)](#7-rag-tab-dokumente)
 8. [Tools-Tab](#8-tools-tab)
-    * [8.9 Datei-Tools](#89-datei-tools)
-    * [8.10 Projekt-Tools](#810-projekt-tools)
-    * [8.7 DuckDuckGo Websuche](#87-duckduckgo-websuche)
+    * [8.8 Datei-Tools](#88-datei-tools)
+    * [8.9 Projekt-Tools](#89-projekt-tools)
+    * [8.6 DuckDuckGo Websuche](#86-duckduckgo-websuche)
 9. [Memory-Tab (Gedächtnis)](#9-memory-tab-gedächtnis)
 10. [Trend-Tools](#10-trend-tools)
 11. [Info-Tools](#11-info-tools)
@@ -38,7 +38,7 @@
 
 ---
 
-# 🤖 Jarvis Edition – Benutzerhandbuch V2.5.1
+# 🤖 Jarvis Edition – Benutzerhandbuch V3.0
 
 ## 💡 1. Überblick
 
@@ -64,11 +64,11 @@
 ### 2.1 Systemanforderungen
 | Komponente | Empfehlung |
 | :--- | :--- |
-| **Betriebssystem** | Linux (AMD GPU mit Vulkan), macOS, Windows |
+| **Betriebssystem** | Linux (NVIDIA GPU mit CUDA), macOS, Windows |
 | **Python** | 3.10+ (empfohlen 3.10-3.12) |
 | **RAM** | 16 GB+ (für größere Modelle) |
-| **VRAM** | 8 GB+ (AMD Vega 56/64, RX 6700 XT, etc.) |
-| **GPU** | AMD mit Vulkan-Treiber (Linux) oder Metal (macOS) |
+| **VRAM** | 8 GB+ (NVIDIA GeForce/RTX mit CUDA) |
+| **GPU** | NVIDIA mit CUDA-Treiber (Linux/Windows) oder Metal (macOS); AMD alternativ mit Vulkan |
 
 ### 2.2 Abhängigkeiten installieren
 ```bash
@@ -266,7 +266,7 @@ Im Setup-Tab kannst du die **KV-Cache Komprimierung** aktivieren, um VRAM zu spa
 | iq4_nl | 3.44× | ~71% | ~99% |
 | q5_0 | 4.33× | ~77% | ~99.5% |
 
-⚠️ **Flash Attention:** Flash Attention funktioniert **NICHT** mit AMD Vulkan! Bei Timeout beim Modell-Laden: Flash Attention deaktivieren.
+⚠️ **Flash Attention:** Mit NVIDIA CUDA wird Flash Attention unterstützt. Bei einem Vulkan-Build (AMD) funktioniert es **NICHT** – bei Timeout beim Modell-Laden dann Flash Attention deaktivieren.
 
 ---
 
@@ -321,10 +321,7 @@ Blockierte Events werden in `security.log` protokolliert.
 ### 8.3 Erlaubter Ordner
 Aus Sicherheitsgründen kann das Modell nur auf Dateien in einem festgelegten Ordner zugreifen. Trage den Pfad ein (z.B. `/home/Dokumente`) und klicke auf ✓ Setzen.
 
-### 8.4 Ordner scannen
-Scanne einen Ordner, damit das Modell weiß, welche Dateien vorhanden sind. Trage den Ordner-Pfad ein und klicke auf 📂 Scannen. Das Ergebnis wird unten angezeigt.
-
-### 8.5 Projekt analysieren
+### 8.4 Projekt analysieren
 Jarvis kann beliebige Software-Projekte automatisch verstehen. Gib den Projektpfad ein (z.B. `/home/Projekt`) und klicke auf 🔍 Analysieren. Jarvis erkennt automatisch:
 *   Frameworks (**FastAPI**, **React**, **Flask**, etc.)
 *   Sprachen (**Python**, **JavaScript**, **TypeScript**, **HTML**)
@@ -333,22 +330,22 @@ Jarvis kann beliebige Software-Projekte automatisch verstehen. Gib den Projektpf
 
 Klicke auf 🧠 In RAG laden für semantische Suche.
 
-### 8.6 Projekt-RAG nutzen
+### 8.5 Projekt-RAG nutzen
 Nach dem Laden in RAG kannst du projektbezogene Fragen stellen:
 *User:* Erkläre die Projektstruktur
 *User:* Was macht `generate_chat`?
 
-💡 **Tipp:** Wichtig: Deaktiviere die **DuckDuckGo-Checkbox** für Projekt-Fragen! Siehe Abschnitt 8.7.
+💡 **Tipp:** Wichtig: Deaktiviere die **DuckDuckGo-Checkbox** für Projekt-Fragen! Siehe Abschnitt 8.6.
 
-### 8.7 DuckDuckGo Websuche
+### 8.6 DuckDuckGo Websuche
 Im Tools-Tab findest du die **DuckDuckGo-Checkbox**:
 *   ☑️ **AN**: Allgemeine Fragen (Wetter, News, Trends, aktuelle Infos).
 *   ☐ **AUS**: Projektbezogene Fragen (Codestruktur, Funktionen, Bugs).
 
-### 8.8 Projekt vergessen
+### 8.7 Projekt vergessen
 Klicke auf 🗑️ **Projekt vergessen**, um den Projekt-RAG zu löschen und mit einem neuen Projekt zu starten.
 
-### 8.9 Datei-Tools
+### 8.8 Datei-Tools
 Das Modell kann verschiedene Dateioperationen durchführen. Diese werden automatisch via Tool-Calling aufgerufen.
 
 | Tool | Beschreibung | Modus |
@@ -366,7 +363,7 @@ Das Modell kann verschiedene Dateioperationen durchführen. Diese werden automat
 | `search_files` | Dateien nach Textmuster durchsuchen | readonly, edit |
 | `scan_folder` | Ordner scannen & Projekt-Analyse | readonly, edit |
 
-### 8.10 Projekt-Tools
+### 8.9 Projekt-Tools
 | Tool | Beschreibung | Modus |
 | :--- | :--- | :--- |
 | `analyze_project` | Projekt analysieren (Framework, Sprachen, Abhängigkeiten) | readonly |
@@ -527,7 +524,7 @@ Für die besten Ergebnisse empfehlen wir Modelle im **Q4_K_M** oder **Q5_K_M** Q
 
 **Warum ist das Modell so langsam?**
 Mögliche Ursachen:
-*   GPU nicht aktiv (Prüfe mit `radeontop` oder `gpustat`).
+*   GPU nicht aktiv (Prüfe mit `nvidia-smi` oder `gpustat`).
 *   Modell zu groß für VRAM (Reduziere Kontextgröße).
 *   CPU-Limit erreicht (Reduziere Threads).
 
@@ -681,10 +678,10 @@ Die einfachste Möglichkeit, MCP mit Jarvis zu nutzen, ist über die `llama.cpp`
 1. MCP-Server starten (im Jarvis-UI).
 2. Öffne die `llama.cpp` WebUI im Browser.
 3. Gehe zu MCP/Einstellungen $\rightarrow$ Füge neuen MCP-Server hinzu: Name: Jarvis, URL: `http://localhost:8000/mcp`, Transport: `streamable-http`.
-4. Tools verwenden: Alle **63 Jarvis-Tools** sind jetzt verfügbar.
+4. Tools verwenden: Alle **62 Jarvis-Tools** sind jetzt verfügbar.
 
 ### 18.3 Verfügbare MCP-Tools
-Jarvis stellt 60 Tools über MCP bereit, darunter:
+Jarvis stellt 62 Tools über MCP bereit, darunter:
 *   **Datei-Operationen (11 Tools):** `read_file`, `write_file`, `append_to_file`, `patch_file`, etc.
 *   **Browser-Automation (14 Tools):** `browser_open`, `browser_navigate`, `browser_click`, etc.
 *   **Web & Suche (7 Tools):** `web_scrape`, `duckduckgo_search`, `tavily_search`, etc.
@@ -704,7 +701,7 @@ Der MCP-Server hat dieselben Sicherheitsmechanismen wie Jarvis:
 💡 **Gut zu wissen:** Der MCP-Server läuft unabhängig vom Chat. Du kannst Jarvis normal weiter nutzen, während andere AI-Apps auf die Tools zugreifen.
 
 ---
-**Jarvis Edition – Benutzerhandbuch V2.5.1**
-Letzte Aktualisierung: Juli 2026
+**Jarvis Edition – Benutzerhandbuch V3.0**
+Letzte Aktualisierung: September 2026
 Entwickelt von bagueDev
 Weitere Informationen und Updates: `/home/Dokumente/Jarvis/README.md`

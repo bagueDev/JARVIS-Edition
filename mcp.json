@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "jarvis": {
+      "url": "http://localhost:8000/mcp",
+      "enabled": true,
+      "timeout": 60000
+    }
+  }
+}

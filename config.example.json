@@ -1,0 +1,22 @@
+{
+  "tool_mode": "off",
+  "allowed_base": "/path/to/workspace",
+  "total_session_time": 0,
+  "tavily_api_key": "",
+  "model_dir": "/path/to/models",
+  "llama_server": "/path/to/llama.cpp/build/bin/llama-server",
+  "llama_cpp_dir": "/path/to/llama.cpp",
+  "batch_size": 1024,
+  "ubatch_size": 128,
+  "chat_template": "qwen",
+  "context": 60416,
+  "compact_pct": 70.0,
+  "gemma_reasoning": false,
+  "confirm_tools": false,
+  "kokoro_url": "http://127.0.0.1:7865",
+  "kokoro_voice": "am_liam",
+  "kokoro_speed": 1.0,
+  "tts_max_chars": 3000,
+  "cpu_moe": false,
+  "n_cpu_moe": 24
+}

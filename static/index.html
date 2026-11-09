@@ -1,0 +1,2891 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jarvis Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1f2937; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+        
+        /* Animations */
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .animate-spin { animation: spin 1s linear infinite; }
+        .animate-pulse { animation: pulse 2s ease-in-out infinite; }
+        
+        /* Hide scrollbar but keep functionality */
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Tab styling */
+        .tab-btn.active { border-bottom: 2px solid #3b82f6; color: #3b82f6; }
+        .tab-content { 
+            display: none; 
+            height: 100%;
+        }
+        .tab-content:not(.hidden) { display: flex; flex-direction: column; overflow-y: auto; }
+        
+        #tab-chat {
+            padding: 0;
+            overflow: hidden;
+            display: none; /* Controlled by .hidden class */
+            grid-template-rows: auto auto auto auto 1fr auto;
+            height: 100%;
+        }
+        #tab-chat:not(.hidden) {
+            display: grid;
+        }
+        
+        /* Chat bubbles */
+        .chat-user { 
+            background: #2563eb; 
+            border-radius: 18px 18px 4px 18px; 
+            word-break: break-all;
+            overflow-wrap: anywhere;
+            max-width: 85%;
+            white-space: pre-wrap;
+            flex-shrink: 1;
+            min-width: 0;
+        }
+        .chat-assistant { 
+            background: #374151; 
+            border-radius: 18px 18px 18px 4px; 
+            word-break: break-word;
+            overflow-wrap: break-word;
+            max-width: 85%;
+            flex-shrink: 1;
+            overflow: hidden;
+            min-width: 0;
+            display: block;
+        }
+        
+        #chat-messages {
+            height: 100%;
+            min-height: 0;
+        }
+        
+        /* Ensure code blocks stay inside bubbles */
+        .chat-assistant pre, .chat-user pre {
+            background: #111827;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 8px 0;
+            overflow-x: auto;
+            width: 100%;
+            max-width: 100%;
+            border: 1px solid #4b5563;
+            white-space: pre;
+            display: block;
+            box-sizing: border-box;
+        }
+        .chat-assistant code, .chat-user code {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.9em;
+            word-break: normal;
+            white-space: pre;
+        }
+        
+        /* Inline code logic */
+        .chat-assistant code:not(pre code), .chat-user code:not(pre code) {
+            background: #1f2937;
+            padding: 2px 4px;
+            border-radius: 4px;
+            word-break: break-all;
+            white-space: normal;
+        }
+        
+        /* Tool modal */
+        .tool-running { background: linear-gradient(90deg, #fbbf24 0%, #f59e0b 50%, #fbbf24 100%); background-size: 200% 100%; animation: gradient 1.5s linear infinite; }
+        @keyframes gradient { 0% { background-position: 0% 0%; } 100% { background-position: 200% 0%; } }
+        
+        /* File drop zone */
+        .drop-zone.dragover { border-color: #3b82f6; background: rgba(59, 130, 246, 0.1); }
+        
+        /* Chat group dropdown (Verlauf & Sidebar) */
+        details summary { user-select: none; }
+        details summary::-webkit-details-marker { display: none; }
+        details summary i.fa-chevron-right {
+            transition: transform 0.2s;
+        }
+        details[open] summary i.fa-chevron-right,
+        details[open] > summary i.fa-chevron-right {
+            transform: rotate(90deg);
+        }
+        details .group:hover > summary {
+            background-color: #374151;
+        }
+        
+        /* Tool Result collapsible blocks */
+        .chat-messages .chat-assistant details {
+            background: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 8px;
+            margin: 8px 0;
+        }
+        .chat-messages .chat-assistant details summary {
+            padding: 10px 14px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .chat-messages .chat-assistant details summary:hover {
+            background-color: #374151;
+        }
+        .chat-messages .chat-assistant details pre,
+        .chat-messages .chat-assistant details code {
+            background: #111827;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            line-height: 1.5;
+            overflow-x: auto;
+            max-height: 400px;
+        }
+        
+        /* Toast styles */
+        .toast {
+            padding: 12px 16px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            animation: toastSlideIn 0.3s ease;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        @keyframes toastSlideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .toast-info { background: #3b82f6; color: white; }
+        .toast-success { background: #22c55e; color: white; }
+        .toast-error { background: #ef4444; color: white; }
+        .toast-warning { background: #f59e0b; color: white; }
+        .toast-tool { background: #6366f1; color: white; }
+    </style>
+</head>
+    <body class="bg-gray-900 text-gray-100 h-screen flex flex-col overflow-hidden">
+     
+    <!-- Header -->
+    <header class="flex-shrink-0 bg-gray-800 border-b border-gray-700 px-6 py-3 flex items-center justify-between">
+        <div class="flex items-center space-x-4">
+            <h1 class="text-xl font-bold text-blue-400">
+                <i class="fas fa-robot mr-2"></i>Jarvis Edition
+            </h1>
+            <span id="server-indicator" class="px-2 py-1 rounded text-xs bg-red-600">
+                <i class="fas fa-circle text-xs mr-1"></i>Server
+            </span>
+            <span id="ollama-indicator" class="px-2 py-1 rounded text-xs bg-red-600">
+                <i class="fas fa-circle text-xs mr-1"></i>Ollama
+            </span>
+        </div>
+        <div class="flex items-center space-x-4">
+            <span id="model-indicator" class="text-sm text-gray-400"></span>
+            <button onclick="resetContext()" class="px-3 py-1 bg-yellow-600 hover:bg-yellow-700 rounded text-sm">
+                <i class="fas fa-refresh mr-1"></i>Reset
+            </button>
+        </div>
+    </header>
+    
+    <!-- Main Layout -->
+    <div class="flex flex-1 min-h-0 overflow-hidden">
+        
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col min-h-0 overflow-hidden">
+            
+            <!-- Tabs - Scrollable on mobile -->
+            <nav class="bg-gray-800 border-b border-gray-700 px-2 md:px-4 flex space-x-1 sticky top-0 z-10 overflow-x-auto scrollbar-hide">
+                <button onclick="switchTab('chat')" class="tab-btn active px-3 py-3 text-xs md:text-sm font-medium hover:text-blue-400 transition whitespace-nowrap" data-tab="chat">
+                    <i class="fas fa-comment mr-1 md:mr-2"></i><span class="hidden md:inline">Chat</span>
+                </button>
+                <button onclick="switchTab('setup')" class="tab-btn px-3 py-3 text-xs md:text-sm font-medium hover:text-blue-400 transition whitespace-nowrap" data-tab="setup">
+                    <i class="fas fa-cog mr-1 md:mr-2"></i><span class="hidden md:inline">Setup</span>
+                </button>
+                <button onclick="switchTab('rag')" class="tab-btn px-3 py-3 text-xs md:text-sm font-medium hover:text-blue-400 transition whitespace-nowrap" data-tab="rag">
+                    <i class="fas fa-file-alt mr-1 md:mr-2"></i><span class="hidden md:inline">RAG</span>
+                </button>
+                <button onclick="switchTab('tools')" class="tab-btn px-3 py-3 text-xs md:text-sm font-medium hover:text-blue-400 transition whitespace-nowrap" data-tab="tools">
+                    <i class="fas fa-tools mr-1 md:mr-2"></i><span class="hidden md:inline">Tools</span>
+                </button>
+                <button onclick="switchTab('memory')" class="tab-btn px-3 py-3 text-xs md:text-sm font-medium hover:text-blue-400 transition whitespace-nowrap" data-tab="memory">
+                    <i class="fas fa-brain mr-1 md:mr-2"></i><span class="hidden md:inline">Memory</span>
+                </button>
+                <button onclick="switchTab('verlauf')" class="tab-btn px-3 py-3 text-xs md:text-sm font-medium hover:text-blue-400 transition whitespace-nowrap" data-tab="verlauf">
+                    <i class="fas fa-history mr-1 md:mr-2"></i><span class="hidden md:inline">Verlauf</span>
+                </button>
+                <button onclick="switchTab('settings')" class="tab-btn px-3 py-3 text-xs md:text-sm font-medium hover:text-blue-400 transition whitespace-nowrap" data-tab="settings">
+                    <i class="fas fa-sliders-h mr-1 md:mr-2"></i><span class="hidden md:inline">Settings</span>
+                </button>
+                <button onclick="switchTab('mcp')" class="tab-btn px-3 py-3 text-xs md:text-sm font-medium hover:text-purple-400 transition whitespace-nowrap" data-tab="mcp">
+                    <i class="fas fa-plug mr-1 md:mr-2"></i><span class="hidden md:inline">MCP</span>
+                </button>
+                <button onclick="switchTab('about')" class="tab-btn px-3 py-3 text-xs md:text-sm font-medium hover:text-cyan-400 transition whitespace-nowrap" data-tab="about">
+                    <i class="fas fa-info-circle mr-1 md:mr-2"></i><span class="hidden md:inline">About</span>
+                </button>
+            </nav>
+            
+            <!-- Tab Content -->
+            <div class="flex-1 min-h-0 overflow-hidden relative">
+                
+                <!-- CHAT TAB -->
+                <div id="tab-chat" class="tab-content flex flex-col h-full overflow-hidden">
+                    <!-- Stats Bar - sticky -->
+                    <div class="flex-shrink-0 flex items-center justify-between mb-4 p-3 bg-gray-800 rounded-lg text-sm sticky top-0 z-5">
+                        <div class="flex items-center gap-6">
+                            <button onclick="switchTab('verlauf')" class="text-blue-400 hover:text-blue-300" title="Chat-Verlauf">
+                                <i class="fas fa-history mr-1"></i>Verlauf
+                            </button>
+                            <button onclick="newChat()" class="text-green-400 hover:text-green-300" title="Neuer Chat">
+                                <i class="fas fa-plus mr-1"></i>Neuer Chat
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-6 text-gray-400">
+                            <label class="flex items-center gap-1 cursor-pointer hover:text-gray-300">
+                                <input type="checkbox" id="tts-toggle" class="w-4 h-4">
+                                <i class="fas fa-volume-up"></i>
+                            </label>
+                            <div>In: <span id="stat-in" class="text-gray-200">0</span></div>
+                            <div>Out: <span id="stat-out" class="text-gray-200">0</span></div>
+                            <div>Speed: <span id="stat-speed" class="text-gray-200">0/s</span></div>
+                            <div>Zeit: <span id="stat-time" class="text-gray-200">0s</span></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Thinking Indicator -->
+                    <div id="thinking-indicator" class="hidden text-center py-2 text-sm text-gray-400">
+                        <span class="animate-pulse">🤔 Denke nach...</span>
+                    </div>
+                    
+                    <!-- Tool Status Indicator -->
+<div id="tool-indicator" class="hidden text-sm text-yellow-400 mb-2 px-4">
+                        <i class="fas fa-cog fa-spin mr-2"></i>
+                        <span id="tool-indicator-text">Tool wird ausgeführt...</span>
+                    </div>
+                    
+                    <!-- Progress Bar -->
+                    <div id="progress-container" class="hidden mb-4 mx-4">
+                        <div class="flex justify-between text-xs text-gray-400 mb-1">
+                            <span id="progress-tokens">Tokens: 0/2048</span>
+                            <span id="progress-speed">0 t/s</span>
+                        </div>
+                        <div class="h-2 bg-gray-700 rounded overflow-hidden">
+                            <div id="progress-fill" class="h-full bg-blue-500 transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Chat Messages - scrollable -->
+                    <div id="chat-messages" class="flex-1 overflow-y-auto overflow-x-hidden space-y-4 px-6 min-h-0 w-full">
+                        <div class="text-center text-gray-500 py-12">
+                            <div class="text-5xl mb-4">🤖</div>
+                            <p>Stelle mir eine Frage oder lass mich etwas für dich erstellen!</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Input Area -->
+                    <div class="flex-shrink-0 p-6 pt-0 space-y-4">
+                        <!-- Image Preview -->
+                        <div id="image-preview" class="hidden p-2 bg-gray-800 rounded-lg flex items-center">
+                            <img id="preview-img" class="h-16 w-16 object-cover rounded">
+                            <span id="preview-name" class="ml-3 text-sm flex-1"></span>
+                            <button onclick="removeImage()" class="text-red-400 hover:text-red-300">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        
+                        <!-- Input -->
+                        <div class="flex items-end space-x-4">
+                            <div class="flex-1 relative">
+                                <textarea id="chat-input" rows="1" placeholder="Nachricht..." 
+                                    class="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg resize-none focus:outline-none focus:border-blue-500"
+                                    onkeydown="handleChatKeydown(event)" oninput="autoResize(this)"></textarea>
+                            </div>
+                            <label class="px-3 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg cursor-pointer">
+                                <i class="fas fa-image"></i>
+                                <input type="file" accept="image/*" class="hidden" onchange="handleImageSelect(this)">
+                            </label>
+                            <button id="send-btn" onclick="sendChat()" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-lg font-semibold">
+                                <i class="fas fa-paper-plane mr-2"></i>Senden
+                            </button>
+                            <button id="stop-btn" onclick="stopChat()" class="hidden px-6 py-3 bg-red-600 hover:bg-red-700 rounded-lg font-semibold">
+                                <i class="fas fa-stop mr-2"></i>Stop
+                            </button>
+                            <button id="stop-tts-btn" onclick="stopTTS()" class="hidden px-4 py-3 bg-orange-600 hover:bg-orange-700 rounded-lg font-semibold" title="TTS stoppen">
+                                <i class="fas fa-volume-mute mr-2"></i>TTS
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- SETUP TAB -->
+                <div id="tab-setup" class="tab-content hidden">
+                    <div class="max-w-6xl space-y-6">
+                        <!-- Server Section Grid -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <!-- Server Connection -->
+                            <div class="bg-gray-800 rounded-lg p-6">
+                                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                    <i class="fas fa-server mr-2 text-blue-400"></i>Server-Verbindung
+                                </h3>
+                                
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                    <div>
+                                        <label class="block text-sm text-gray-400 mb-1">Server URL</label>
+                                        <input type="text" id="server-url" value="http://localhost:8080/#/" 
+                                            class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm text-gray-400 mb-1">Modell-Name</label>
+                                        <input type="text" id="model-name" value="Qwen_Qwen3.5-9B-Q5_K_M.gguf" 
+                                            class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500">
+                                    </div>
+                                </div>
+                                
+                                <div class="flex space-x-3 mb-4">
+                                    <button onclick="connectServer()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">
+                                        <i class="fas fa-link mr-2"></i>Verbinden
+                                    </button>
+                                    <a href="http://localhost:8080/#/" target="_blank" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold inline-flex items-center">
+                                        <i class="fas fa-external-link-alt mr-2"></i>Server öffnen
+                                    </a>
+                                </div>
+                                <div id="connect-status" class="text-sm min-h-[1.25rem]"></div>
+                            </div>
+
+                            <!-- Server Log (Live) -->
+                            <div class="bg-gray-800 rounded-lg p-6 flex flex-col">
+                                <div class="flex justify-between items-center mb-4">
+                                    <h3 class="text-lg font-semibold flex items-center">
+                                        <i class="fas fa-terminal mr-2 text-green-400"></i>Server-Log
+                                    </h3>
+                                    <button onclick="refreshLogs()" class="text-xs bg-gray-700 hover:bg-gray-600 px-2 py-1 rounded">
+                                        <i class="fas fa-sync-alt mr-1"></i>Refresh
+                                    </button>
+                                </div>
+                                <div id="server-log-content" 
+                                    class="flex-1 bg-black rounded p-3 font-mono text-[10px] text-gray-300 overflow-y-auto max-h-[200px] border border-gray-700 whitespace-pre-wrap leading-tight">
+                                    Keine Log-Einträge vorhanden.
+                                </div>
+                                <div class="mt-2 text-[10px] text-gray-500 flex justify-between">
+                                    <span>Quelle: llama_server.log</span>
+                                    <label class="flex items-center cursor-pointer">
+                                        <input type="checkbox" id="auto-log" checked class="mr-1 w-3 h-3"> Auto-Refresh
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Model Management Grid -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <!-- Model Selection -->
+                            <div class="bg-gray-800 rounded-lg p-6">
+                                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                    <i class="fas fa-rocket mr-2 text-green-400"></i>Modell-Auswahl
+                                </h3>
+                                
+                                <div class="mb-4">
+                                    <label class="block text-sm text-gray-400 mb-1">Modell-Ordner</label>
+                                    <div class="flex space-x-2">
+                                        <input type="text" id="model-folder" value="/media/bauedev/Datengrab/Modelle" 
+                                            class="flex-1 px-3 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-blue-500 text-base md:text-sm">
+                                        <button onclick="scanModels()" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded">
+                                            <i class="fas fa-search"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-6">
+                                    <label class="block text-sm text-gray-400 mb-1">Modell</label>
+                                    <select id="model-select" class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500">
+                                        <option value="">-- Modell wählen --</option>
+                                    </select>
+                                </div>
+
+                                <div class="flex space-x-3">
+                                    <button onclick="launchServer()" class="flex-1 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
+                                        <i class="fas fa-play mr-2"></i>Server starten
+                                    </button>
+                                    <button onclick="stopServer()" class="px-4 py-2 bg-red-600/20 hover:bg-red-600/40 text-red-400 rounded font-semibold border border-red-500/30">
+                                        <i class="fas fa-stop"></i>
+                                    </button>
+                                </div>
+                                <div id="launch-status" class="mt-3 text-sm min-h-[1.25rem]"></div>
+                            </div>
+
+                            <!-- Core Parameters -->
+                            <div class="bg-gray-800 rounded-lg p-6">
+                                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                    <i class="fas fa-sliders-h mr-2 text-purple-400"></i>Basis-Parameter
+                                </h3>
+                                
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="block text-sm text-gray-400 mb-1">Context Size</label>
+                                        <input type="number" id="context-size" value="32768" min="1024" max="131072" step="1024"
+                                            class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500">
+                                        <p class="text-[10px] text-gray-500 mt-1">Größeres Fenster braucht mehr VRAM.</p>
+                                    </div>
+                                    
+                                    <div>
+                                        <label class="block text-sm text-gray-400 mb-1">Auto-Compact Schwellwert (% der Context-Size)</label>
+                                        <input type="number" id="compact-pct" value="70" min="0" max="100" step="5"
+                                            class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500">
+                                        <p class="text-[10px] text-gray-500 mt-1">Ab X% belegter Context wird die Historie per LLM zusammengefasst. 0 = aus. (70% von 130K ≈ 91K Tokens)</p>
+                                    </div>
+                                    
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-sm text-gray-400 mb-1">GPU Layers</label>
+                                            <input type="number" id="gpu-layers" value="99" min="0" max="999"
+                                                class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500">
+                                        </div>
+                                        <div>
+                                            <label class="block text-sm text-gray-400 mb-1">CPU Threads</label>
+                                            <input type="number" id="cpu-threads" value="4" min="1" max="32"
+                                                class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500">
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-end gap-3">
+                                        <label class="flex items-center cursor-pointer mb-2">
+                                            <input type="checkbox" id="cpu-moe" checked class="mr-1.5 w-3.5 h-3.5 accent-blue-500">
+                                            <span class="text-sm text-gray-300">CPU-MoE</span>
+                                        </label>
+                                        <div class="flex-1">
+                                            <label class="block text-sm text-gray-400 mb-1">MoE-Layer (CPU)</label>
+                                            <input type="number" id="n-cpu-moe" value="15" min="0" max="128"
+                                                class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500">
+                                        </div>
+                                    </div>
+                                    <p class="text-[10px] text-gray-500 mt-1">MoE-Experten der ersten N Layer ins RAM (nur MoE-Modelle; dichte Modelle ignorieren es). Aus = alles auf GPU.</p>
+
+                                    <div>
+                                        <label class="block text-sm text-gray-400 mb-2">Chat-Template</label>
+                                        <div class="flex items-center space-x-4">
+                                            <label class="flex items-center cursor-pointer">
+                                                <input type="radio" name="chat-template" value="" checked class="mr-1.5 w-3.5 h-3.5 accent-blue-500">
+                                                <span class="text-sm text-gray-300">Default</span>
+                                            </label>
+                                            <label class="flex items-center cursor-pointer">
+                                                <input type="radio" name="chat-template" value="qwen" class="mr-1.5 w-3.5 h-3.5 accent-blue-500">
+                                                <span class="text-sm text-gray-300">Qwen CLI Fix</span>
+                                            </label>
+                                            <label class="flex items-center cursor-pointer">
+                                                <input type="radio" name="chat-template" value="gemma" class="mr-1.5 w-3.5 h-3.5 accent-blue-500">
+                                                <span class="text-sm text-gray-300">Gemma CLI Fix</span>
+                                            </label>
+                                        </div>
+                                        <p class="text-[10px] text-gray-500 mt-1">Fix-Vorlagen (qwen/gemma_fixed.jinja) für korrektes Tool-Calling mit Claude Code.</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Memory Optimization -->
+                            <div class="bg-gray-800 rounded-lg p-6">
+                                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                    <i class="fas fa-microchip mr-2 text-blue-400"></i>Speicher-Optimierung
+                                </h3>
+                                
+                                <div class="grid grid-cols-2 gap-4 mb-4">
+                                    <div>
+                                        <label class="block text-xs text-gray-400 mb-1">K-Cache Type</label>
+                                        <select id="kv-cache-k" class="w-full px-2 py-1.5 bg-gray-700 border border-gray-600 rounded text-sm text-white">
+                                            <option value="f16">f16 (Standard)</option>
+                                            <option value="q4_0">q4_0 (72% Ersparnis)</option>
+                                            <option value="q8_0">q8_0 (Hq-Kompression)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs text-gray-400 mb-1">V-Cache Type</label>
+                                        <select id="kv-cache-v" class="w-full px-2 py-1.5 bg-gray-700 border border-gray-600 rounded text-sm text-white">
+                                            <option value="f16">f16 (Standard)</option>
+                                            <option value="q4_0">q4_0 (72% Ersparnis)</option>
+                                            <option value="q8_0">q8_0 (Hq-Kompression)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-3">
+                                    <label class="flex items-center cursor-pointer group">
+                                        <input type="checkbox" id="flash-attn" class="w-4 h-4 rounded border-gray-600 bg-gray-700 text-blue-500">
+                                        <span class="ml-2 text-sm text-gray-300 group-hover:text-white">Flash Attention aktivieren</span>
+                                    </label>
+                                    <label class="flex items-center cursor-pointer group">
+                                        <input type="checkbox" id="use-hugepages" class="w-4 h-4 rounded border-gray-600 bg-gray-700 text-blue-500">
+                                        <span class="ml-2 text-sm text-gray-300 group-hover:text-white">HugePages (mlock)</span>
+                                    </label>
+                                    <p class="text-[10px] text-yellow-500/70 italic leading-tight mt-2">
+                                        * Hinweis: mlock kann bei unzureichenden System-Limits zum Absturz führen.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Acceleration / MTP -->
+                            <div class="bg-gray-800 rounded-lg p-6 border border-cyan-900/20">
+                                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                    <i class="fas fa-bolt mr-2 text-cyan-400"></i>Beschleunigung (MTP)
+                                </h3>
+                                
+                                <div class="bg-cyan-900/10 rounded-lg p-4 mb-4">
+                                    <label class="flex items-center cursor-pointer mb-4 group">
+                                        <input type="checkbox" id="use-mtp" class="w-5 h-5 rounded border-cyan-800 bg-gray-700 text-cyan-500">
+                                        <span class="ml-3 text-base font-medium text-cyan-100 group-hover:text-cyan-400 transition-colors">
+                                            Multi-Token Prediction (Turbomodus)
+                                        </span>
+                                    </label>
+                                    
+                                    <div class="flex items-center space-x-3">
+                                        <label class="text-sm text-gray-400">Draft Tokens:</label>
+                                        <input type="number" id="mtp-draft" value="4" min="1" max="16" 
+                                            class="w-20 px-3 py-1.5 bg-gray-700 border border-gray-600 rounded text-sm text-white focus:outline-none focus:border-cyan-500">
+                                    </div>
+                                    
+                                    <div class="flex items-center space-x-3 mt-2">
+                                        <label class="text-sm text-gray-400">Batch Size:</label>
+                                        <input type="number" id="batch-size" value="512" min="64" max="8192" step="64"
+                                            class="w-24 px-3 py-1.5 bg-gray-700 border border-gray-600 rounded text-sm text-white focus:outline-none focus:border-cyan-500">
+                                    </div>
+                                    
+                                    <div class="flex items-center space-x-3 mt-2">
+                                        <label class="text-sm text-gray-400">Ubatch Size:</label>
+                                        <input type="number" id="ubatch-size" value="64" min="64" max="8192" step="64"
+                                            class="w-24 px-3 py-1.5 bg-gray-700 border border-gray-600 rounded text-sm text-white focus:outline-none focus:border-cyan-500">
+                                    </div>
+                                </div>
+                                
+                                <p class="text-[11px] text-gray-400 leading-relaxed">
+                                    <i class="fas fa-info-circle mr-1 text-cyan-500"></i>
+                                    MTP sagt mehrere Token gleichzeitig voraus. Erfordert ein kompatibles GGUF (z.B. Qwen 3.5 MTP). Erhöht den VRAM-Bedarf leicht.
+                                </p>
+                            </div>
+                        </div>
+                            
+                            <!-- Reasoning Toggle -->
+                            <div class="bg-gray-700 rounded-lg p-4 mb-4">
+                                <h4 class="text-sm font-semibold text-amber-400 mb-3">
+                                    <i class="fas fa-brain mr-1"></i>Reasoning
+                                </h4>
+                                <label class="flex items-center cursor-pointer">
+                                    <input type="checkbox" id="reasoning-toggle" class="w-4 h-4 rounded mr-2"
+                                        onchange="toggleReasoning(this.checked)">
+                                    <span class="text-sm text-gray-300">Reasoning-Flag <span class="text-xs text-gray-500">(aus = kompatibel mit Claude Code)</span></span>
+                                </label>
+                                <div class="mt-2 text-xs text-gray-500">
+                                   💡 Ohne Reasoning ca. 10% schneller (Hardware-abhängig)
+                                </div>                                <div id="reasoning-status" class="mt-2 text-xs"></div>
+                            </div>
+                            
+                            <div class="flex space-x-4">
+                                <button id="launch-btn" onclick="launchServer()" class="px-6 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
+                                    <i class="fas fa-play mr-2"></i>Server starten
+                                </button>
+                                <button id="stop-btn-setup" onclick="stopServer()" class="px-6 py-2 bg-red-600 hover:bg-red-700 rounded font-semibold">
+                                    <i class="fas fa-stop mr-2"></i>Server stoppen
+                                </button>
+                            </div>
+                            <span id="launch-status" class="ml-3 text-sm"></span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- RAG TAB -->
+                <div id="tab-rag" class="tab-content hidden">
+                    <div class="max-w-2xl space-y-6">
+                        <!-- Upload -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-upload mr-2 text-purple-400"></i>Dokumente hochladen
+                            </h3>
+                            
+                            <div id="drop-zone" class="drop-zone border-2 border-dashed border-gray-600 rounded-lg p-8 text-center cursor-pointer hover:border-blue-500 transition mb-4"
+                                onclick="document.getElementById('rag-file-input').click()">
+                                <i class="fas fa-cloud-upload-alt text-4xl mb-2 text-gray-500"></i>
+                                <p class="text-gray-400">PDF, TXT, DOCX hier ablegen oder klicken</p>
+                                <input type="file" id="rag-file-input" class="hidden" accept=".pdf,.txt,.docx,.md" onchange="uploadRagFile(this)">
+                            </div>
+                            
+                            <div class="flex items-center space-x-4">
+                                <input type="text" id="rag-url" placeholder="Oder Web-URL eingeben..." 
+                                    class="flex-1 px-3 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-blue-500 text-base md:text-sm">
+                                <button onclick="loadRagUrl()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">
+                                    <i class="fas fa-globe mr-2"></i>Laden
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Documents -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-lg font-semibold flex items-center">
+                                    <i class="fas fa-folder-open mr-2 text-yellow-400"></i>Geladene Dokumente
+                                </h3>
+                                <button onclick="clearRag()" class="px-3 py-1 bg-red-600 hover:bg-red-700 rounded text-sm">
+                                    <i class="fas fa-trash mr-1"></i>Alle löschen
+                                </button>
+                            </div>
+                            <div id="rag-documents" class="space-y-2">
+                                <p class="text-gray-500 text-sm">Keine Dokumente geladen</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Stats -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-chart-bar mr-2 text-green-400"></i>RAG-Statistiken
+                            </h3>
+                            <button onclick="loadRagStats()" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded mb-4">
+                                <i class="fas fa-sync mr-2"></i>Aktualisieren
+                            </button>
+                            <pre id="rag-stats" class="bg-gray-900 p-4 rounded text-sm text-gray-300 overflow-x-auto"></pre>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- TOOLS TAB -->
+                <div id="tab-tools" class="tab-content hidden">
+                    <div class="max-w-2xl space-y-6">
+                        <!-- Mode -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-shield-alt mr-2 text-red-400"></i>Datei-Zugriff
+                            </h3>
+                            
+                            <div class="mb-4">
+                                <label class="block text-sm text-gray-400 mb-2">Modus</label>
+                                <div class="flex space-x-4">
+                                    <label class="flex items-center cursor-pointer">
+                                        <input type="radio" name="tool-mode" value="read" class="mr-2">
+                                        <i class="fas fa-eye mr-1 text-blue-400"></i>Read Only
+                                    </label>
+                                    <label class="flex items-center cursor-pointer">
+                                        <input type="radio" name="tool-mode" value="edit" checked class="mr-2">
+                                        <i class="fas fa-edit mr-1 text-green-400"></i>Edit (Lesen + Schreiben)
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <button onclick="setToolMode()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">
+                                <i class="fas fa-check mr-2"></i>Modus setzen
+                            </button>
+                        </div>
+                        
+                        <!-- Websuche -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-globe mr-2 text-cyan-400"></i>Websuche
+                            </h3>
+                            
+                            <label class="flex items-center cursor-pointer mb-4">
+                                <input type="checkbox" id="web-search-toggle" class="w-5 h-5 mr-3 rounded bg-gray-700 border-gray-600 text-cyan-500 focus:ring-cyan-500">
+                                <span class="text-sm">DuckDuckGo Websuche aktivieren</span>
+                            </label>
+                            <p class="text-xs text-gray-500">Erlaubt dem Assistenten, aktuelle Informationen aus dem Internet zu suchen.</p>
+                        </div>
+                        
+                        <!-- Base Folder -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-folder mr-2 text-yellow-400"></i>Erlaubter Ordner
+                            </h3>
+                            
+                            <div class="flex space-x-2">
+                                <input type="text" id="base-folder" value="/home/bauedev/Dokumente" 
+                                    class="flex-1 px-3 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-blue-500 text-base md:text-sm">
+                                <button onclick="setBaseFolder()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">
+                                    <i class="fas fa-check mr-2"></i>Setzen
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Projekt-Analyse -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-code mr-2 text-cyan-400"></i>Projekt-Analyse
+                            </h3>
+                            
+                            <div class="mb-4">
+                                <input type="text" id="project-path" placeholder="/Pfad/zum/Projekt" 
+                                    class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500 mb-3">
+                                
+                                <div class="flex flex-wrap gap-2">
+                                    <button onclick="analyzeProject()" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 rounded font-semibold">
+                                        <i class="fas fa-search-plus mr-2"></i>Analysieren
+                                    </button>
+                                    <button onclick="loadProjectRag()" id="btn-load-rag" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded font-semibold hidden">
+                                        <i class="fas fa-brain mr-2"></i>In RAG laden
+                                    </button>
+                                    <button onclick="clearProjectRag()" id="btn-clear-rag" class="px-4 py-2 bg-red-600 hover:bg-red-700 rounded font-semibold hidden">
+                                        <i class="fas fa-trash mr-2"></i>Projekt vergessen
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div id="project-status" class="text-sm text-gray-400 hidden">
+                                <!-- Projekt-Status hier -->
+                            </div>
+                            
+                            <div id="project-results" class="max-h-64 overflow-y-auto space-y-1 text-sm mt-3 border-t border-gray-700 pt-3">
+                                <!-- Analyse-Ergebnisse hier -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- MEMORY TAB -->
+                <div id="tab-memory" class="tab-content hidden">
+                    <div class="max-w-2xl space-y-6">
+                        <!-- Save Memory -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-save mr-2 text-green-400"></i>Erinnerung speichern
+                            </h3>
+                            
+                            <div class="flex space-x-2">
+                                <input type="text" id="memory-fact" placeholder="Fakt eingeben..." 
+                                    class="flex-1 px-3 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-blue-500 text-base md:text-sm">
+                                <button onclick="saveMemory()" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
+                                    <i class="fas fa-save mr-2"></i>Merken
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Search Memory -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-search mr-2 text-blue-400"></i>Erinnerungen durchsuchen
+                            </h3>
+                            
+                            <div class="flex space-x-2 mb-4">
+                                <input type="text" id="memory-query" placeholder="Suchbegriff..." 
+                                    class="flex-1 px-3 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-blue-500 text-base md:text-sm">
+                                <button onclick="searchMemory()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">
+                                    <i class="fas fa-search mr-2"></i>Suchen
+                                </button>
+                            </div>
+                            
+                            <div id="memory-results" class="space-y-2">
+                                <p class="text-gray-500 text-sm">Keine Ergebnisse</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Warmup -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-bolt mr-2 text-yellow-400"></i>RAM Warmup
+                            </h3>
+                            <p class="text-sm text-gray-400 mb-4">Lädt alle Vektoren in den RAM für schnellere Suchen.</p>
+                            <button onclick="warmupRag()" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-700 rounded font-semibold">
+                                <i class="fas fa-bolt mr-2"></i>RAM Warmup
+                            </button>
+                            <span id="warmup-status" class="ml-3 text-sm"></span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- VERLAUF TAB -->
+                <div id="tab-verlauf" class="tab-content hidden">
+                    <div class="max-w-4xl mx-auto space-y-6">
+                        <!-- Header -->
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-xl font-bold"><i class="fas fa-history mr-2 text-blue-400"></i>Chat-Verlauf</h2>
+                            <button onclick="newChat(); switchTab('chat');" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
+                                <i class="fas fa-plus mr-2"></i>Neuer Chat
+                            </button>
+                        </div>
+                        
+                        <!-- Search -->
+                        <div class="bg-gray-800 rounded-lg p-4">
+                            <div class="flex gap-3">
+                                <input type="text" id="verlauf-search" placeholder="Chat-Verlauf durchsuchen..." 
+                                    class="flex-1 px-4 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-blue-500 text-base md:text-sm
+                                    onkeydown="if(event.key==='Enter') searchChats()">
+                                <button onclick="searchChats()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">
+                                    <i class="fas fa-search mr-2"></i>Suchen
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Chat List -->
+                        <div class="bg-gray-800 rounded-lg p-4">
+                            <div id="verlauf-list" class="space-y-2">
+                                <p class="text-gray-500 text-center py-4">Chats werden geladen...</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Preview -->
+                        <div id="verlauf-preview" class="bg-gray-800 rounded-lg p-4 hidden">
+                            <h3 class="text-lg font-semibold mb-3 flex items-center">
+                                <i class="fas fa-eye mr-2 text-yellow-400"></i>Vorschau
+                            </h3>
+                            <div id="verlauf-preview-content" class="bg-gray-700 rounded p-4 mb-4">
+                                <!-- Preview content here -->
+                            </div>
+                            <div class="flex gap-3">
+                                <button onclick="loadSelectedChat()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">
+                                    <i class="fas fa-folder-open mr-2"></i>Laden
+                                </button>
+                                <button onclick="exportSelectedChat()" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
+                                    <i class="fas fa-download mr-2"></i>Export (MD)
+                                </button>
+                                <button onclick="deleteSelectedChat()" class="px-4 py-2 bg-red-600 hover:bg-red-700 rounded font-semibold">
+                                    <i class="fas fa-trash mr-2"></i>Löschen
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- SETTINGS TAB -->
+                <div id="tab-settings" class="tab-content hidden">
+                    <div class="max-w-2xl space-y-6">
+                        <!-- Presets -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-list mr-2 text-purple-400"></i>System-Prompt Vorlagen
+                            </h3>
+                            
+                            <select id="preset-select" onchange="loadPreset()" 
+                                class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500 mb-4">
+                            </select>
+                            
+                            <textarea id="system-prompt" rows="4" 
+                                class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500"></textarea>
+                        </div>
+                        
+                        <!-- Parameters -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-sliders-h mr-2 text-blue-400"></i>Parameter
+                            </h3>
+                            
+                            <div class="grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="block text-sm text-gray-400 mb-1">Temperature: <span id="temp-val">0.7</span></label>
+                                    <input type="range" id="param-temp" min="0.1" max="2.0" step="0.1" value="0.7" 
+                                        class="w-full" oninput="document.getElementById('temp-val').textContent = this.value">
+                                </div>
+                                <div>
+                                    <label class="block text-sm text-gray-400 mb-1">Max Tokens: <span id="maxtok-val">4096</span></label>
+                                    <input type="range" id="param-max" min="256" max="262144" step="256" value="4096" 
+                                        class="w-full" oninput="document.getElementById('maxtok-val').textContent = this.value">
+                                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                        <span>256</span>
+                                        <span>8K</span>
+                                        <span>32K</span>
+                                        <span>256K</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm text-gray-400 mb-1">Repeat Penalty: <span id="rep-val">1.0</span></label>
+                                    <input type="range" id="param-rep" min="0.8" max="1.5" step="0.05" value="1.0" 
+                                        class="w-full" oninput="document.getElementById('rep-val').textContent = this.value">
+                                </div>
+                                <div>
+                                    <label class="block text-sm text-gray-400 mb-1">Top P: <span id="topp-val">0.9</span></label>
+                                    <input type="range" id="param-topp" min="0.0" max="1.0" step="0.05" value="0.9" 
+                                        class="w-full" oninput="document.getElementById('topp-val').textContent = this.value">
+                                </div>
+                                <div>
+                                    <label class="block text-sm text-gray-400 mb-1">Top K: <span id="topk-val">40</span></label>
+                                    <input type="range" id="param-topk" min="0" max="100" step="1" value="40" 
+                                        class="w-full" oninput="document.getElementById('topk-val').textContent = this.value">
+                                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                        <span>0=Aus</span>
+                                        <span>40=Normal</span>
+                                        <span>100=Diversity</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Chat Management -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-history mr-2 text-gray-400"></i>Chat-Verwaltung
+                            </h3>
+                            
+                            <div class="flex space-x-4 mb-4">
+                                <button onclick="newChat()" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
+                                    <i class="fas fa-plus mr-2"></i>Neuer Chat
+                                </button>
+                                <button onclick="saveCurrentChat()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">
+                                    <i class="fas fa-save mr-2"></i>Chat speichern
+                                </button>
+                            </div>
+                            
+                            <input type="text" id="chat-filename" placeholder="Dateiname für Chat..." 
+                                class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500 mb-4">
+                            
+                            <div id="chat-list-settings" class="max-h-48 overflow-y-auto space-y-1 text-sm">
+                                <!-- Chat files here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- MCP TAB -->
+                <div id="tab-mcp" class="tab-content hidden">
+                    <div class="max-w-2xl space-y-6">
+                        <!-- MCP Server Status -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-server mr-2 text-purple-400"></i>MCP Server
+                            </h3>
+                            
+                            <div id="mcp-status-display" class="mb-4 p-4 bg-gray-700 rounded-lg">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <span class="text-gray-400">Status:</span>
+                                        <span id="mcp-status-text" class="ml-2 font-semibold">Lädt...</span>
+                                    </div>
+                                    <div id="mcp-status-indicator" class="w-4 h-4 rounded-full bg-gray-500"></div>
+                                </div>
+                                <div id="mcp-url-display" class="mt-2 text-sm text-gray-400 hidden">
+                                    URL: <span id="mcp-url" class="text-blue-400"></span>
+                                </div>
+                            </div>
+                            
+                            <div class="flex gap-3">
+                                <button onclick="startMcpServer()" class="flex-1 px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
+                                    <i class="fas fa-play mr-2"></i>Server starten
+                                </button>
+                                <button onclick="stopMcpServer()" class="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 rounded font-semibold">
+                                    <i class="fas fa-stop mr-2"></i>Server stoppen
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- MCP Info -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-info-circle mr-2 text-blue-400"></i>Was ist MCP?
+                            </h3>
+                            
+                            <p class="text-gray-300 mb-4">
+                                Model Context Protocol (MCP) ermöglicht es, Jarvis-Tools in anderen AI-Anwendungen zu nutzen.
+                            </p>
+                            
+                            <div class="bg-gray-700 rounded-lg p-4 mb-4">
+                                <h4 class="text-sm font-semibold text-purple-400 mb-2">Verwendung mit llama.cpp:</h4>
+                                <ol class="text-sm text-gray-300 space-y-1 list-decimal list-inside">
+                                    <li>llama.cpp WebUI öffnen (Port 8080)</li>
+                                    <li>In den MCP-Einstellungen: <code class="bg-gray-600 px-1 rounded">http://localhost:8000/mcp</code> eintragen</li>
+                                    <li>Tools werden automatisch geladen</li>
+                                </ol>
+                            </div>
+                        </div>
+                        
+                        <!-- Verfügbare Tools -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-tools mr-2 text-yellow-400"></i>Verfügbare Tools (<span id="tool-count">Lädt...</span>)
+                            </h3>
+                            
+                             <div id="tools-grid" class="space-y-4">
+                                 <div class="text-gray-400">Lade Tools...</div>
+                             </div>
+                        </div>
+                        
+<script>
+// Load tools dynamically from API
+async function loadTools() {
+    try {
+        const resp = await fetch('/api/tools');
+        if (!resp.ok) {
+            throw new Error('Server error: ' + resp.status);
+        }
+        const tools = await resp.json();
+        const count = tools.length;
+        document.getElementById('tool-count').textContent = count;
+        
+        // Define categories
+        const categories = {
+            'file': { name: 'Datei-Operationen', icon: '📄', tools: [] },
+            'web': { name: 'Web & Browser', icon: '🌐', tools: [] },
+            'memory': { name: 'Gedächtnis', icon: '💾', tools: [] },
+            'system': { name: 'System & Skills', icon: '🤖', tools: [] },
+            'search': { name: 'Suche & Trends', icon: '🔎', tools: [] },
+            'trends': { name: 'Trends', icon: '📊', tools: [] },
+            'info': { name: 'Infos', icon: 'ℹ️', tools: [] },
+            'util': { name: 'Utilities', icon: '🛠️', tools: [] },
+            'other': { name: 'Sonstige', icon: '🔧', tools: [] }
+        };
+        
+        // Categorize tools
+        tools.forEach(tool => {
+            const name = tool.function.name;
+            const category = tool.function.category || 'other';
+            if (categories[category]) {
+                categories[category].tools.push(tool);
+            } else {
+                categories['other'].tools.push(tool);
+            }
+        });
+        
+        // Build grid with category headers
+        let html = '';
+        Object.entries(categories).forEach(([key, cat]) => {
+            if (cat.tools.length === 0) return;
+            
+            // Category header
+            html += '<div class="mb-2 text-yellow-400 font-semibold">';
+            html += cat.icon + ' ' + cat.name + ' (' + cat.tools.length + ')';
+            html += '</div>';
+            
+            // Tools grid for this category
+            html += '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 mb-4">';
+            cat.tools.forEach(tool => {
+                const name = tool.function.name;
+                const icon = getToolIcon(name);
+                html += '<div class="bg-gray-700 rounded px-3 py-2">';
+                html += '<i class="' + icon + ' mr-2"></i>' + name;
+                html += '</div>';
+            });
+            html += '</div>';
+        });
+        
+        const grid = document.getElementById('tools-grid');
+        grid.innerHTML = html;
+        
+    } catch(e) {
+        console.error('Error loading tools:', e);
+        document.getElementById('tools-grid').innerHTML = '<div class="text-red-400">Fehler beim Laden: ' + e.message + '</div>';
+    }
+}
+
+// Get Font Awesome icon for tool (from backup)
+function getToolIcon(name) {
+    const icons = {
+        // File tools
+        'read_file': 'fas fa-file-alt text-green-400',
+        'write_file': 'fas fa-file-edit text-blue-400',
+        'delete_file': 'fas fa-trash text-red-400',
+        'list_directory': 'fas fa-folder text-yellow-400',
+        'create_directory': 'fas fa-folder-plus text-green-400',
+        'search_files': 'fas fa-search text-purple-400',
+        'get_file_info': 'fas fa-info text-cyan-400',
+        'patch_file': 'fas fa-edit text-yellow-400',
+        'scan_folder': 'fas fa-folder-tree text-orange-400',
+        'grep': 'fas fa-search text-purple-400',
+        // Web tools
+        'fetch_url': 'fas fa-globe text-blue-400',
+        'web_fetch': 'fas fa-download text-blue-400',
+        'web_scrape': 'fas fa-spider text-pink-400',
+        'deep_scrape': 'fas fa-spider text-pink-400',
+        'browser_open': 'fas fa-globe-americas text-indigo-400',
+        'browser_snapshot': 'fas fa-camera text-gray-400',
+        'structured_snapshot': 'fas fa-th text-gray-400',
+        'auto_click': 'fas fa-mouse-pointer text-yellow-400',
+        'list_skills': 'fas fa-brain text-pink-400',
+        'use_skill': 'fas fa-bolt text-yellow-400',
+        'browser_click': 'fas fa-hand-pointer text-blue-400',
+        'browser_type': 'fas fa-keyboard text-blue-400',
+        'browser_screenshot': 'fas fa-camera text-blue-400',
+        'browser_navigate': 'fas fa-arrow-right text-blue-400',
+        'web_to_file': 'fas fa-file-arrow-down text-green-400',
+        'fetch_and_save': 'fas fa-save text-green-400',
+        'create_table_file': 'fas fa-table text-green-400',
+        // Memory tools
+        'save_memory': 'fas fa-save text-pink-400',
+        'search_memory': 'fas fa-search text-pink-400',
+        'list_memory': 'fas fa-list text-pink-400',
+        'delete_memory': 'fas fa-trash text-red-400',
+        // RAG tools
+        'list_documents': 'fas fa-file text-gray-400',
+        'inspect_document': 'fas fa-search text-gray-400',
+        'query_rag_debug': 'fas fa-bug text-red-400',
+        'read_file_full': 'fas fa-file-code text-green-400',
+        'rag_stats': 'fas fa-chart-bar text-gray-400',
+        // Search engines
+        'duckduckgo_search': 'fas fa-search text-orange-400',
+        'duckduckgo_images': 'fas fa-image text-pink-400',
+        'tavily_search': 'fas fa-search text-cyan-400',
+        'tavily_news': 'fas fa-newspaper text-cyan-400',
+        'tavily_deep_search': 'fas fa-search-plus text-cyan-400',
+        // Trends
+        'youtube_trending': 'fab fa-youtube text-red-400',
+        'github_trending': 'fab fa-github text-gray-400',
+        'hackernews_trending': 'fab fa-hacker-news text-orange-400',
+        'google_trends': 'fas fa-chart-line text-blue-400',
+        'reddit_trending': 'fab fa-reddit text-orange-400',
+        'crypto_trending': 'fas fa-coins text-yellow-400',
+        // Info
+        'weather': 'fas fa-cloud text-cyan-400',
+        'imdb_search': 'fas fa-film text-yellow-400',
+        'news_headlines': 'fas fa-newspaper text-white-400',
+        'wikipedia_search': 'fab fa-wikipedia-w text-gray-400',
+        // Project
+        'analyze_project': 'fas fa-magnifying-glass-chart text-purple-400',
+        'add_project_to_rag': 'fas fa-plus-circle text-green-400',
+        'clear_project_rag': 'fas fa-minus-circle text-red-400',
+        // Utilities
+        'run_python': 'fab fa-python text-yellow-400',
+        'create_diagram': 'fas fa-diagram-project text-pink-400',
+        'create_table_file': 'fas fa-table text-green-400',
+        'jarvis_status': 'fas fa-robot text-pink-400',
+        'show_tool_usage': 'fas fa-chart-simple text-cyan-400',
+        'run_command': 'fas fa-terminal text-green-400'
+    };
+    return icons[name] || 'fas fa-tool text-gray-400';
+}
+
+// Load tools on page load
+loadTools();
+</script>
+                        
+                        <!-- Konfiguration -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-file-code mr-2 text-gray-400"></i>llama.cpp Config
+                            </h3>
+                            
+                            <p class="text-sm text-gray-400 mb-3">
+                                Füge diese URL in deinem llama.cpp WebUI unter MCP Server ein:
+                            </p>
+                            
+                            <div class="bg-gray-700 rounded p-3 font-mono text-sm">
+                                <span id="mcp-config-url" class="text-blue-400">http://localhost:8000/mcp</span>
+                                <button onclick="copyMcpUrl()" class="ml-2 px-2 py-1 bg-blue-600 hover:bg-blue-700 rounded text-xs">
+                                    <i class="fas fa-copy"></i> Kopieren
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- ABOUT TAB -->
+                <div id="tab-about" class="tab-content hidden">
+                    <div class="max-w-2xl mx-auto space-y-6 p-6">
+                        
+                        <!-- Header -->
+                        <div class="bg-gradient-to-r from-cyan-900 to-blue-900 rounded-lg p-8 text-center">
+                            <div class="text-6xl mb-4">🤖</div>
+                            <h2 class="text-2xl font-bold text-white mb-2">JARVIS Edition</h2>
+                            <p class="text-cyan-300">Version 3.0 • September 2026</p>
+                            <p class="text-gray-300 mt-2">Dein lokaler KI-Assistent</p>
+                        </div>
+                        
+                        <!-- Developer -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-code mr-2 text-cyan-400"></i>Entwickelt von
+                            </h3>
+                            <div class="flex items-center justify-center space-x-4">
+                                <div class="text-3xl">👨‍💻</div>
+                                <div>
+                                    <p class="text-lg font-semibold text-white">bagueDev</p>
+                                    <a href="https://github.com/bagueDev" target="_blank" class="text-cyan-400 hover:text-cyan-300 text-sm">
+                                        <i class="fab fa-github mr-1"></i>github.com/bagueDev
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Features -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-star mr-2 text-yellow-400"></i>Besonderheiten
+                            </h3>
+                            <div class="grid grid-cols-2 gap-4 text-sm">
+                                <div class="flex items-center">
+                                    <i class="fas fa-check text-green-400 mr-2"></i>
+                                    <span class="text-gray-300">100% Lokal</span>
+                                </div>
+                                <div class="flex items-center">
+                                    <i class="fas fa-check text-green-400 mr-2"></i>
+                                    <span class="text-gray-300">Privacy-first</span>
+                                </div>
+                                <div class="flex items-center">
+                                    <i class="fas fa-check text-green-400 mr-2"></i>
+                                    <span class="text-gray-300">GPU-beschleunigt</span>
+                                </div>
+                                <div class="flex items-center">
+                                    <i class="fas fa-check text-green-400 mr-2"></i>
+                                    <span class="text-gray-300">50+ Tools</span>
+                                </div>
+                                <div class="flex items-center">
+                                    <i class="fas fa-check text-green-400 mr-2"></i>
+                                    <span class="text-gray-300">Langzeit-Gedächtnis</span>
+                                </div>
+                                <div class="flex items-center">
+                                    <i class="fas fa-check text-green-400 mr-2"></i>
+                                    <span class="text-gray-300">MCP-Support</span>
+                                </div>
+                                <div class="flex items-center">
+                                    <i class="fas fa-check text-green-400 mr-2"></i>
+                                    <span class="text-gray-300">Mermaid-Diagramme</span>
+                                </div>
+                                <div class="flex items-center">
+                                    <i class="fas fa-check text-green-400 mr-2"></i>
+                                    <span class="text-gray-300">crawl4ai Scraping</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Credits -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-tools mr-2 text-purple-400"></i>Verwendete Tools & APIs
+                            </h3>
+                            <div class="space-y-3">
+                                <a href="https://github.com/ggerganov/llama.cpp" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
+                                    <i class="fas fa-microchip text-blue-400 w-8"></i>
+                                    <div>
+                                        <span class="text-white font-medium">llama.cpp</span>
+                                        <span class="text-gray-400 text-sm ml-2">LLM Inference Engine</span>
+                                    </div>
+                                </a>
+                                <a href="https://github.com/chroma-core/chroma" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
+                                    <i class="fas fa-database text-green-400 w-8"></i>
+                                    <div>
+                                        <span class="text-white font-medium">ChromaDB</span>
+                                        <span class="text-gray-400 text-sm ml-2">Vector Database</span>
+                                    </div>
+                                </a>
+                                <a href="https://tavily.com" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
+                                    <i class="fas fa-search text-cyan-400 w-8"></i>
+                                    <div>
+                                        <span class="text-white font-medium">Tavily AI</span>
+                                        <span class="text-gray-400 text-sm ml-2">KI-gestützte Websuche</span>
+                                    </div>
+                                </a>
+                                <a href="https://duckduckgo.com" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
+                                    <i class="fas fa-globe text-yellow-400 w-8"></i>
+                                    <div>
+                                        <span class="text-white font-medium">DuckDuckGo</span>
+                                        <span class="text-gray-400 text-sm ml-2">Websuche</span>
+                                    </div>
+                                </a>
+                                <a href="https://github.com/modelcontextprotocol/sdk" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
+                                    <i class="fas fa-plug text-purple-400 w-8"></i>
+                                    <div>
+                                        <span class="text-white font-medium">MCP SDK</span>
+                                        <span class="text-gray-400 text-sm ml-2">Model Context Protocol</span>
+                                    </div>
+                                </a>
+                                <a href="https://fastapi.tiangolo.com" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
+                                    <i class="fas fa-server text-orange-400 w-8"></i>
+                                    <div>
+                                        <span class="text-white font-medium">FastAPI</span>
+                                        <span class="text-gray-400 text-sm ml-2">Web Framework</span>
+                                    </div>
+                                </a>
+                                <a href="https://tailwindcss.com" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
+                                    <i class="fas fa-palette text-teal-400 w-8"></i>
+                                    <div>
+                                        <span class="text-white font-medium">Tailwind CSS</span>
+                                        <span class="text-gray-400 text-sm ml-2">UI Styling</span>
+                                    </div>
+                                </a>
+                                <a href="https://mermaid.js.org" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
+                                    <i class="fas fa-project-diagram text-pink-400 w-8"></i>
+                                    <div>
+                                        <span class="text-white font-medium">Mermaid</span>
+                                        <span class="text-gray-400 text-sm ml-2">Diagramme as Code</span>
+                                    </div>
+                                </a>
+                                <a href="https://github.com/unclecode/crawl4ai" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
+                                    <i class="fas fa-spider text-green-400 w-8"></i>
+                                    <div>
+                                        <span class="text-white font-medium">Crawl4AI</span>
+                                        <span class="text-gray-400 text-sm ml-2">Web Scraping & Crawling</span>
+                                    </div>
+                                </a>
+                                <a href="https://mcp.context7.com/mcp" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
+                                    <i class="fas fa-book text-blue-400 w-8"></i>
+                                    <div>
+                                        <span class="text-white font-medium">Context7</span>
+                                        <span class="text-gray-400 text-sm ml-2">Code-Dokumentation</span>
+                                    </div>
+                                </a>
+                            </div>
+                        </div>
+                        
+                        <!-- Philosophy -->
+                        <div class="bg-gradient-to-r from-gray-800 to-gray-900 rounded-lg p-6 border border-gray-700">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-heart mr-2 text-red-400"></i>Die Philosophie
+                            </h3>
+                            <blockquote class="text-gray-300 italic border-l-4 border-cyan-500 pl-4">
+                                "The best AI is the one you own."
+                            </blockquote>
+                            <p class="text-gray-400 text-sm mt-3">
+                                Jarvis steht für Privacy-first, lokale KI mit tiefem System-Verständnis. 
+                                Deine Daten bleiben bei dir.
+                            </p>
+                        </div>
+                        
+                    </div>
+                </div>
+                
+            </div>
+        </main>
+    </div>
+    
+    <!-- Toast Container - Must be before script for DOM access -->
+    <div id="toast-container" class="fixed bottom-4 right-4 space-y-2 z-40"></div>
+    <audio id="toast-sound" preload="auto">
+        <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdH+Onp6agHFkXllZaat2bGVwemlsaGZxdmxoaGJybmprbW1scnBwbHBvc3FvcXBvcnFxcHJyc3FxcHFyc3JxcXFyc3Nzc3Jzc3R0dHR0c3R0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0" type="audio/wav">
+    </audio>
+    
+    <script>
+        // ============== STATE ==============
+        let ws = null;
+        let isGenerating = false;
+        let chatHistory = [];
+        let currentChatFile = null;
+        let selectedImage = null;
+        let timerInterval = null;
+        let startTime = null;
+        
+        // ============== INIT ==============
+        document.addEventListener('DOMContentLoaded', () => {
+            loadPresets();
+            loadConfig();
+            checkServerStatus();
+            scanModels();
+            
+            // Setup drag & drop
+            const dropZone = document.getElementById('drop-zone');
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                if (e.dataTransfer.files.length > 0) {
+                    uploadRagFile(e.dataTransfer.files[0]);
+                }
+            });
+        });
+        
+        // ============== TABS ==============
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + tab).classList.remove('hidden');
+            document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+            
+            if (tab === 'verlauf') {
+                loadVerlauf();
+            }
+            if (tab === 'mcp') {
+                loadTools();
+            }
+        }
+        
+        // ============== VERLAUF TAB ==============
+        let selectedVerlaufChat = null;
+        
+        async function loadVerlauf() {
+            const res = await fetch('/api/chats');
+            const chats = await res.json();
+            
+            const container = document.getElementById('verlauf-list');
+            
+            if (!chats || chats.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-4">Keine Chats vorhanden</p>';
+                return;
+            }
+            
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const yesterday = new Date(today.getTime() - 86400000);
+            const weekAgo = new Date(today.getTime() - 7 * 86400000);
+            const monthAgo = new Date(today.getTime() - 30 * 86400000);
+            
+            const groups = {
+                'Heute': [],
+                'Gestern': [],
+                'Diese Woche': [],
+                'Dieser Monat': [],
+                'Älter': []
+            };
+            
+            chats.forEach(c => {
+                const match = c.match(/chat_(\d{4})-(\d{2})-(\d{2})/);
+                if (match) {
+                    const chatDate = new Date(parseInt(match[1]), parseInt(match[2]) - 1, parseInt(match[3]));
+                    if (chatDate >= today) groups['Heute'].push(c);
+                    else if (chatDate >= yesterday) groups['Gestern'].push(c);
+                    else if (chatDate >= weekAgo) groups['Diese Woche'].push(c);
+                    else if (chatDate >= monthAgo) groups['Dieser Monat'].push(c);
+                    else groups['Älter'].push(c);
+                } else {
+                    groups['Älter'].push(c);
+                }
+            });
+            
+            const groupIcons = {
+                'Heute': 'fa-calendar-day',
+                'Gestern': 'fa-calendar-day',
+                'Diese Woche': 'fa-calendar-week',
+                'Dieser Monat': 'fa-calendar-alt',
+                'Älter': 'fa-archive'
+            };
+            
+            const chatItem = (c) => `
+                <div class="flex justify-between items-center p-2 hover:bg-gray-700 rounded cursor-pointer text-sm"
+                     onclick="selectVerlaufChat('${c}')">
+                    <span class="truncate flex-1">${c.replace('.json', '')}</span>
+                </div>
+            `;
+            
+            let html = '';
+            for (const [groupName, items] of Object.entries(groups)) {
+                if (items.length === 0) continue;
+                html += `
+                    <details class="group">
+                        <summary class="flex items-center p-2 hover:bg-gray-700 rounded cursor-pointer text-sm font-medium text-gray-300 list-none">
+                            <i class="fas fa-chevron-right text-xs mr-2 transition-transform group-details:rotate-90"></i>
+                            <i class="fas ${groupIcons[groupName]} mr-2 text-gray-500"></i>
+                            ${groupName}
+                            <span class="ml-2 text-xs text-gray-600">(${items.length})</span>
+                        </summary>
+                        <div class="ml-4 border-l border-gray-700 pl-2">
+                            ${items.map(c => chatItem(c)).join('')}
+                        </div>
+                    </details>
+                `;
+            }
+            
+            container.innerHTML = html;
+        }
+        
+        async function selectVerlaufChat(filename) {
+            selectedVerlaufChat = filename;
+            
+            const res = await fetch(`/api/chat/preview/${encodeURIComponent(filename)}`);
+            const data = await res.json();
+            
+            const preview = document.getElementById('verlauf-preview');
+            const content = document.getElementById('verlauf-preview-content');
+            
+            content.innerHTML = `
+                <p class="text-gray-300 mb-2"><strong>Erste Nachricht:</strong></p>
+                <p class="text-sm text-gray-400 mb-3">${data.first_message || 'Leerer Chat'}</p>
+                <div class="flex gap-4 text-xs text-gray-500">
+                    <span><i class="fas fa-clock mr-1"></i>${data.timestamp || 'Unbekannt'}</span>
+                    <span><i class="fas fa-comments mr-1"></i>${data.count || 0} Nachrichten</span>
+                </div>
+            `;
+            
+            preview.classList.remove('hidden');
+        }
+        
+        async function searchChats() {
+            const query = document.getElementById('verlauf-search').value.trim();
+            const container = document.getElementById('verlauf-list');
+            
+            if (!query) {
+                loadVerlauf();
+                return;
+            }
+            
+            container.innerHTML = '<p class="text-gray-500 text-center py-4">Suche läuft...</p>';
+            
+            const res = await fetch('/api/chats/search', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: `query=${encodeURIComponent(query)}`
+            });
+            const data = await res.json();
+            
+            if (!data.results || data.results.length === 0) {
+                container.innerHTML = `<p class="text-gray-500 text-center py-4">Keine Ergebnisse für "${query}"</p>`;
+                return;
+            }
+            
+            container.innerHTML = data.results.map(r => `
+                <div class="flex justify-between items-center p-3 hover:bg-gray-700 rounded cursor-pointer text-sm border-b border-gray-700"
+                     onclick="selectVerlaufChat('${r.filename}')">
+                    <div>
+                        <p class="truncate">${r.filename.replace('.json', '')}</p>
+                        <p class="text-xs text-gray-500 truncate">${r.preview}</p>
+                    </div>
+                    <div class="text-right text-xs text-gray-500 ml-3">
+                        <p>${r.timestamp || ''}</p>
+                        <p>${r.count} Nachrichten</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        async function loadSelectedChat() {
+            if (!selectedVerlaufChat) return;
+            
+            const res = await fetch(`/api/chat/${encodeURIComponent(selectedVerlaufChat)}`);
+            const data = await res.json();
+            
+            chatHistory = data.history || [];
+            currentChatFile = selectedVerlaufChat;
+            renderChat();
+            switchTab('chat');
+        }
+        
+        async function exportSelectedChat() {
+            if (!selectedVerlaufChat) return;
+            
+            const res = await fetch(`/api/chat/export/${encodeURIComponent(selectedVerlaufChat)}`);
+            const data = await res.json();
+            
+            if (data.error) {
+                alert('Export fehlgeschlagen: ' + data.error);
+                return;
+            }
+            
+            const blob = new Blob([data.markdown], {type: 'text/markdown'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = selectedVerlaufChat.replace('.json', '.md');
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+        
+        async function deleteSelectedChat() {
+            if (!selectedVerlaufChat) return;
+            if (!confirm('Chat wirklich löschen?')) return;
+            
+            await fetch(`/api/chat/${encodeURIComponent(selectedVerlaufChat)}`, {method: 'DELETE'});
+            selectedVerlaufChat = null;
+            document.getElementById('verlauf-preview').classList.add('hidden');
+            loadVerlauf();
+        }
+        
+        // ============== PRESETS ==============
+        async function loadPresets() {
+            const res = await fetch('/api/presets');
+            const presets = await res.json();
+            const select = document.getElementById('preset-select');
+            select.innerHTML = presets.map(p => `<option value="${p}">${p}</option>`).join('');
+            loadPreset();
+        }
+        
+        async function loadPreset() {
+            const name = document.getElementById('preset-select').value;
+            const res = await fetch(`/api/preset/${encodeURIComponent(name)}`);
+            const data = await res.json();
+            document.getElementById('system-prompt').value = data.text;
+        }
+        
+        // ============== CONFIG ==============
+        async function loadConfig() {
+            const res = await fetch('/api/config');
+            const config = await res.json();
+            document.getElementById('base-folder').value = config.allowed_base || '/home/bauedev/Dokumente';
+            if (config.model_dir) {
+                document.getElementById('model-folder').value = config.model_dir;
+            }
+            document.querySelector(`input[name="tool-mode"][value="${config.tool_mode || 'edit'}"]`).checked = true;
+            if (config.chat_template) {
+                const ct = document.querySelector(`input[name="chat-template"][value="${config.chat_template}"]`);
+                if (ct) ct.checked = true;
+            }
+            if (config.context) {
+                document.getElementById('context-size').value = config.context;
+            }
+            if (config.compact_pct !== undefined) {
+                document.getElementById('compact-pct').value = config.compact_pct;
+            }
+        }
+        
+        // ============== SERVER ==============
+        async function checkServerStatus() {
+            const res = await fetch('/api/server-status');
+            const status = await res.json();
+            updateServerIndicator(status);
+        }
+        
+        async function toggleReasoning(enabled) {
+            const statusEl = document.getElementById('reasoning-status');
+            statusEl.className = 'mt-2 text-xs text-yellow-400';
+            statusEl.textContent = 'Speichere...';
+            
+            const formData = new FormData();
+            formData.append('enabled', enabled);
+            
+            try {
+                const res = await fetch('/api/reasoning-toggle', { method: 'POST', body: formData });
+                const data = await res.json();
+                statusEl.textContent = data.message;
+                statusEl.className = 'mt-2 text-xs text-green-400';
+                
+                if (data.restart_required) {
+                    document.getElementById('reasoning-toggle').disabled = true;
+                    statusEl.textContent += ' ⚠️ Bitte Server neu starten!';
+                    statusEl.className = 'mt-2 text-xs text-amber-400';
+                }
+            } catch (err) {
+                statusEl.textContent = '✗ Fehler: ' + err.message;
+                statusEl.className = 'mt-2 text-xs text-red-400';
+                // Revert
+                document.getElementById('reasoning-toggle').checked = !enabled;
+            }
+        }
+        
+        function updateServerIndicator(status) {
+            const indicator = document.getElementById('server-indicator');
+            const ollamaIndicator = document.getElementById('ollama-indicator');
+            const modelIndicator = document.getElementById('model-indicator');
+            
+            if (status.running || status.connected) {
+                indicator.className = 'px-2 py-1 rounded text-xs bg-green-600';
+                indicator.innerHTML = '<i class="fas fa-circle text-xs mr-1"></i>Server';
+                modelIndicator.textContent = status.model || '';
+                // Auto-select model in dropdown if running
+                if (status.model) {
+                    const select = document.getElementById('model-select');
+                    const options = select.options;
+                    for (let i = 0; i < options.length; i++) {
+                        if (options[i].value === status.model) {
+                            select.selectedIndex = i;
+                            break;
+                        }
+                    }
+                }
+            } else {
+                indicator.className = 'px-2 py-1 rounded text-xs bg-red-600';
+                indicator.innerHTML = '<i class="fas fa-circle text-xs mr-1"></i>Server';
+                modelIndicator.textContent = '';
+            }
+            
+            // Ollama Status
+            if (status.ollama) {
+                ollamaIndicator.className = 'px-2 py-1 rounded text-xs bg-green-600';
+                ollamaIndicator.innerHTML = '<i class="fas fa-circle text-xs mr-1"></i>Ollama';
+            } else {
+                ollamaIndicator.className = 'px-2 py-1 rounded text-xs bg-red-600';
+                ollamaIndicator.innerHTML = '<i class="fas fa-circle text-xs mr-1"></i>Ollama';
+            }
+            
+            // Reasoning Toggle State
+            const reasoningCheckbox = document.getElementById('reasoning-toggle');
+            if (reasoningCheckbox) {
+                reasoningCheckbox.disabled = false;
+                if (status.gemma_reasoning !== undefined) {
+                    reasoningCheckbox.checked = status.gemma_reasoning;
+                }
+            }
+
+            // Batch / Ubatch Werte aus config übernehmen
+            if (status.batch_size !== undefined) {
+                const batchInput = document.getElementById('batch-size');
+                if (batchInput) batchInput.value = status.batch_size;
+            }
+            if (status.ubatch_size !== undefined) {
+                const ubatchInput = document.getElementById('ubatch-size');
+                if (ubatchInput) ubatchInput.value = status.ubatch_size;
+            }
+            // CPU-MoE Werte aus config übernehmen
+            if (status.cpu_moe !== undefined) {
+                const moeBox = document.getElementById('cpu-moe');
+                if (moeBox) moeBox.checked = !!status.cpu_moe;
+            }
+            if (status.n_cpu_moe !== undefined) {
+                const nMoeInput = document.getElementById('n-cpu-moe');
+                if (nMoeInput) nMoeInput.value = status.n_cpu_moe;
+            }
+        }
+        
+        async function connectServer() {
+            const url = document.getElementById('server-url').value;
+            const model = document.getElementById('model-name').value;
+            const status = document.getElementById('connect-status');
+            
+            status.textContent = 'Verbinde...';
+            status.className = 'ml-3 text-sm text-yellow-400';
+            
+            const formData = new FormData();
+            formData.append('url', url);
+            formData.append('model_name', model);
+            
+            const res = await fetch('/api/connect', { method: 'POST', body: formData });
+            const data = await res.json();
+            
+            if (data.success) {
+                status.textContent = '✓ Verbunden';
+                status.className = 'ml-3 text-sm text-green-400';
+                checkServerStatus();
+            } else {
+                status.textContent = '✗ ' + data.error;
+                status.className = 'ml-3 text-sm text-red-400';
+            }
+        }
+        
+        async function scanModels() {
+            const folder = document.getElementById('model-folder').value;
+            const res = await fetch(`/api/models?folder=${encodeURIComponent(folder)}`);
+            const data = await res.json();
+            
+            const select = document.getElementById('model-select');
+            if (data.models && data.models.length > 0) {
+                select.innerHTML = '<option value="">-- Modell wählen --</option>' + 
+                    data.models.map(m => `<option value="${m.name}">${m.name} (${m.size})</option>`).join('');
+            } else {
+                select.innerHTML = '<option value="">Keine Modelle gefunden</option>';
+            }
+        }
+        
+        async function launchServer() {
+            const model = document.getElementById('model-select').value;
+            if (!model) {
+                alert('Bitte erst ein Modell auswählen!');
+                return;
+            }
+            
+            const context = document.getElementById('context-size').value;
+            const gpuLayers = document.getElementById('gpu-layers').value;
+            const threads = document.getElementById('cpu-threads').value;
+            const kvCacheK = document.getElementById('kv-cache-k').value;
+            const kvCacheV = document.getElementById('kv-cache-v').value;
+            const flashAttn = document.getElementById('flash-attn').checked;
+            const useHugepages = document.getElementById('use-hugepages').checked;
+            const useMtp = document.getElementById('use-mtp').checked;
+            const mtpDraft = document.getElementById('mtp-draft').value;
+            const batchSize = document.getElementById('batch-size').value;
+            const ubatchSize = document.getElementById('ubatch-size').value;
+            const chatTemplate = document.querySelector('input[name="chat-template"]:checked')?.value || '';
+            const compactPct = document.getElementById('compact-pct').value;
+            const cpuMoe = document.getElementById('cpu-moe').checked;
+            const nCpuMoe = document.getElementById('n-cpu-moe').value;
+            
+            const status = document.getElementById('launch-status');
+            const kvInfo = kvCacheK !== 'f16' || kvCacheV !== 'f16' || flashAttn 
+                ? ` | KV: ${kvCacheK}/${kvCacheV}${flashAttn ? ' +FA' : ''}` 
+                : '';
+            const mtpInfo = useMtp ? ` | MTP: ${mtpDraft}` : '';
+            const moeInfo = cpuMoe ? ` | MoE-CPU: ${nCpuMoe}` : '';
+            status.textContent = 'Lade Modell ' + model + kvInfo + mtpInfo + moeInfo + ` | Batch: ${batchSize}/${ubatchSize}...`;
+            status.className = 'ml-3 text-sm text-yellow-400';
+            
+            const formData = new FormData();
+            formData.append('model', model);
+            formData.append('folder', document.getElementById('model-folder').value);
+            formData.append('context', context);
+            formData.append('gpu_layers', gpuLayers);
+            formData.append('threads', threads);
+            formData.append('kv_cache_k', kvCacheK);
+            formData.append('kv_cache_v', kvCacheV);
+            formData.append('flash_attn', flashAttn);
+            formData.append('use_hugepages', useHugepages);
+            formData.append('use_mtp', useMtp);
+            formData.append('mtp_draft', mtpDraft);
+            formData.append('batch_size', batchSize);
+            formData.append('ubatch_size', ubatchSize);
+            formData.append('chat_template', chatTemplate);
+            formData.append('compact_pct', compactPct);
+            formData.append('cpu_moe', cpuMoe);
+            formData.append('n_cpu_moe', nCpuMoe);
+            
+            try {
+                const res = await fetch('/api/launch-server', { method: 'POST', body: formData });
+                const data = await res.json();
+                
+                if (data.success) {
+                    const kvInfo = kvCacheK !== 'f16' || kvCacheV !== 'f16' || flashAttn
+                        ? ` (KV: ${kvCacheK}/${kvCacheV}${flashAttn ? ' +FlashAttn' : ''})`
+                        : '';
+                    const mtpInfo = useMtp ? ` [MTP: ${mtpDraft}]` : '';
+                    const moeOk = cpuMoe ? ` [MoE-CPU: ${nCpuMoe}]` : '';
+                    status.textContent = '✓ ' + data.message + kvInfo + mtpInfo + moeOk;
+                    status.className = 'ml-3 text-sm text-green-400';
+                    document.getElementById('model-name').value = data.model || model;
+                    // Update server URL input as well
+                    document.getElementById('server-url').value = 'http://localhost:8080/#/';
+                } else {
+                    status.textContent = '✗ ' + (data.error || 'Unbekannter Fehler');
+                    status.className = 'ml-3 text-sm text-red-400';
+                }
+            } catch (err) {
+                status.textContent = '✗ Netzwerkfehler: ' + err.message;
+                status.className = 'ml-3 text-sm text-red-400';
+            }
+            
+            // Status aktualisieren
+            checkServerStatus();
+        }
+        
+        async function stopServer() {
+            const status = document.getElementById('launch-status');
+            status.textContent = 'Stoppe Server...';
+            status.className = 'ml-3 text-sm text-yellow-400';
+            
+            const res = await fetch('/api/stop-server', { method: 'POST' });
+            const data = await res.json();
+            
+            status.textContent = data.success ? '✓ Gestoppt' : '✗ ' + data.error;
+            status.className = 'ml-3 text-sm ' + (data.success ? 'text-green-400' : 'text-red-400');
+            checkServerStatus();
+        }
+        
+        // ============== RAG ==============
+        async function uploadRagFile(input) {
+            const file = input.files ? input.files[0] : input;
+            if (!file) return;
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            const res = await fetch('/api/rag/upload', { method: 'POST', body: formData });
+            const data = await res.json();
+            
+            if (data.success) {
+                alert('✓ ' + data.result);
+                loadRagDocuments();
+            } else {
+                alert('✗ ' + data.error);
+            }
+        }
+        
+        async function loadRagUrl() {
+            const url = document.getElementById('rag-url').value;
+            if (!url) return;
+            
+            const formData = new FormData();
+            formData.append('url', url);
+            
+            const res = await fetch('/api/rag/url', { method: 'POST', body: formData });
+            const data = await res.json();
+            
+            if (data.success) {
+                alert('✓ ' + data.result);
+                loadRagDocuments();
+            } else {
+                alert('✗ ' + data.error);
+            }
+        }
+        
+        async function loadRagDocuments() {
+            const res = await fetch('/api/rag/documents');
+            const data = await res.json();
+            
+            const container = document.getElementById('rag-documents');
+            if (data.success && data.documents) {
+                container.innerHTML = data.documents;
+            } else {
+                container.innerHTML = '<p class="text-gray-500 text-sm">Keine Dokumente geladen</p>';
+            }
+        }
+        
+        // ============== LOGS ==============
+        async function refreshLogs() {
+            try {
+                const res = await fetch('/api/server-logs');
+                const data = await res.json();
+                const container = document.getElementById('server-log-content');
+                
+                if (data.logs) {
+                    // Update content only if changed
+                    if (container.innerText !== data.logs) {
+                        container.innerText = data.logs;
+                        // Scroll to bottom
+                        container.scrollTop = container.scrollHeight;
+                    }
+                }
+            } catch (err) {
+                console.error('Error fetching logs:', err);
+            }
+        }
+        
+        // Auto-refresh logs every 3 seconds
+        setInterval(() => {
+            if (document.getElementById('auto-log') && document.getElementById('auto-log').checked) {
+                // Only if setup tab is visible
+                const setupTab = document.getElementById('tab-setup');
+                if (setupTab && !setupTab.classList.contains('hidden')) {
+                    refreshLogs();
+                }
+            }
+        }, 3000);
+        
+        async function clearRag() {
+            if (!confirm('Alle RAG-Dokumente wirklich löschen?')) return;
+            
+            const res = await fetch('/api/rag/clear', { method: 'POST' });
+            const data = await res.json();
+            alert(data.success ? '✓ ' + data.message : '✗ ' + data.error);
+            loadRagDocuments();
+        }
+        
+        async function loadRagStats() {
+            const res = await fetch('/api/rag/stats');
+            const data = await res.json();
+            document.getElementById('rag-stats').textContent = data.success ? data.stats : data.error;
+        }
+        
+        // ============== TOOLS ==============
+        async function setToolMode() {
+            const mode = document.querySelector('input[name="tool-mode"]:checked').value;
+            
+            const formData = new FormData();
+            formData.append('mode', mode);
+            
+            const res = await fetch('/api/set-mode', { method: 'POST', body: formData });
+            const data = await res.json();
+            
+            alert(data.success ? '✓ Modus: ' + data.tool_mode : '✗ ' + data.error);
+        }
+        
+        async function setBaseFolder() {
+            const path = document.getElementById('base-folder').value;
+            
+            const formData = new FormData();
+            formData.append('path', path);
+            
+            const res = await fetch('/api/set-base', { method: 'POST', body: formData });
+            const data = await res.json();
+            
+            alert(data.success ? '✓ Basis-Ordner gesetzt: ' + data.allowed_base : '✗ ' + data.error);
+        }
+        
+        // ============== PROJEKT-ANALYSE ==============
+        async function analyzeProject() {
+            const path = document.getElementById('project-path').value;
+            if (!path) {
+                alert('Bitte einen Projektpfad eingeben');
+                return;
+            }
+            
+            const resultsDiv = document.getElementById('project-results');
+            resultsDiv.innerHTML = '<p class="text-yellow-400"><i class="fas fa-spinner fa-spin mr-2"></i>Projekt wird analysiert...</p>';
+            
+            try {
+                const formData = new FormData();
+                formData.append('path', path);
+                formData.append('max_files', 50);
+                
+                const res = await fetch('/api/project/analyze', { method: 'POST', body: formData });
+                const data = await res.json();
+                
+                if (data.success) {
+                    resultsDiv.innerHTML = '<pre class="whitespace-pre-wrap text-green-400 text-xs">' + data.result + '</pre>';
+                    document.getElementById('btn-load-rag').classList.remove('hidden');
+                    
+                    // Update project path for loading
+                    document.getElementById('project-path').value = path;
+                } else {
+                    resultsDiv.innerHTML = '<p class="text-red-400">❌ ' + (data.error || 'Fehler') + '</p>';
+                }
+            } catch (e) {
+                resultsDiv.innerHTML = '<p class="text-red-400">❌ Netzwerkfehler: ' + e.message + '</p>';
+            }
+        }
+        
+        async function loadProjectRag() {
+            const path = document.getElementById('project-path').value;
+            if (!path) {
+                alert('Bitte zuerst ein Projekt analysieren');
+                return;
+            }
+            
+            const resultsDiv = document.getElementById('project-results');
+            resultsDiv.innerHTML = '<p class="text-purple-400"><i class="fas fa-spinner fa-spin mr-2"></i>Projekt wird in RAG geladen (kann dauern)...</p>';
+            
+            try {
+                const formData = new FormData();
+                formData.append('path', path);
+                formData.append('max_files', 50);
+                formData.append('force', false);
+                
+                const res = await fetch('/api/project/load-rag', { method: 'POST', body: formData });
+                const data = await res.json();
+                
+                if (data.success) {
+                    resultsDiv.innerHTML = '<p class="text-green-400">✅ ' + data.result + '</p>';
+                    document.getElementById('btn-load-rag').classList.add('hidden');
+                    document.getElementById('btn-clear-rag').classList.remove('hidden');
+                    
+                    // Show project status
+                    showProjectStatus();
+                } else {
+                    resultsDiv.innerHTML = '<p class="text-red-400">❌ ' + (data.error || 'Fehler') + '</p>';
+                }
+            } catch (e) {
+                resultsDiv.innerHTML = '<p class="text-red-400">❌ Netzwerkfehler: ' + e.message + '</p>';
+            }
+        }
+        
+        async function clearProjectRag() {
+            if (!confirm('Projekt-RAG wirklich löschen?')) return;
+            
+            try {
+                const res = await fetch('/api/project/clear-rag', { method: 'POST' });
+                const data = await res.json();
+                
+                if (data.success) {
+                    document.getElementById('project-results').innerHTML = '<p class="text-gray-400">Projekt-RAG gelöscht.</p>';
+                    document.getElementById('btn-clear-rag').classList.add('hidden');
+                    document.getElementById('btn-load-rag').classList.add('hidden');
+                    document.getElementById('project-status').classList.add('hidden');
+                } else {
+                    alert('Fehler: ' + data.error);
+                }
+            } catch (e) {
+                alert('Netzwerkfehler: ' + e.message);
+            }
+        }
+        
+        async function showProjectStatus() {
+            try {
+                const res = await fetch('/api/project/status');
+                const data = await res.json();
+                
+                if (data.success && data.status.loaded) {
+                    const status = data.status;
+                    document.getElementById('project-status').classList.remove('hidden');
+                    document.getElementById('project-status').innerHTML = 
+                        '<div class="flex items-center gap-2"><span class="w-3 h-3 bg-green-500 rounded-full"></span>' +
+                        '<span>✅ Projekt geladen</span></div>' +
+                        '<div class="text-xs text-gray-500 mt-1">Pfad: ' + status.path + '</div>' +
+                        '<div class="text-xs text-gray-500">Chunks: ' + status.chunk_count + '</div>';
+                }
+            } catch (e) {
+                console.error('Status-Fehler:', e);
+            }
+        }
+        
+        // Check project status on load
+        showProjectStatus();
+        
+        // ============== MEMORY ==============
+        async function saveMemory() {
+            const fact = document.getElementById('memory-fact').value;
+            if (!fact) return;
+            
+            const formData = new FormData();
+            formData.append('fact', fact);
+            
+            const res = await fetch('/api/memory/save', { method: 'POST', body: formData });
+            const data = await res.json();
+            
+            alert(data.success ? '✓ Gespeichert!' : '✗ ' + data.error);
+            document.getElementById('memory-fact').value = '';
+        }
+        
+        async function searchMemory() {
+            const query = document.getElementById('memory-query').value;
+            if (!query) return;
+            
+            const formData = new FormData();
+            formData.append('query', query);
+            
+            const res = await fetch('/api/memory/search', { method: 'POST', body: formData });
+            const data = await res.json();
+            
+            const container = document.getElementById('memory-results');
+            if (data.success && data.results) {
+                container.innerHTML = data.results.split('\n').filter(l => l.trim()).map(l => `
+                    <div class="p-2 bg-gray-700 rounded">${l}</div>
+                `).join('');
+            } else {
+                container.innerHTML = '<p class="text-gray-500 text-sm">' + (data.error || 'Keine Ergebnisse') + '</p>';
+            }
+        }
+        
+        async function warmupRag() {
+            const status = document.getElementById('warmup-status');
+            status.textContent = 'Wärme auf...';
+            status.className = 'ml-3 text-sm text-yellow-400';
+            
+            const res = await fetch('/api/memory/warmup', { method: 'POST' });
+            const data = await res.json();
+            
+            status.textContent = data.success ? '✓ Fertig!' : '✗ ' + data.error;
+            status.className = 'ml-3 text-sm ' + (data.success ? 'text-green-400' : 'text-red-400');
+        }
+        
+        // ============== CHAT ==============
+        function newChat() {
+            chatHistory = [];
+            currentChatFile = null;
+            renderChat();
+            stopTimer();
+            hideAllIndicators();
+            document.getElementById('stat-time').textContent = '0s';
+            document.getElementById('stat-in').textContent = '0';
+            document.getElementById('stat-out').textContent = '0';
+            document.getElementById('stat-speed').textContent = '0/s';
+        }
+        
+        function handleChatKeydown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendChat();
+            }
+        }
+        
+        function autoResize(el) {
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, 200) + 'px';
+        }
+        
+        function handleImageSelect(input) {
+            if (input.files && input.files[0]) {
+                selectedImage = input.files[0];
+                const preview = document.getElementById('image-preview');
+                const img = document.getElementById('preview-img');
+                const name = document.getElementById('preview-name');
+                
+                img.src = URL.createObjectURL(selectedImage);
+                name.textContent = selectedImage.name;
+                preview.classList.remove('hidden');
+            }
+        }
+        
+        function removeImage() {
+            selectedImage = null;
+            document.getElementById('image-preview').classList.add('hidden');
+            document.getElementById('rag-file-input').value = '';
+        }
+        
+        async function sendChat() {
+            if (isGenerating) return;
+            
+            const message = document.getElementById('chat-input').value.trim();
+            if (!message) return;
+            
+            document.getElementById('chat-input').value = '';
+            isGenerating = true;
+            updateChatUI(true);
+            startTimer();
+            
+            // Add user message
+            chatHistory.push({ role: 'user', content: message });
+            renderChat();
+            
+            // Connect WebSocket
+            console.log('Connecting to WebSocket...');
+            ws = new WebSocket(`ws://${window.location.host}/ws/chat`);
+            
+            const wsTimeout = setTimeout(() => {
+                if (ws && ws.readyState !== WebSocket.OPEN) {
+                    console.error('WebSocket connection timeout');
+                    showToast('Verbindung zum Server fehlgeschlagen (Timeout)', 'error');
+                    stopChat();
+                }
+            }, 10000);
+            
+            ws.onopen = async () => {
+                clearTimeout(wsTimeout);
+                console.log('WebSocket connected');
+                // Show thinking indicator
+                document.getElementById('thinking-indicator').classList.remove('hidden');
+                document.getElementById('progress-container').classList.add('hidden');
+                document.getElementById('tool-indicator').classList.add('hidden');
+                document.getElementById('stop-tts-btn').classList.add('hidden');
+                
+                ws.send(JSON.stringify({
+                    system_prompt: document.getElementById('system-prompt').value,
+                    temperature: parseFloat(document.getElementById('param-temp').value),
+                    max_tokens: parseInt(document.getElementById('param-max').value),
+                    repeat_penalty: parseFloat(document.getElementById('param-rep').value),
+                    top_p: parseFloat(document.getElementById('param-topp').value),
+                    top_k: parseInt(document.getElementById('param-topk').value),
+                    compact_pct: parseFloat(document.getElementById('compact-pct').value) || 0,
+                    context_size: parseInt(document.getElementById('context-size').value) || 0
+                }));
+                const imageBase64 = selectedImage ? await toBase64(selectedImage) : null;
+                const speakActive = document.getElementById('tts-toggle').checked;
+                const webSearch = document.getElementById('web-search-toggle').checked;
+                ws.send(JSON.stringify({ 
+                    message,
+                    history: chatHistory,  // Send complete history
+                    image_base64: imageBase64,
+                    speak_active: speakActive,
+                    web_search: webSearch
+                }));
+                
+                // Show TTS stop button if TTS is enabled
+                if (speakActive) {
+                    document.getElementById('stop-tts-btn').classList.remove('hidden');
+                }
+            };
+            
+            ws.onmessage = (e) => handleWSMessage(JSON.parse(e.data));
+            ws.onerror = (e) => { console.error('WS Error', e); stopChat(); };
+            ws.onclose = () => stopChat();
+        }
+        
+        function toBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+        
+        function handleWSMessage(data) {
+            switch (data.type) {
+                case 'compact':
+                    if (data.history && Array.isArray(data.history)) {
+                        chatHistory = data.history;
+                        renderChat();
+                    }
+                    showToast(data.status || 'Historie komprimiert', 'info', 6000);
+                    break;
+                case 'token':
+                    document.getElementById('thinking-indicator').classList.add('hidden');
+                    document.getElementById('tool-indicator').classList.add('hidden');
+                    document.getElementById('progress-container').classList.remove('hidden');
+                    if (data.content !== undefined) {
+                        updateChatResponse(data.content, data.status);
+                    }
+                    parseStatus(data.status);
+                    parseProgressStatus(data.status);
+                    break;
+                case 'tool':
+                    document.getElementById('thinking-indicator').classList.add('hidden');
+                    document.getElementById('progress-container').classList.add('hidden');
+                    document.getElementById('tool-indicator').classList.remove('hidden');
+                    document.getElementById('tool-indicator-text').textContent = data.status;
+                    showToolModal(data.status);
+                    break;
+                case 'tool_result':
+                    closeToolModal();
+                    // Sync history if provided
+                    if (data.history) {
+                        chatHistory = data.history;
+                        renderChat();
+                    }
+                    break;
+                case 'generating':
+                    document.getElementById('tool-indicator').classList.add('hidden');
+                    document.getElementById('progress-container').classList.remove('hidden');
+                    if (data.content !== undefined) {
+                        updateChatResponse(data.content, data.status);
+                    }
+                    parseStatus(data.status);
+                    parseProgressStatus(data.status);
+                    break;
+                case 'done':
+                    closeToolModal();
+                    // Synchronize final history
+                    if (data.history) {
+                        chatHistory = data.history;
+                    }
+                    finishChat(data.status);
+                    break;
+                case 'error':
+                    closeToolModal();
+                    hideAllIndicators();
+                    showToast('Fehler: ' + data.message, 'error', 8000);
+                    // Update history even on error if possible
+                    if (data.history) {
+                        chatHistory = data.history;
+                        renderChat();
+                    }
+                    stopChat();
+                    break;
+            }
+        }
+        
+        function updateChatResponse(content, status) {
+            // Update last assistant message
+            let lastMsg = chatHistory[chatHistory.length - 1];
+            if (!lastMsg || lastMsg.role !== 'assistant') {
+                chatHistory.push({ role: 'assistant', content: '' });
+            }
+            chatHistory[chatHistory.length - 1].content = content;
+            renderChat();
+        }
+        
+        function renderChat() {
+            try {
+                const container = document.getElementById('chat-messages');
+                if (!container) return;
+                
+                if (chatHistory.length === 0) {
+                    container.innerHTML = `
+                        <div class="text-center text-gray-500 py-12">
+                            <div class="text-5xl mb-4">🤖</div>
+                            <p>Stelle mir eine Frage oder lass mich etwas für dich erstellen!</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                container.innerHTML = chatHistory.map(msg => `
+                    <div class="flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} mb-4 w-full">
+                        <div class="${msg.role === 'user' ? 'chat-user' : 'chat-assistant'} px-4 py-3 shadow-lg">
+                            ${formatContent(msg.content)}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                console.error('Render error:', err);
+                // Ultra-safe fallback: just show text
+                try {
+                    const container = document.getElementById('chat-messages');
+                    container.innerHTML = chatHistory.map(msg => `<div class="p-2 border-b border-gray-700"><strong>${msg.role}:</strong> ${String(msg.content).substring(0, 100)}...</div>`).join('');
+                } catch (e2) {}
+            }
+            
+            try {
+                const container = document.getElementById('chat-messages');
+                container.scrollTop = container.scrollHeight;
+                
+                if (window.mermaid) {
+                    container.querySelectorAll('.mermaid').forEach(async (el) => {
+                        const code = (el.textContent || '').trim();
+                        if (!code) {
+                            el.innerHTML = '<div class="text-gray-500 italic">(leeres Diagramm)</div>';
+                            return;
+                        }
+                        try {
+                            const id = 'mmd' + Math.random().toString(36).slice(2, 10);
+                            const { svg } = await mermaid.render(id, code);
+                            el.innerHTML = svg;
+                        } catch (mErr) {
+                            console.error('Mermaid error:', mErr);
+                            const esc = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                            el.innerHTML = `<details class="text-left"><summary class="text-red-400 cursor-pointer">⚠️ Diagramm-Fehler (klicken für rohen Code)</summary><pre class="text-xs text-gray-300 whitespace-pre-wrap break-all bg-gray-800 p-2 rounded mt-1">${esc}</pre></details>`;
+                        }
+                    });
+                }
+            } catch (err) {
+                console.error('Render error:', err);
+            }
+        }
+        
+        function formatContent(text) {
+            if (text === undefined || text === null) return '';
+            
+            // Falls text ein Objekt ist (z.B. bei Bildern oder Fehlern), in String wandeln
+            let html = '';
+            if (typeof text !== 'string') {
+                try {
+                    // Check if it's an image content list
+                    if (Array.isArray(text)) {
+                        return text.map(part => {
+                            if (part.type === 'text') return formatContent(part.text);
+                            if (part.type === 'image_url') return `<img src="${part.image_url.url}" class="max-w-full rounded mt-2">`;
+                            return '';
+                        }).join('<br>');
+                    }
+                    html = JSON.stringify(text);
+                } catch (e) {
+                    html = String(text);
+                }
+            } else {
+                html = text;
+            }
+            
+            try {
+                // Details-Blöcke erkennen und schützen
+                const detailsRegex = /<details[\s\S]*?<\/details>/gi;
+                const detailsBlocks = [];
+                html = html.replace(detailsRegex, (match) => {
+                    detailsBlocks.push(match);
+                    return `__DYN_DETAILS_${detailsBlocks.length - 1}__`;
+                });
+                
+                // Mermaid Code-Blöcke erkennen und schützen
+                const mermaidRegex = /```mermaid[ \t]*\n?([\s\S]*?)```/gi;
+                const mermaidBlocks = [];
+                html = html.replace(mermaidRegex, (match, code) => {
+                    mermaidBlocks.push(code.trim());
+                    return `__DYN_MERMAID_${mermaidBlocks.length - 1}__`;
+                });
+                
+                // Standard Code-Blöcke schützen
+                const codeBlocks = [];
+                const codeBlockRegex = /```(\w*)\n?([\s\S]*?)```/gi;
+                html = html.replace(codeBlockRegex, (match, lang, code) => {
+                    const escapedCode = code.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    codeBlocks.push(`<pre><code class="language-${lang}">${escapedCode}</code></pre>`);
+                    return `__DYN_CODE_${codeBlocks.length - 1}__`;
+                });
+
+                // Markdown/Text formatting
+                html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+                html = html.replace(/`([^`]+)`/g, (match, content) => {
+                    if (content.startsWith('\n') || content.length > 50) {
+                        const escaped = content.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                        return `<pre><code>${escaped}</code></pre>`;
+                    }
+                    return `<code class="bg-gray-800 px-1 rounded">${content}</code>`;
+                });
+                html = html.replace(/\n/g, '<br>');
+                
+                // Code-Blöcke wieder einsetzen
+                html = html.replace(/__DYN_CODE_(\d+)__/g, (match, idx) => {
+                    return codeBlocks[parseInt(idx)] || match;
+                });
+
+                // Details-Blöcke wieder einsetzen (roh, nicht escaped)
+                html = html.replace(/__DYN_DETAILS_(\d+)__/g, (match, idx) => {
+                    return detailsBlocks[parseInt(idx)] || match;
+                });
+                
+                // Mermaid-Blöcke als renderbare DIVs einsetzen (HTML-escaped, gegen leere Blöcke)
+                html = html.replace(/__DYN_MERMAID_(\d+)__/g, (match, idx) => {
+                    const code = (mermaidBlocks[parseInt(idx)] || '').trim();
+                    if (!code) return '<div class="text-gray-500 italic">(leeres Diagramm)</div>';
+                    const esc = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    return `<div class="mermaid">${esc}</div>`;
+                });
+            } catch (fmtErr) {
+                console.error('Format error:', fmtErr);
+                // Return original text if formatting fails
+                return typeof text === 'string' ? text : JSON.stringify(text);
+            }
+            
+            return html;
+        }
+        
+        function parseStatus(status) {
+            if (!status) return;
+            const inM = status.match(/In:(\d+)/);
+            const outM = status.match(/Out:(\d+)/);
+            const spM = status.match(/\((\d+\.?\d*)\s*t\/s\)/);
+            if (inM) document.getElementById('stat-in').textContent = inM[1];
+            if (outM) document.getElementById('stat-out').textContent = outM[1];
+            if (spM) document.getElementById('stat-speed').textContent = spM[1] + '/s';
+        }
+        
+        function parseProgressStatus(status) {
+            if (!status) return;
+            const maxTok = parseInt(document.getElementById('param-max').value) || 2048;
+            const outM = status.match(/Out:(\d+)/);
+            const tpsM = status.match(/\((\d+\.?\d*)\s*t\/s\)/);
+            
+            if (outM) {
+                const out = parseInt(outM[1]);
+                const pct = Math.min((out / maxTok) * 100, 100);
+                document.getElementById('progress-fill').style.width = pct + '%';
+                document.getElementById('progress-tokens').textContent = `Tokens: ${out}/${maxTok}`;
+            }
+            if (tpsM) {
+                document.getElementById('progress-speed').textContent = tpsM[1] + ' t/s';
+            }
+        }
+        
+        function hideAllIndicators() {
+            document.getElementById('thinking-indicator').classList.add('hidden');
+            document.getElementById('progress-container').classList.add('hidden');
+            document.getElementById('tool-indicator').classList.add('hidden');
+            document.getElementById('progress-fill').style.width = '0%';
+        }
+        
+        function finishChat(status) {
+            stopChat();
+            hideAllIndicators();
+            parseStatus(status);
+            renderChat();
+            loadChatList();
+            clearAllToasts();
+            showToast('Antwort fertig', 'success', 5000);
+        }
+        
+        function stopChat() {
+            if (ws) { ws.close(); ws = null; }
+            isGenerating = false;
+            updateChatUI(false);
+            stopTimer();
+            hideAllIndicators();
+        }
+        
+        async function stopTTS() {
+            try {
+                await fetch('/api/tts/stop', { method: 'POST' });
+                document.getElementById('stop-tts-btn').classList.add('hidden');
+            } catch (e) {
+                console.error('TTS stop error:', e);
+            }
+        }
+        
+        function updateChatUI(generating) {
+            const sendBtn = document.getElementById('send-btn');
+            const stopBtn = document.getElementById('stop-btn');
+            
+            if (generating) {
+                sendBtn.classList.add('hidden');
+                stopBtn.classList.remove('hidden');
+            } else {
+                sendBtn.classList.remove('hidden');
+                stopBtn.classList.add('hidden');
+            }
+        }
+        
+        // ============== TIMER ==============
+        function startTimer() {
+            startTime = Date.now();
+            timerInterval = setInterval(() => {
+                const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+                document.getElementById('stat-time').textContent = elapsed + 's';
+            }, 100);
+        }
+        
+        function stopTimer() {
+            if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+        }
+        
+        // ============== CHAT LIST ==============
+        async function loadChatList() {
+            const res = await fetch('/api/chats');
+            const chats = await res.json();
+            
+            const container = document.getElementById('chat-list');
+            
+            if (!chats || chats.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-xs p-2">Keine Chats</p>';
+                return;
+            }
+            
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const yesterday = new Date(today.getTime() - 86400000);
+            const weekAgo = new Date(today.getTime() - 7 * 86400000);
+            const monthAgo = new Date(today.getTime() - 30 * 86400000);
+            
+            const groups = {
+                'Heute': [],
+                'Gestern': [],
+                'Diese Woche': [],
+                'Dieser Monat': [],
+                'Älter': []
+            };
+            
+            chats.forEach(c => {
+                const match = c.match(/chat_(\d{4})-(\d{2})-(\d{2})/);
+                if (match) {
+                    const chatDate = new Date(parseInt(match[1]), parseInt(match[2]) - 1, parseInt(match[3]));
+                    
+                    if (chatDate >= today) {
+                        groups['Heute'].push(c);
+                    } else if (chatDate >= yesterday) {
+                        groups['Gestern'].push(c);
+                    } else if (chatDate >= weekAgo) {
+                        groups['Diese Woche'].push(c);
+                    } else if (chatDate >= monthAgo) {
+                        groups['Dieser Monat'].push(c);
+                    } else {
+                        groups['Älter'].push(c);
+                    }
+                } else {
+                    groups['Älter'].push(c);
+                }
+            });
+            
+            const chatItem = (c) => `
+                <div class="flex justify-between items-center p-2 pl-4 hover:bg-gray-700 rounded cursor-pointer text-sm"
+                     onclick="loadChat('${c}')">
+                    <span class="truncate flex-1">${c.replace('.json', '')}</span>
+                    <button onclick="event.stopPropagation(); deleteChat('${c}')" class="text-red-400 hover:text-red-300 ml-2 opacity-0 group-hover:opacity-100 transition">
+                        <i class="fas fa-trash text-xs"></i>
+                    </button>
+                </div>
+            `;
+            
+            let html = '';
+            const groupIcons = {
+                'Heute': 'fa-calendar-day',
+                'Gestern': 'fa-calendar-day text-blue-400',
+                'Diese Woche': 'fa-calendar-week',
+                'Dieser Monat': 'fa-calendar-alt',
+                'Älter': 'fa-archive'
+            };
+            
+            for (const [groupName, items] of Object.entries(groups)) {
+                if (items.length === 0) continue;
+                
+                html += `
+                    <div class="chat-group">
+                        <details class="group" ${groupName === 'Heute' || groupName === 'Gestern' ? 'open' : ''}>
+                            <summary class="flex items-center p-2 hover:bg-gray-700 rounded cursor-pointer text-sm font-medium text-gray-300 list-none">
+                                <i class="fas fa-chevron-right text-xs mr-2 transition-transform group-details:rotate-90"></i>
+                                <i class="fas ${groupIcons[groupName]} mr-2 text-gray-500"></i>
+                                ${groupName}
+                                <span class="ml-2 text-xs text-gray-600">(${items.length})</span>
+                            </summary>
+                            <div class="ml-2">
+                                ${items.map(c => chatItem(c)).join('')}
+                            </div>
+                        </details>
+                    </div>
+                `;
+            }
+            
+            container.innerHTML = html;
+            
+            document.querySelectorAll('.chat-group details summary').forEach(summary => {
+                summary.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const details = summary.parentElement;
+                    if (details.hasAttribute('open')) {
+                        details.removeAttribute('open');
+                    } else {
+                        details.setAttribute('open', '');
+                    }
+                });
+            });
+        }
+        
+        async function loadChatListSettings() {
+            await loadChatList(); // Reuse same function
+        }
+        
+        async function loadChat(filename) {
+            const res = await fetch(`/api/chat/${filename}`);
+            const data = await res.json();
+            chatHistory = data.history || [];
+            currentChatFile = filename;
+            renderChat();
+        }
+        
+        async function saveCurrentChat() {
+            const filename = document.getElementById('chat-filename').value.trim();
+            if (!filename) {
+                alert('Bitte einen Dateinamen eingeben!');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('filename', filename);
+            formData.append('history_json', JSON.stringify(chatHistory));
+            
+            const res = await fetch('/api/chat/save', { method: 'POST', body: formData });
+            const data = await res.json();
+            
+            alert(data.success ? '✓ Gespeichert!' : '✗ ' + data.error);
+            loadChatList();
+        }
+        
+        async function deleteChat(filename) {
+            if (!confirm('Chat löschen?')) return;
+            
+            await fetch(`/api/chat/${filename}`, { method: 'DELETE' });
+            loadChatList();
+            if (currentChatFile === filename) newChat();
+        }
+        
+        // ============== RESET ==============
+        async function resetContext() {
+            if (!confirm('Kontext wirklich zurücksetzen?')) return;
+            
+            const res = await fetch('/api/reset', { method: 'POST' });
+            const data = await res.json();
+            
+            alert(data.success ? '✓ Kontext zurückgesetzt!' : '✗ ' + data.error);
+            newChat();
+            loadConfig();
+        }
+        
+// ============== TOOL MODAL ==============
+        let toolModalTimeout = null;
+        let toolModalStartTime = null;
+        
+        function showToolModal(status) {
+            const modal = document.getElementById('tool-modal');
+            const statusEl = document.getElementById('tool-status');
+            const countdownEl = document.getElementById('tool-countdown');
+            statusEl.textContent = status;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            // Reset countdown
+            countdownEl.textContent = 'Wird ausgeführt...';
+            toolModalStartTime = Date.now();
+            
+            // Clear old timeouts
+            if (toolModalTimeout) clearTimeout(toolModalTimeout);
+            
+            // Update timer every 500ms
+            if (toolModalInterval) clearInterval(toolModalInterval);
+            toolModalInterval = setInterval(() => {
+                const elapsed = ((Date.now() - toolModalStartTime) / 1000).toFixed(1);
+                countdownEl.textContent = `Läuft seit ${elapsed}s`;
+            }, 500);
+        }
+        
+        let toolModalInterval = null;
+        
+        function closeToolModal() {
+            if (toolModalTimeout) {
+                clearTimeout(toolModalTimeout);
+                toolModalTimeout = null;
+            }
+            if (toolModalInterval) {
+                clearInterval(toolModalInterval);
+                toolModalInterval = null;
+            }
+            const modal = document.getElementById('tool-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // ============== INIT ==============
+        function init() {
+            loadChatList();
+        }
+        
+        // ============== TOAST SYSTEM ==============
+        const toastContainer = document.getElementById('toast-container');
+        const toastSound = document.getElementById('toast-sound');
+        let activeToasts = [];
+        
+        function playToastSound() {
+            try {
+                toastSound.currentTime = 0;
+                toastSound.play();
+            } catch(e) {}
+        }
+        
+        function showToast(message, type = 'info', duration = 5000) {
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type} flex items-center justify-between gap-3`;
+            
+            const icons = {
+                'info': 'fa-info-circle text-blue-300',
+                'success': 'fa-check-circle text-green-300',
+                'error': 'fa-exclamation-circle text-red-300',
+                'warning': 'fa-exclamation-triangle text-yellow-300',
+                'tool': 'fa-tools text-yellow-300'
+            };
+            
+            toast.innerHTML = `
+                <i class="fas ${icons[type] || icons['info']}"></i>
+                <span class="flex-1">${message}</span>
+                <button onclick="this.parentElement.remove(); playToastSound();" class="text-white/50 hover:text-white">
+                    <i class="fas fa-times"></i>
+                </button>
+            `;
+            
+            toastContainer.appendChild(toast);
+            activeToasts.push(toast);
+            playToastSound();
+            
+            if (activeToasts.length > 3) {
+                const old = activeToasts.shift();
+                old.remove();
+            }
+            
+            if (duration > 0) {
+                setTimeout(() => {
+                    if (toast.parentElement) {
+                        toast.remove();
+                        activeToasts = activeToasts.filter(t => t !== toast);
+                    }
+                }, duration);
+            }
+            
+            return toast;
+        }
+        
+        function clearAllToasts() {
+            activeToasts.forEach(t => t.remove());
+            activeToasts = [];
+        }
+        
+        // ============== MCP SERVER ==============
+        let mcpStatusCheckInterval = null;
+        
+        async function checkMcpStatus() {
+            try {
+                const resp = await fetch('/api/mcp/status');
+                const data = await resp.json();
+                updateMcpStatus(data);
+            } catch (e) {
+                console.error('MCP Status Error:', e);
+            }
+        }
+        
+        function updateMcpStatus(data) {
+            const statusText = document.getElementById('mcp-status-text');
+            const statusIndicator = document.getElementById('mcp-status-indicator');
+            const urlDisplay = document.getElementById('mcp-url-display');
+            const urlSpan = document.getElementById('mcp-url');
+            const configUrl = document.getElementById('mcp-config-url');
+            
+            if (data.status === 'running') {
+                statusText.textContent = 'Online';
+                statusText.className = 'ml-2 font-semibold text-green-400';
+                statusIndicator.className = 'w-4 h-4 rounded-full bg-green-500';
+                urlDisplay.classList.remove('hidden');
+                urlSpan.textContent = data.url;
+                configUrl.textContent = data.url;
+            } else {
+                statusText.textContent = 'Offline';
+                statusText.className = 'ml-2 font-semibold text-red-400';
+                statusIndicator.className = 'w-4 h-4 rounded-full bg-red-500';
+                urlDisplay.classList.add('hidden');
+            }
+        }
+        
+        async function startMcpServer() {
+            try {
+                showToast('Starte MCP-Server...', 'info', 3000);
+                const resp = await fetch('/api/mcp/start', { method: 'POST' });
+                const data = await resp.json();
+                
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    checkMcpStatus();
+                } else {
+                    showToast(data.message, 'error');
+                }
+            } catch (e) {
+                showToast('Fehler: ' + e.message, 'error');
+            }
+        }
+        
+        async function stopMcpServer() {
+            try {
+                showToast('Stoppe MCP-Server...', 'info', 3000);
+                const resp = await fetch('/api/mcp/stop', { method: 'POST' });
+                const data = await resp.json();
+                
+                showToast(data.message, data.success ? 'success' : 'warning');
+                checkMcpStatus();
+            } catch (e) {
+                showToast('Fehler: ' + e.message, 'error');
+            }
+        }
+        
+        function copyMcpUrl() {
+            const url = document.getElementById('mcp-config-url').textContent;
+            navigator.clipboard.writeText(url).then(() => {
+                showToast('URL kopiert!', 'success', 2000);
+            });
+        }
+        
+        function startMcpStatusCheck() {
+            checkMcpStatus();
+            if (!mcpStatusCheckInterval) {
+                mcpStatusCheckInterval = setInterval(checkMcpStatus, 5000);
+            }
+        }
+        
+        // Call init on load
+        init();
+        startMcpStatusCheck();
+    </script>
+     
+    <!-- Tool Status Modal -->
+    <div id="tool-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-gray-800 rounded-lg p-6 max-w-md w-full mx-4 border border-gray-600">
+            <div class="flex items-center mb-4">
+                <div class="animate-spin w-6 h-6 border-2 border-yellow-500 border-t-transparent rounded-full mr-3"></div>
+                <h3 class="text-lg font-semibold">Tool wird ausgeführt...</h3>
+            </div>
+            <div id="tool-status" class="text-gray-300 mb-2"></div>
+            <div id="tool-countdown" class="text-sm text-yellow-400 mb-4"></div>
+            <button onclick="closeToolModal()" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded">
+                Schließen
+            </button>
+        </div>
+    </div>
+</body>
+<script>
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'loose' });
+</script>
+</html>
