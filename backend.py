@@ -1720,10 +1720,10 @@ class LLMBackend:
                 self._init_chroma()
             if self.chroma_client is None:
                 return None
-            try:
-                self._memory_collection = self.chroma_client.get_collection(name="memory_collection")
-            except:
-                self._memory_collection = self.chroma_client.create_collection(name="memory_collection")
+            # memory_v2: Cosine-Abstand (statt L2) für nomic-embed-text. Die alte "memory_collection"
+            # bleibt als Backup unangetastet und wird per migrate_memory.py übernommen.
+            self._memory_collection = self.chroma_client.get_or_create_collection(
+                name="memory_v2", metadata={"hnsw:space": "cosine"})
             self._memory_initialized = True
         except Exception as e:
             print(f"Memory initialization error: {e}")
@@ -2296,7 +2296,7 @@ class LLMBackend:
         self._doc_cache[key] = {"content": content, "metadata": metadata}
         self._doc_cache_order.append(key)
 
-    def save_memory(self, fact: str, importance: str = "normal") -> str:
+    def save_memory(self, fact: str, importance: str = "normal", source: str = "user") -> str:
         """Manually save a fact to Long-Term Memory."""
         try:
             collection = self._init_memory()
@@ -2305,7 +2305,7 @@ class LLMBackend:
             import uuid
             mem_id = f"mem_{uuid.uuid4().hex[:12]}"
             import datetime
-            embedding = self._get_embedding(fact)
+            embedding = self._get_embedding_strict(fact)
             collection.add(
                 ids=[mem_id],
                 embeddings=[embedding],
@@ -2313,6 +2313,7 @@ class LLMBackend:
                 metadatas=[{
                     "type": "fact",
                     "importance": importance,
+                    "source": source,
                     "timestamp": datetime.datetime.now().isoformat()
                 }]
             )
@@ -2326,7 +2327,7 @@ class LLMBackend:
             collection = self._init_memory()
             if collection is None:
                 return "❌ Memory-Kollektion nicht verfügbar."
-            q_embedding = self._get_embedding(query)
+            q_embedding = self._get_embedding_strict(query)
             results = collection.query(
                 query_embeddings=[q_embedding],
                 n_results=limit
@@ -2401,6 +2402,47 @@ class LLMBackend:
         except Exception as e:
             return f"❌ Fehler beim Auflisten: {e}"
 
+    # ---- Strukturierte Memory-API (von server.py /api/memory/* und dem MCP-Server genutzt) ----
+    def memory_query(self, query: str, limit: int = 5) -> list:
+        collection = self._init_memory()
+        if collection is None:
+            raise RuntimeError("Memory-Kollektion nicht verfügbar.")
+        n = max(1, min(int(limit), 50))
+        res = collection.query(query_embeddings=[self._get_embedding_strict(query)],
+                               n_results=n, include=["documents", "metadatas", "distances"])
+        ids = (res.get("ids") or [[]])[0]
+        docs = (res.get("documents") or [[]])[0]
+        metas = (res.get("metadatas") or [[]])[0]
+        dists = (res.get("distances") or [[]])[0]
+        return [{"id": i, "text": d, "meta": m or {}, "distance": dist}
+                for i, d, m, dist in zip(ids, docs, metas, dists)]
+
+    def memory_list(self, limit: int = 50) -> list:
+        collection = self._init_memory()
+        if collection is None:
+            raise RuntimeError("Memory-Kollektion nicht verfügbar.")
+        res = collection.get(include=["documents", "metadatas"], limit=max(1, min(int(limit), 1000)))
+        return [{"id": i, "text": d, "meta": m or {}}
+                for i, d, m in zip(res.get("ids", []), res.get("documents", []), res.get("metadatas", []))]
+
+    def memory_get(self, memory_id: str):
+        collection = self._init_memory()
+        if collection is None:
+            raise RuntimeError("Memory-Kollektion nicht verfügbar.")
+        res = collection.get(ids=[memory_id], include=["documents", "metadatas"])
+        if not res.get("ids"):
+            return None
+        return {"id": res["ids"][0], "text": res["documents"][0], "meta": (res["metadatas"][0] or {})}
+
+    def memory_delete(self, memory_id: str) -> bool:
+        collection = self._init_memory()
+        if collection is None:
+            raise RuntimeError("Memory-Kollektion nicht verfügbar.")
+        if not collection.get(ids=[memory_id]).get("ids"):
+            return False
+        collection.delete(ids=[memory_id])
+        return True
+
     def warmup_rag(self) -> str:
         """Pre-load all ChromaDB data into RAM for faster queries."""
         try:
@@ -2446,6 +2488,24 @@ class LLMBackend:
             print(f"Embedding error: {e}")
             # Return zero vector as fallback (should not happen in production)
             return [0.0] * 768  # nomic-embed-text dimension
+
+    def _get_embedding_strict(self, text: str) -> List[float]:
+        """Wie _get_embedding, wirft aber bei Fehlern (kein Nullvektor-Fallback)."""
+        try:
+            response = requests.post(
+                "http://localhost:11434/api/embeddings",
+                json={"model": self.embed_model, "prompt": text},
+                timeout=30
+            )
+            response.raise_for_status()
+            emb = response.json().get("embedding")
+        except Exception as e:
+            raise RuntimeError(
+                f"Embedding nicht verfügbar (Ollama auf Port 11434 / Modell {self.embed_model}): {e}"
+            ) from e
+        if not emb or not any(emb):
+            raise RuntimeError(f"Embedding leer – Modell {self.embed_model} per 'ollama pull {self.embed_model}' installieren.")
+        return emb
 
     def _chunk_text(self, text: str, chunk_size: int = 500, overlap: int = 50) -> List[str]:
         """Split text into chunks of approximately chunk_size tokens with overlap."""

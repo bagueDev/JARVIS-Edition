@@ -977,20 +977,48 @@ async def rag_stats():
 # === Memory ===
 
 @app.post("/api/memory/save")
-async def memory_save(fact: str = Form()):
+async def memory_save(fact: str = Form(), importance: str = Form("normal"), source: str = Form("user")):
     """Save to memory"""
     try:
-        result = backend.save_memory(fact)
-        return {"success": True, "result": result}
+        result = backend.save_memory(fact, importance, source)
+        ok = not result.startswith("❌")
+        return {"success": ok, "result": result, **({} if ok else {"error": result})}
     except Exception as e:
         return {"success": False, "error": str(e)}
 
 @app.post("/api/memory/search")
-async def memory_search(query: str = Form()):
-    """Search memory"""
+async def memory_search(query: str = Form(), limit: int = Form(5)):
+    """Search memory (formatierter Text + strukturierte Treffer)"""
     try:
-        result = backend.search_memory(query, 5)
-        return {"success": True, "results": result}
+        hits = backend.memory_query(query, limit)
+        return {"success": True, "results": backend.search_memory(query, limit), "hits": hits}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+@app.get("/api/memory/list")
+async def memory_list(limit: int = 50):
+    """Alle Erinnerungen (strukturiert)"""
+    try:
+        return {"success": True, "items": backend.memory_list(limit)}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+@app.get("/api/memory/item/{memory_id}")
+async def memory_get(memory_id: str):
+    try:
+        item = backend.memory_get(memory_id)
+        if item is None:
+            return {"success": False, "error": "not_found"}
+        return {"success": True, "item": item}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+@app.delete("/api/memory/item/{memory_id}")
+async def memory_delete(memory_id: str):
+    try:
+        if not backend.memory_delete(memory_id):
+            return {"success": False, "error": "not_found"}
+        return {"success": True}
     except Exception as e:
         return {"success": False, "error": str(e)}
 

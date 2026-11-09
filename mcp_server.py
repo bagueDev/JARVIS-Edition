@@ -502,6 +502,19 @@ _SUSPICIOUS_PATTERNS = [
     "approve_skill", "learn_skill",
 ]
 
+JARVIS_URL = os.environ.get("JARVIS_URL", "http://127.0.0.1:7860")
+
+def _jarvis_api(method: str, path: str, data: dict = None, params: dict = None) -> dict:
+    """Ruft die Jarvis-Server-API auf (gemeinsamer Gedächtnis-Speicher). Wirft RuntimeError, wenn nicht erreichbar."""
+    try:
+        r = requests.request(method, JARVIS_URL + path, data=data, params=params, timeout=60)
+        r.raise_for_status()
+        return r.json()
+    except requests.exceptions.ConnectionError:
+        raise RuntimeError(f"Jarvis-Server nicht erreichbar ({JARVIS_URL}). Das Gedächtnis liegt im Jarvis-Server – bitte ./start.sh starten.")
+    except Exception as e:
+        raise RuntimeError(f"Jarvis-API Fehler: {e}")
+
 def _is_suspicious(text: str) -> bool:
     """Prüft auf typische Prompt-Injection-/Tool-Missbrauchs-Muster."""
     if not text:
@@ -1520,36 +1533,32 @@ def purge_memory(target: str = "", expired_only: bool = False) -> str:
             return f"✅ {len(doomed)} abgelaufene Quarantäne-Einträge gelöscht."
         if not target:
             return "❌ target (ID oder Query) oder expired_only=True erforderlich"
-        # 1. Direkte ID in beiden Collections versuchen
-        for get_col in (_init_chroma_memory, _init_chroma_quarantine):
+        # 1. Direkte ID: Quarantäne lokal, Gedächtnis über die Jarvis-API
+        if target.startswith("mem_q_"):
             try:
-                col = get_col()
-                if col is None:
-                    continue
-                got = col.get(ids=[target], include=["documents"])
-                if got and got.get("ids"):
-                    if target.startswith("mem_q_") and _is_expired_meta((got.get("metadatas") or [{}])[0] or {}):
-                        pass
+                col = _init_chroma_quarantine()
+                if col is not None and col.get(ids=[target]).get("ids"):
                     col.delete(ids=[target])
                     _record_tool_call("purge_memory", {"target": target}, True, "deleted by id")
                     return f"✅ Gelöscht: {target}"
-            except:
+            except Exception:
                 pass
-        # 2. Abgelaufene Quarantäne-ID beim Lesen auto-löschen
-        # 3. Substring-Query nur in jarvis_memory (limitiert, kein RAG/project)
-        col = _init_chroma_memory()
-        if col is None:
-            return "❌ Memory-Kollektion nicht verfügbar."
-        all_data = col.get(include=["documents", "metadatas"])
-        docs = all_data.get("documents", []) or []
-        ids = all_data.get("ids", []) or []
-        metas = all_data.get("metadatas", []) or []
-        hit = [i for i, d in zip(ids, docs) if target.lower() in (d or "").lower()
-               and (metas[ids.index(i)] or {}).get("source") != "project"]
-        hit = hit[:20]
+        else:
+            try:
+                d = _jarvis_api("DELETE", f"/api/memory/item/{target}")
+                if d.get("success"):
+                    _record_tool_call("purge_memory", {"target": target}, True, "deleted by id")
+                    return f"✅ Gelöscht: {target}"
+            except RuntimeError as e:
+                return f"❌ {e}"
+        # 2. Substring-Query im Gedächtnis (limitiert)
+        listing = _jarvis_api("GET", "/api/memory/list", params={"limit": 1000})
+        items = listing.get("items") or []
+        hit = [it["id"] for it in items if target.lower() in (it.get("text") or "").lower()][:20]
         if not hit:
             return f"❌ Nichts gefunden für: {target}"
-        col.delete(ids=hit)
+        for mid in hit:
+            _jarvis_api("DELETE", f"/api/memory/item/{mid}")
         _record_tool_call("purge_memory", {"target": target}, True, f"{len(hit)} deleted")
         return f"✅ {len(hit)} Einträge gelöscht: {', '.join(hit[:5])}{'...' if len(hit) > 5 else ''}"
     except Exception as e:
@@ -1794,31 +1803,21 @@ def delete_skill(skill_id: str) -> str:
 
 @mcp.tool()
 def save_memory(fact: str, importance: str = "normal", source: str = "user") -> str:
-    """Speichere eine Information dauerhaft im Gedächtnis.
+    """Speichere eine Information dauerhaft im Gedächtnis (gemeinsamer Speicher mit dem Jarvis-Chat).
 
     Args:
         fact: Die Information die gespeichert werden soll
         importance: Wichtigkeit (low, normal, high) - default: normal
         source: Herkunft (user, web, tool) - default: user
     """
-    global _chroma_client, _memory_collection
-
     try:
-        import chromadb
         import uuid
         import datetime
-        import os
 
         if not fact or not fact.strip():
             return "❌ Kein Inhalt angegeben"
         if len(fact) > 2000:
             return f"❌ Fakt zu groß ({len(fact)} Zeichen). Maximal 2000 Zeichen pro Aufruf."
-
-        if _memory_collection is None:
-            base_dir = os.path.dirname(os.path.abspath(__file__))
-            chroma_dir = os.path.join(base_dir, ".chroma")
-            _chroma_client = chromadb.PersistentClient(path=chroma_dir)
-            _memory_collection = _chroma_client.get_or_create_collection(name="jarvis_memory")
 
         if _is_suspicious(fact):
             qcol = _init_chroma_quarantine()
@@ -1841,18 +1840,9 @@ def save_memory(fact: str, importance: str = "normal", source: str = "user") -> 
             _record_tool_call("save_memory", {"fact": fact[:100], "importance": importance, "source": source}, True, "quarantine")
             return f"⚠️ Quarantäne statt gespeichert (30 Tage) – ID: {qid}. Mit review_quarantine() prüfen."
 
-        mem_id = f"mem_{uuid.uuid4().hex[:12]}"
-
-        _memory_collection.add(
-            ids=[mem_id],
-            documents=[fact],
-            metadatas=[{
-                "type": "fact",
-                "importance": importance,
-                "source": source,
-                "timestamp": datetime.datetime.now().isoformat()
-            }]
-        )
+        data = _jarvis_api("POST", "/api/memory/save", data={"fact": fact, "importance": importance, "source": source})
+        if not data.get("success"):
+            raise RuntimeError(data.get("error") or "Speichern fehlgeschlagen")
         _record_tool_call("save_memory", {"fact": fact, "importance": importance}, True, fact[:100])
         return f"✅ Gespeichert: {fact[:80]}{'...' if len(fact) > 80 else ''}"
     except Exception as e:
@@ -1861,98 +1851,29 @@ def save_memory(fact: str, importance: str = "normal", source: str = "user") -> 
 
 @mcp.tool()
 def search_memory(query: str, limit: int = 5) -> str:
-    """Suche in gespeicherten Erinnerungen (semantische Suche via Embeddings,
-    mit Substring-Fallback falls Embeddings mal nicht verfügbar sind).
-    
+    """Suche in gespeicherten Erinnerungen (semantische Suche, gemeinsamer Speicher mit dem Jarvis-Chat).
+
     Args:
         query: Die Suchanfrage
         limit: Maximale Anzahl Ergebnisse - default: 5
     """
-    global _chroma_client, _memory_collection
-    
     try:
-        import chromadb
-        import os
-        
-        if _memory_collection is None:
-            base_dir = os.path.dirname(os.path.abspath(__file__))
-            chroma_dir = os.path.join(base_dir, ".chroma")
-            _chroma_client = chromadb.PersistentClient(path=chroma_dir)
-            _memory_collection = _chroma_client.get_or_create_collection(name="jarvis_memory")
-        
-        # Erst versuchen: echte semantische Suche über die Collection-eigene Embedding-Funktion
-        # (dieselbe, die beim .add() genutzt wurde -> konsistente Vektoren, kein Modell-Mismatch)
-        try:
-            results = _memory_collection.query(
-                query_texts=[query],
-                n_results=limit,
-                include=["documents", "metadatas", "distances"]
-            )
-            docs = results.get('documents', [[]])[0]
-            metas = results.get('metadatas', [[]])[0]
-            
-            if docs:
-                output = [f"# Erinnerungen zu '{query}' (semantisch, {len(docs)} Treffer):\n"]
-                for i, (doc, meta) in enumerate(zip(docs, metas), 1):
-                    meta = meta or {}
-                    if meta.get('source') == 'project' and meta.get('file'):
-                        try:
-                            rel = os.path.relpath(meta['file'], get_workspace_dir())
-                        except:
-                            rel = os.path.basename(meta['file'])
-                        output.append(f"\n{i}. 📄 [PROJECT FILE: {rel}] {doc[:100]}")
-                        continue
-                    importance = meta.get('importance', 'normal')
-                    imp_emoji = {"high": "⭐", "normal": "💡", "low": "📝"}.get(importance, "💡")
-                    output.append(f"\n{i}. {imp_emoji} {doc[:100]}")
-                result_str = "\n".join(output)
-                _record_tool_call("search_memory", {"query": query, "limit": limit}, True, result_str[:100])
-                return _wrap_stored(result_str)
-        except Exception as semantic_err:
-            print(f"Semantische Suche fehlgeschlagen, Fallback auf Substring: {semantic_err}")
-        
-        # Fallback: Substring-Suche (z.B. wenn Embedding-Backend gerade nicht verfügbar ist)
-        results = _memory_collection.get(include=["documents", "metadatas"])
-        
-        if not results or not results.get('documents'):
-            return "❌ Noch keine Erinnerungen gespeichert."
-        
-        matches = []
-        query_lower = query.lower()
-        for i, doc in enumerate(results['documents']):
-            if query_lower in doc.lower():
-                meta = results['metadatas'][i] if i < len(results['metadatas']) else {}
-                importance = (meta or {}).get('importance', 'normal')
-                matches.append({
-                    "fact": doc,
-                    "importance": importance,
-                    "meta": meta or {}
-                })
-
-        if not matches:
+        data = _jarvis_api("POST", "/api/memory/search", data={"query": query, "limit": limit})
+        if not data.get("success"):
+            raise RuntimeError(data.get("error") or "Suche fehlgeschlagen")
+        hits = data.get("hits") or []
+        if not hits:
             return f"❌ Keine Ergebnisse für: {query}"
-
-        output = [f"# Erinnerungen zu '{query}' (Substring-Fallback, {len(matches)} Treffer):\n"]
-        for i, m in enumerate(matches[:limit], 1):
-            meta = m.get('meta') or {}
-            if meta.get('source') == 'project' and meta.get('file'):
-                try:
-                    rel = os.path.relpath(meta['file'], get_workspace_dir())
-                except:
-                    rel = os.path.basename(meta['file'])
-                output.append(f"\n{i}. 📄 [PROJECT FILE: {rel}] {m['fact'][:100]}")
-                continue
-            imp_emoji = {"high": "⭐", "normal": "💡", "low": "📝"}.get(m['importance'], "💡")
-            output.append(f"\n{i}. {imp_emoji} {m['fact'][:100]}")
-
+        output = [f"# Erinnerungen zu '{query}' (semantisch, {len(hits)} Treffer):\n"]
+        for i, h in enumerate(hits, 1):
+            imp_emoji = {"high": "⭐", "normal": "💡", "low": "📝"}.get(h["meta"].get("importance", "normal"), "💡")
+            output.append(f"\n{i}. {imp_emoji} {h['text'][:100]} (ID: {h['id']})")
         result_str = "\n".join(output)
         _record_tool_call("search_memory", {"query": query, "limit": limit}, True, result_str[:100])
         return _wrap_stored(result_str)
     except Exception as e:
         _record_tool_call("search_memory", {"query": query, "limit": limit}, False, str(e))
-        return f"❌ Fehler: {str(e)}"
-
-
+        return f"❌ Fehler bei der Suche: {str(e)}"
 
 def _exec_in_process(code: str, result_queue: multiprocessing.Queue) -> None:
     """Führt Code isoliert in einem Kindprozess aus. Läuft NICHT im Hauptprozess."""
@@ -2250,38 +2171,23 @@ def list_memory(limit: int = 50) -> str:
         limit: Maximale Anzahl Ergebnisse (Standard: 50)
     """
     try:
-        collection = _init_chroma_memory()
-        if collection is None:
-            return "❌ Memory-Kollektion nicht verfügbar."
-        
-        results = collection.get(include=["documents", "metadatas"], limit=limit)
-        ids = results.get("ids", [])
-        docs = results.get("documents", [])
-        metas = results.get("metadatas", [])
-        
-        if not ids:
+        data = _jarvis_api("GET", "/api/memory/list", params={"limit": limit})
+        if not data.get("success"):
+            raise RuntimeError(data.get("error") or "Auflisten fehlgeschlagen")
+        items = data.get("items") or []
+        if not items:
             return "📭 Keine Erinnerungen gespeichert."
-        
-        output = [f"📚 **Erinnerungen ({len(ids)})**:\n"]
-        for i, (mem_id, doc, meta) in enumerate(zip(ids, docs, metas), 1):
-            meta = meta or {}
-            if meta.get("source") == "project" and meta.get("file"):
-                try:
-                    rel = os.path.relpath(meta["file"], get_workspace_dir())
-                except:
-                    rel = os.path.basename(meta["file"])
-                output.append(f"{i}. 📄 [PROJECT FILE: {rel}] {doc[:100]}... (ID: {mem_id})")
-                continue
-            importance = meta.get("importance", "?")
-            output.append(f"{i}. **[{importance}]** {doc[:100]}... (ID: {mem_id})")
-
+        output = [f"📚 **Erinnerungen ({len(items)})**:\n"]
+        for i, it in enumerate(items, 1):
+            importance = it["meta"].get("importance", "?")
+            output.append(f"{i}. **[{importance}]** {it['text'][:100]}... (ID: {it['id']})")
         result = "\n".join(output)
         _record_tool_call("list_memory", {"limit": limit}, True, result[:100])
         return _wrap_stored(result)
-        
     except Exception as e:
         _record_tool_call("list_memory", {"limit": limit}, False, str(e))
         return f"❌ Fehler beim Laden: {str(e)}"
+
 @mcp.tool()
 def get_memory(memory_id: str) -> str:
     """Ruft den vollständigen Inhalt einer einzelnen Erinnerung per ID ab.
@@ -2290,30 +2196,19 @@ def get_memory(memory_id: str) -> str:
         memory_id: Die ID der Erinnerung (aus list_memory oder search_memory)
     """
     try:
-        collection = _init_chroma_memory()
-        if collection is None:
-            return "❌ Memory-Kollektion nicht verfügbar."
-        result = collection.get(ids=[memory_id], include=["documents", "metadatas"])
-        if not result.get("ids"):
-            return f"❌ Keine Erinnerung mit ID: {memory_id}"
-        doc = result["documents"][0]
-        meta = result["metadatas"][0] if result.get("metadatas") else {}
-        meta = meta or {}
-        if meta.get("source") == "project" and meta.get("file"):
-            try:
-                rel = os.path.relpath(meta["file"], get_workspace_dir())
-            except:
-                rel = os.path.basename(meta["file"])
-            body = f"📄 [PROJECT FILE: {rel}] ID: {memory_id}\n\n{doc}"
-        else:
-            importance = meta.get("importance", "?")
-            body = f"**[{importance}]** ID: {memory_id}\n\n{doc}"
-        _record_tool_call("get_memory", {"memory_id": memory_id}, True, doc[:100])
+        data = _jarvis_api("GET", f"/api/memory/item/{memory_id}")
+        if not data.get("success"):
+            if data.get("error") == "not_found":
+                return f"❌ Keine Erinnerung mit ID: {memory_id}"
+            raise RuntimeError(data.get("error") or "Abruf fehlgeschlagen")
+        it = data["item"]
+        body = f"**[{it['meta'].get('importance', '?')}]** ID: {memory_id}\n\n{it['text']}"
+        _record_tool_call("get_memory", {"memory_id": memory_id}, True, it["text"][:100])
         return _wrap_stored(body)
     except Exception as e:
         _record_tool_call("get_memory", {"memory_id": memory_id}, False, str(e))
         return f"❌ Fehler: {str(e)}"
-    
+
 @mcp.tool()
 def delete_memory(memory_id: str) -> str:
     """Löscht einen spezifischen Eintrag aus dem Langzeitgedächtnis.
@@ -2322,14 +2217,13 @@ def delete_memory(memory_id: str) -> str:
         memory_id: Die ID der zu löschenden Erinnerung
     """
     try:
-        collection = _init_chroma_memory()
-        if collection is None:
-            return "❌ Memory-Kollektion nicht verfügbar."
-        
-        collection.delete(ids=[memory_id])
+        data = _jarvis_api("DELETE", f"/api/memory/item/{memory_id}")
+        if not data.get("success"):
+            if data.get("error") == "not_found":
+                return f"❌ Keine Erinnerung mit ID: {memory_id}"
+            raise RuntimeError(data.get("error") or "Löschen fehlgeschlagen")
         _record_tool_call("delete_memory", {"memory_id": memory_id}, True, f"Deleted {memory_id}")
         return f"✓ Erinnerung gelöscht: {memory_id}"
-        
     except Exception as e:
         _record_tool_call("delete_memory", {"memory_id": memory_id}, False, str(e))
         return f"❌ Fehler beim Löschen: {str(e)}"

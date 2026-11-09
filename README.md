@@ -82,10 +82,12 @@ pip install -r requirements.txt
 # 4. Playwright-Browser für die Browser-Automation installieren
 playwright install chromium
 
-# 5. Ollama starten und Embedding-Modell laden
+# 5. Ollama starten und Embedding-Modell laden (erforderlich für Gedächtnis und RAG)
 ollama serve &
 ollama pull nomic-embed-text
 ```
+
+> `./start.sh` startet Ollama automatisch mit. Ist Ollama nicht erreichbar, meldet Jarvis einen Fehler, statt wertlose Vektoren zu speichern.
 
 ### llama.cpp kompilieren (CUDA für NVIDIA-GPU)
 
@@ -777,6 +779,12 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 ## 📜 Changelog
 
 ### 3.0 (September 2026)
+
+**🧠 Gemeinsames Gedächtnis & Embeddings**
+- Jarvis-Chat und MCP-Server (llama.cpp-UI) nutzen jetzt **ein** Gedächtnis: Die MCP-Tools `save_/search_/list_/get_/delete_memory` gehen über die Jarvis-API (`/api/memory/*`), `server.py` muss dafür laufen.
+- Neue Collection `memory_v2` mit Cosine-Abstand; `migrate_memory.py` übernimmt die alten Einträge aus Chat und MCP (neu eingebettet, Duplikate entfernt).
+- Embeddings: Ollama `nomic-embed-text` ist jetzt Pflicht und wird von `start.sh` mitgestartet. Fällt Ollama aus, gibt es eine Fehlermeldung statt gespeicherter Nullvektoren.
+- Bekannt: `rag_collection` (Dokumente/Projekte) und die Skills nutzen noch den alten Speicher und müssen neu indexiert bzw. angeglichen werden.
 
 **🔊 Sprachausgabe (Kokoro)**
 - Neue Karte „Sprachausgabe (Kokoro)" im Parameter-Tab: Sprache (EN/DE), Stimme, Tempo und GPU-Nutzung wählbar, inkl. Testen-Button und Statusanzeige.

@@ -80,10 +80,12 @@ source venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 
-# 3. Ollama für Embeddings (optional aber empfohlen)
+# 3. Ollama für Embeddings (erforderlich für Gedächtnis und RAG)
 ollama serve &
 ollama pull nomic-embed-text
 ```
+
+⚠️ **Ollama wird für Gedächtnis und RAG benötigt:** Die Embeddings (`nomic-embed-text`) kommen von Ollama auf Port 11434. `start.sh` startet Ollama automatisch mit, das Modell muss einmalig per `ollama pull nomic-embed-text` geladen werden. Ist Ollama nicht erreichbar, meldet Jarvis einen Fehler und speichert nichts.
 
 ### 2.3 llama-server herunterladen
 Lade `llama.cpp` herunter und kompiliere es, oder lade das fertige Binary herunter. Das Binary sollte im Pfad `/home/Downloads/llama.cpp/build/bin/llama-server` liegen.
@@ -707,7 +709,7 @@ Jarvis stellt 62 Tools über MCP bereit, darunter:
 *   **Trends (7 Tools):** `youtube_trending`, `github_trending`, `google_trends`, etc.
 *   **Info & Utilities (5 Tools):** `weather`, `jarvis_status`, `create_diagram`, etc.
 *   **Self-Learning & Skills (8 Tools):** `learn_skill`, `use_skill`, `list_skills`, etc.
-*   **Gedächtnis (5 Tools):** `save_memory`, `search_memory`, `list_memory`, etc.
+*   **Gedächtnis (5 Tools):** `save_memory`, `search_memory`, `list_memory`, etc. – das Gedächtnis ist **derselbe Speicher** wie im Jarvis-Chat und liegt im Jarvis-Server. Für diese Tools muss `server.py` laufen (`./start.sh`).
 *   **Projekt & RAG (3 Tools):** `analyze_project`, `add_project_to_rag`, `clear_project_rag`.
 
 ### 18.4 Sicherheit
