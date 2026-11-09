@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Optional, List
 
 import uvicorn
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form, HTTPException, BackgroundTasks
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form, HTTPException, BackgroundTasks, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -1037,6 +1037,42 @@ async def memory_warmup():
     try:
         backend.warmup_rag()
         return {"success": True, "message": "RAM Warmup abgeschlossen"}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+# === Skills (gemeinsamer Speicher für Chat und MCP) ===
+
+@app.post("/api/skills/get")
+async def skills_get(request: Request):
+    try:
+        body = await request.json()
+        return {"success": True, **backend.skills_get(body.get("ids"))}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+@app.post("/api/skills/add")
+async def skills_add(request: Request):
+    try:
+        body = await request.json()
+        backend.skills_add(body["ids"], body["documents"], body.get("metadatas"))
+        return {"success": True}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+@app.post("/api/skills/query")
+async def skills_query(request: Request):
+    try:
+        body = await request.json()
+        return {"success": True, "results": backend.skills_query(body["text"], body.get("n_results", 1))}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+@app.post("/api/skills/delete")
+async def skills_delete(request: Request):
+    try:
+        body = await request.json()
+        backend.skills_delete(body["ids"])
+        return {"success": True}
     except Exception as e:
         return {"success": False, "error": str(e)}
 

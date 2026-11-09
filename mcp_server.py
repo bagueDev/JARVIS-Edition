@@ -1570,21 +1570,45 @@ _chroma_client = None
 _skills_collection = None
 _memory_collection = None
 
+class _RemoteSkills:
+    """Chroma-ähnlicher Adapter: Skills liegen im Jarvis-Server (gemeinsam mit dem Chat), Zugriff per HTTP."""
+
+    def _post(self, path: str, body: dict) -> dict:
+        try:
+            r = requests.post(JARVIS_URL + path, json=body, timeout=60)
+            r.raise_for_status()
+            data = r.json()
+        except requests.exceptions.ConnectionError:
+            raise RuntimeError(f"Jarvis-Server nicht erreichbar ({JARVIS_URL}). Skills liegen im Jarvis-Server – bitte ./start.sh starten.")
+        except Exception as e:
+            raise RuntimeError(f"Jarvis-API Fehler: {e}")
+        if not data.get("success"):
+            raise RuntimeError(data.get("error") or "Skills-API Fehler")
+        return data
+
+    def get(self, ids=None, include=None):
+        d = self._post("/api/skills/get", {"ids": ids})
+        return {"ids": d["ids"], "documents": d["documents"], "metadatas": d["metadatas"]}
+
+    def add(self, ids, documents, metadatas=None):
+        self._post("/api/skills/add", {"ids": ids, "documents": documents, "metadatas": metadatas})
+
+    def query(self, query_texts, n_results=1, include=None):
+        d = self._post("/api/skills/query", {"text": query_texts[0], "n_results": n_results})
+        res = d["results"]
+        return {"ids": [[x["id"] for x in res]], "documents": [[x["document"] for x in res]],
+                "metadatas": [[x["meta"] for x in res]], "distances": [[x["distance"] for x in res]]}
+
+    def delete(self, ids):
+        self._post("/api/skills/delete", {"ids": ids})
+
+
 def _init_chroma_skills():
-    global _chroma_client, _skills_collection
-
-    if _skills_collection is not None:
-        return _skills_collection
-
-    try:
-        import chromadb
-        from chromadb.config import Settings
-        _chroma_client = chromadb.PersistentClient(path=CHROMA_DIR)
-        _skills_collection = _chroma_client.get_or_create_collection(name="jarvis_skills")
-        return _skills_collection
-    except Exception as e:
-        print(f"Skills init error: {e}")
-        return None
+    """Skills-Speicher: Adapter auf die Jarvis-Server-API (gemeinsamer Speicher mit dem Chat)."""
+    global _skills_collection
+    if _skills_collection is None:
+        _skills_collection = _RemoteSkills()
+    return _skills_collection
 
 def _init_chroma_memory():
     """Initialisiert ChromaDB für Langzeit-Gedächtnis."""
@@ -1721,15 +1745,7 @@ def use_skill(keyword: str) -> str:
         if not collection:
             return "❌ ChromaDB nicht verfügbar"
         
-        from sentence_transformers import SentenceTransformer
-        model = SentenceTransformer('all-MiniLM-L6-v2')
-        q_embedding = model.encode(keyword).tolist()
-        
-        results = collection.query(
-            query_embeddings=[q_embedding],
-            n_results=1,
-            include=["documents", "metadatas"]
-        )
+        results = collection.query(query_texts=[keyword], n_results=1)
         
         if not results or not results.get('documents'):
             return f"❌ Kein Skill gefunden für '{keyword}'"

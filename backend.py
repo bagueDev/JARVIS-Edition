@@ -1760,9 +1760,12 @@ class LLMBackend:
             if self.chroma_client is None:
                 return None
             try:
-                self._skills_collection = self.chroma_client.get_collection(name="jarvis_skills")
-            except:
-                self._skills_collection = self.chroma_client.create_collection(name="jarvis_skills")
+                # skills_v2: nomic-Embeddings (768) + Cosine. Alte "jarvis_skills" bleibt als Backup
+                # und wird per migrate_skills.py übernommen.
+                self._skills_collection = self.chroma_client.get_or_create_collection(
+                    name="skills_v2", metadata={"hnsw:space": "cosine"})
+            except Exception:
+                self._skills_collection = None
             self._skills_initialized = True
         except Exception as e:
             print(f"Skills initialization error: {e}")
@@ -1950,11 +1953,7 @@ class LLMBackend:
         }
 
         try:
-            skills_collection.add(
-                ids=[skill_id],
-                documents=[json.dumps(skill_data)],
-                metadatas=[{"keyword": keyword, "tool": tool_name}]
-            )
+            self.skills_add([skill_id], [json.dumps(skill_data)], [{"keyword": keyword, "tool": tool_name}])
             return f"✅ Skill erstellt: {keyword}"
         except Exception as e:
             return f"❌ Skill erstellen fehlgeschlagen: {e}"
@@ -1975,17 +1974,10 @@ class LLMBackend:
             if not self._skills_collection or not self._get_embedding:
                 return None
             
-            q_embedding = self._get_embedding(user_prompt[:200])
-            results = self._skills_collection.query(
-                query_embeddings=[q_embedding],
-                n_results=3,
-                include=["documents", "metadatas"]
-            )
-            
-            if results and results.get('documents') and results['documents'][0]:
+            results = self.skills_query(user_prompt[:200], 3)
+            if results:
                 import json
-                skill_data = json.loads(results['documents'][0][0])
-                return skill_data
+                return json.loads(results[0]["document"])
             return None
         except Exception as e:
             print(f"Find skill error: {e}")
@@ -2070,11 +2062,8 @@ class LLMBackend:
 
             skills_collection = self._init_skills()
             if skills_collection:
-                skills_collection.add(
-                    ids=[f"manual_{skill_keyword}"],
-                    documents=[json.dumps(skill_data)],
-                    metadatas=[{"keyword": skill_keyword, "tool": tool_name}]
-                )
+                self.skills_add([f"manual_{skill_keyword}"], [json.dumps(skill_data)],
+                                [{"keyword": skill_keyword, "tool": tool_name}])
                 return f"✅ Skill trainiert: {skill_keyword} -> {tool_name}"
 
             return "❌ ChromaDB Fehler"
@@ -2188,20 +2177,16 @@ class LLMBackend:
                 return "❌ Skills Collection nicht verfügbar"
             
             # Search for skill with keyword
-            q_embedding = self._get_embedding(keyword)
-            results = self._skills_collection.query(
-                query_embeddings=[q_embedding],
-                n_results=1,
-                include=["documents", "metadatas"]
-            )
-            
-            if not results or not results.get('documents'):
+            results = self.skills_query(keyword, 1)
+            if not results:
                 return f"❌ Kein Skill gefunden für '{keyword}'"
             
             import json
-            skill_data = json.loads(results['documents'][0][0])
+            skill_data = json.loads(results[0]["document"])
             tool_name = skill_data.get('tool', '')
-            args = json.loads(skill_data.get('args', '{}'))
+            args = skill_data.get('args', '{}')
+            if isinstance(args, str):
+                args = json.loads(args)
             
             # Execute the skill
             if tool_name == 'browser_open':
@@ -2442,6 +2427,52 @@ class LLMBackend:
             return False
         collection.delete(ids=[memory_id])
         return True
+
+    # ---- Skills-API (von server.py /api/skills/* und dem MCP-Server genutzt) ----
+    @staticmethod
+    def _skill_embed_text(document: str, meta: dict) -> str:
+        """Text, der für das Skill-Embedding genutzt wird: Beschreibung + Keywords + Tool."""
+        parts = []
+        try:
+            d = json.loads(document)
+            if isinstance(d, dict):
+                parts += [str(d.get("name", "")), str(d.get("description", ""))]
+        except Exception:
+            parts.append(str(document)[:400])
+        meta = meta or {}
+        parts += [str(meta.get(k, "")) for k in ("name", "keyword", "keywords", "description", "tool")]
+        return " ".join(p for p in parts if p).strip()[:1500] or "skill"
+
+    def skills_add(self, ids: list, documents: list, metadatas: list = None):
+        col = self._init_skills()
+        if col is None:
+            raise RuntimeError("Skills-Kollektion nicht verfügbar.")
+        metadatas = metadatas or [{} for _ in ids]
+        embs = [self._get_embedding_strict(self._skill_embed_text(d, m)) for d, m in zip(documents, metadatas)]
+        col.upsert(ids=ids, embeddings=embs, documents=documents,
+                   metadatas=[m or {"_": ""} for m in metadatas])
+
+    def skills_get(self, ids: list = None) -> dict:
+        col = self._init_skills()
+        if col is None:
+            raise RuntimeError("Skills-Kollektion nicht verfügbar.")
+        r = col.get(ids=ids, include=["documents", "metadatas"]) if ids else col.get(include=["documents", "metadatas"])
+        return {"ids": r.get("ids", []), "documents": r.get("documents", []), "metadatas": r.get("metadatas", [])}
+
+    def skills_query(self, text: str, n_results: int = 1) -> list:
+        col = self._init_skills()
+        if col is None:
+            raise RuntimeError("Skills-Kollektion nicht verfügbar.")
+        r = col.query(query_embeddings=[self._get_embedding_strict(text)], n_results=max(1, min(int(n_results), 20)),
+                      include=["documents", "metadatas", "distances"])
+        return [{"id": i, "document": d, "meta": m or {}, "distance": x}
+                for i, d, m, x in zip(r["ids"][0], r["documents"][0], r["metadatas"][0], r["distances"][0])]
+
+    def skills_delete(self, ids: list):
+        col = self._init_skills()
+        if col is None:
+            raise RuntimeError("Skills-Kollektion nicht verfügbar.")
+        col.delete(ids=ids)
 
     def warmup_rag(self) -> str:
         """Pre-load all ChromaDB data into RAM for faster queries."""
