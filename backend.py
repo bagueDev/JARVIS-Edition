@@ -271,6 +271,29 @@ _browser_subprocess = None
 _browser_lock = threading.Lock()
 
 
+# Kokoro-Stimmen (müssen zur lokalen Kokoro-app.py passen: Sprache EN/DE)
+KOKORO_VOICES = {
+    "EN": {
+        "af_heart": "US Female Heart", "af_bella": "US Female Bella", "af_nicole": "US Female Nicole",
+        "af_aoede": "US Female Aoede", "af_kore": "US Female Kore", "af_sarah": "US Female Sarah",
+        "af_nova": "US Female Nova", "af_sky": "US Female Sky", "af_alloy": "US Female Alloy",
+        "af_jessica": "US Female Jessica", "af_river": "US Female River",
+        "am_michael": "US Male Michael", "am_fenrir": "US Male Fenrir", "am_puck": "US Male Puck",
+        "am_echo": "US Male Echo", "am_eric": "US Male Eric", "am_liam": "US Male Liam",
+        "am_onyx": "US Male Onyx", "am_santa": "US Male Santa", "am_adam": "US Male Adam",
+        "bf_emma": "UK Female Emma", "bf_isabella": "UK Female Isabella", "bf_alice": "UK Female Alice",
+        "bf_lily": "UK Female Lily", "bm_george": "UK Male George", "bm_fable": "UK Male Fable",
+        "bm_lewis": "UK Male Lewis", "bm_daniel": "UK Male Daniel",
+    },
+    "DE": {
+        "DE Thorsten (m)": "Thorsten (männlich)",
+        "DE Martin (m)": "Martin (männlich)",
+        "DE Victoria (w)": "Victoria (weiblich)",
+    },
+}
+KOKORO_DEFAULT_VOICE = {"EN": "am_liam", "DE": "DE Martin (m)"}
+
+
 @chromadb_ef.register_embedding_function
 class _NoOpEmbeddingFunction(chromadb_ef.EmbeddingFunction):
     """Minimale Embedding-Funktion für reine Zähl-/Kandidaten-Stores (kein Vektor-Matching nötig)."""
@@ -2915,26 +2938,34 @@ class LLMBackend:
         return 3000
 
     def _kokoro_settings(self):
-        """Kokoro-Einstellungen frisch aus config.json (Defaults falls fehlend)."""
-        url, voice, speed = "http://127.0.0.1:7865", "am_liam", 1.0
+        """Kokoro-Einstellungen frisch aus config.json (Defaults falls fehlend).
+        Rückgabe: (url, lang, voice, speed, use_gpu)"""
+        url, lang, voice, speed, use_gpu = "http://127.0.0.1:7865", "EN", "am_liam", 1.0, True
         try:
             if os.path.exists(self._config_file):
                 with open(self._config_file, 'r') as f:
                     cfg = json.load(f)
-                url = cfg.get("kokoro_url", url)
-                voice = cfg.get("kokoro_voice", voice)
+                url = cfg.get("kokoro_url", url) or url
+                lang = str(cfg.get("kokoro_lang", lang)).upper()
+                voice = cfg.get("kokoro_voice", voice) or voice
                 speed = float(cfg.get("kokoro_speed", speed))
+                use_gpu = bool(cfg.get("kokoro_use_gpu", use_gpu))
         except Exception:
             pass
-        return (url or "http://127.0.0.1:7865").rstrip("/"), voice or "am_liam", speed
+        if lang not in KOKORO_VOICES:
+            lang = "EN"
+        if voice not in KOKORO_VOICES[lang]:
+            voice = KOKORO_DEFAULT_VOICE[lang]
+        speed = max(0.5, min(2.0, speed))
+        return url.rstrip("/"), lang, voice, speed, use_gpu
 
     def _speak_kokoro(self, text):
         """Spricht Text via lokale Kokoro-Gradio-API. True bei Erfolg, sonst False."""
-        base_url, voice, speed = self._kokoro_settings()
+        base_url, lang, voice, speed, use_gpu = self._kokoro_settings()
         # 1. Generate anstoßen
         resp = requests.post(
             f"{base_url}/gradio_api/call/generate",
-            json={"data": [text, voice, speed, True]},
+            json={"data": [text, lang, voice, speed, use_gpu, "wav", ""]},
             timeout=15,
         )
         resp.raise_for_status()

@@ -146,7 +146,24 @@ Du kannst Bilder an deine Nachrichten anhängen. Unter dem Chat-Feld befindet si
 *Jarvis:* Auf dem Bild ist ein...
 
 ### 4.3 Text vorlesen lassen
-Aktiviere die Checkbox 🔊 **Vorlesen** und die Antwort wird automatisch vorgelesen (Linux: espeak, macOS: say).
+Aktiviere die Checkbox 🔊 **Vorlesen** im Chat, dann wird jede Antwort nach dem Generieren automatisch vorgelesen. Der Button **TTS** stoppt die Ausgabe.
+
+**Kokoro (empfohlen, lokal):** Jarvis nutzt standardmäßig [Kokoro](https://github.com/hexgrad/kokoro) – ein lokales, offenes Sprachmodell. Kokoro gehört **nicht** zu Jarvis und muss separat installiert und gestartet werden (z. B. `source .venv/bin/activate && python3 app.py` im Kokoro-Ordner). Jarvis erwartet eine Gradio-Oberfläche unter `http://127.0.0.1:7865` mit der Funktion `generate` (Eingaben: Text, Sprache, Stimme, Tempo, GPU, Format, Dateiname).
+
+**Sprache und Stimme wählen:** Im Tab **Parameter** gibt es die Karte **Sprachausgabe (Kokoro)**:
+
+| Einstellung | Beschreibung |
+| :--- | :--- |
+| **Sprache** | Englisch (EN) oder Deutsch (DE) |
+| **Stimme** | EN: 28 Stimmen (US/UK, weiblich/männlich); DE: Thorsten, Martin (männlich), Victoria (weiblich) |
+| **Tempo** | 0,5x bis 2,0x |
+| **GPU verwenden** | Kokoro auf der GPU berechnen; ohne GPU läuft es langsamer auf der CPU |
+
+Mit **Speichern** werden die Werte in der `config.json` gespeichert (`kokoro_lang`, `kokoro_voice`, `kokoro_speed`, `kokoro_use_gpu`). **Testen** spricht einen Beispielsatz. Eine Statuszeile zeigt, ob Kokoro erreichbar ist.
+
+💡 **Tipp:** Läuft das Sprachmodell (`llama-server`) auf der GPU und der VRAM ist knapp, weicht Kokoro automatisch auf die CPU aus. Dann dauert die Ausgabe länger – oder deaktiviere **GPU verwenden**.
+
+**Fallback ohne Kokoro:** Ist Kokoro nicht erreichbar, nutzt Jarvis unter Linux `espeak` und unter macOS `say`. Diese Stimmen sind einfacher und die Sprach-/Stimmenauswahl hat dann keine Wirkung. Unter **Windows** gibt es ohne Kokoro keine Sprachausgabe. Die maximale Länge steuert `tts_max_chars` (Standard 3000 Zeichen).
 
 ### 4.4 Chat exportieren
 Klicke auf 📦 **Export**, um den aktuellen Chat als JSON-Datei herunterzuladen.

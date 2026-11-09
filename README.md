@@ -48,6 +48,7 @@
 - **llama.cpp-Flags ohne Terminal** – Alle Server-Parameter (Context, KV-Cache, GPU-Layers, Batch/Ubatch, MTP) werden im Setup-Tab als verständliche UI-Felder statt als CLI-Flags eingestellt
 - **LLM-agnostisch** – Beliebige GGUF-Modelle (Qwen3, Gemma 4, ...) über `llama-server`
 - **Prompt-Injection-Schutz** – Command-Blacklist, Path-Safety und `security.log`
+- **Sprachausgabe (optional)** – Antworten vorlesen lassen über lokales [Kokoro](https://github.com/hexgrad/kokoro) (Englisch & Deutsch, Stimme/Tempo in der UI wählbar); Fallback `espeak` (Linux) / `say` (macOS)
 - **Responsive UI** – Optimiert für Desktop, Tablet und Mobile (Touch)
 
 ---
@@ -101,6 +102,10 @@ cp build/bin/llama-server /pfad/zum/projekt/llama-server-mcp
 ```
 
 > **Hinweis:** `LLAMA_OPENSSL=ON` wird nur für den MCP-over-HTTPS-Proxy (z. B. Context7) benötigt. Ohne HTTPS-MCP reicht `-DGGML_CUDA=ON`. Für AMD-GPUs stattdessen `-DGGML_VULKAN=ON` verwenden.
+
+### Sprachausgabe (optional: Kokoro)
+
+Kokoro ist **nicht** Teil von Jarvis und muss separat installiert und gestartet werden. Jarvis erwartet eine Gradio-Oberfläche unter `kokoro_url` (Standard `http://127.0.0.1:7865`) mit der Funktion `generate` (Eingaben: Text, Sprache `EN`/`DE`, Stimme, Tempo, GPU, Format, Dateiname). Sprache, Stimme, Tempo und GPU wählst du im Tab **Parameter** → *Sprachausgabe (Kokoro)*; aktiviert wird die Ausgabe per 🔊-Checkbox im Chat. Ohne Kokoro nutzt Jarvis `espeak` (Linux) bzw. `say` (macOS), unter Windows gibt es dann keine Sprachausgabe. Die zugehörigen Felder der `config.json`: `kokoro_url`, `kokoro_lang`, `kokoro_voice`, `kokoro_speed`, `kokoro_use_gpu`, `tts_max_chars`.
 
 ### Modell herunterladen
 

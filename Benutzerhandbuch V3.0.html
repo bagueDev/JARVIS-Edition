@@ -670,7 +670,21 @@ python3 server.py
 <p><em>User:</em> [Bild] Was ist auf diesem Bild zu sehen?
 <em>Jarvis:</em> Auf dem Bild ist ein...</p>
 <h3 id="chat-43-text-vorlesen-lassen">4.3 Text vorlesen lassen</h3>
-<p>Aktiviere die Checkbox 🔊 <strong>Vorlesen</strong> und die Antwort wird automatisch vorgelesen (Linux: espeak, macOS: say).</p>
+<p>Aktiviere die Checkbox 🔊 <strong>Vorlesen</strong> im Chat, dann wird jede Antwort nach dem Generieren automatisch vorgelesen. Der Button <strong>TTS</strong> stoppt die Ausgabe.</p>
+<p><strong>Kokoro (empfohlen, lokal):</strong> Jarvis nutzt standardmäßig <a href="https://github.com/hexgrad/kokoro">Kokoro</a> – ein lokales, offenes Sprachmodell. Kokoro gehört <strong>nicht</strong> zu Jarvis und muss separat installiert und gestartet werden (z. B. <code>source .venv/bin/activate &amp;&amp; python3 app.py</code> im Kokoro-Ordner). Jarvis erwartet eine Gradio-Oberfläche unter <code>http://127.0.0.1:7865</code> mit der Funktion <code>generate</code> (Eingaben: Text, Sprache, Stimme, Tempo, GPU, Format, Dateiname).</p>
+<p><strong>Sprache und Stimme wählen:</strong> Im Tab <strong>Parameter</strong> gibt es die Karte <strong>Sprachausgabe (Kokoro)</strong>:</p>
+<table>
+<thead><tr><th>Einstellung</th><th>Beschreibung</th></tr></thead>
+<tbody>
+<tr><td><strong>Sprache</strong></td><td>Englisch (EN) oder Deutsch (DE)</td></tr>
+<tr><td><strong>Stimme</strong></td><td>EN: 28 Stimmen (US/UK, weiblich/männlich); DE: Thorsten, Martin (männlich), Victoria (weiblich)</td></tr>
+<tr><td><strong>Tempo</strong></td><td>0,5x bis 2,0x</td></tr>
+<tr><td><strong>GPU verwenden</strong></td><td>Kokoro auf der GPU berechnen; ohne GPU läuft es langsamer auf der CPU</td></tr>
+</tbody>
+</table>
+<p>Mit <strong>Speichern</strong> werden die Werte in der <code>config.json</code> gespeichert (<code>kokoro_lang</code>, <code>kokoro_voice</code>, <code>kokoro_speed</code>, <code>kokoro_use_gpu</code>). <strong>Testen</strong> spricht einen Beispielsatz. Eine Statuszeile zeigt, ob Kokoro erreichbar ist.</p>
+<div class="box box-tip"><div class="box-title">💡 Tipp:</div><p>Läuft das Sprachmodell (<code>llama-server</code>) auf der GPU und der VRAM ist knapp, weicht Kokoro automatisch auf die CPU aus. Dann dauert die Ausgabe länger – oder deaktiviere <strong>GPU verwenden</strong>.</p></div>
+<p><strong>Fallback ohne Kokoro:</strong> Ist Kokoro nicht erreichbar, nutzt Jarvis unter Linux <code>espeak</code> und unter macOS <code>say</code>. Diese Stimmen sind einfacher und die Sprach-/Stimmenauswahl hat dann keine Wirkung. Unter <strong>Windows</strong> gibt es ohne Kokoro keine Sprachausgabe. Die maximale Länge steuert <code>tts_max_chars</code> (Standard 3000 Zeichen).</p>
 <h3 id="chat-44-chat-exportieren">4.4 Chat exportieren</h3>
 <p>Klicke auf 📦 <strong>Export</strong>, um den aktuellen Chat als JSON-Datei herunterzuladen.</p>
 <h3 id="chat-45-direkter-tool-router-chat-kommandos">4.5 Direkter Tool-Router (Chat-Kommandos)</h3>

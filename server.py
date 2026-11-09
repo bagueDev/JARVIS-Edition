@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from backend import LLMBackend
+from backend import LLMBackend, KOKORO_VOICES, KOKORO_DEFAULT_VOICE
 
 # Initialize backend
 backend = LLMBackend()
@@ -806,6 +806,42 @@ async def stop_server():
 async def stop_tts():
     """Stop any running TTS process"""
     backend.stop_speak()
+    return {"success": True}
+
+@app.get("/api/tts/settings")
+async def get_tts_settings():
+    """Aktuelle Sprachausgabe-Einstellungen + Stimmenliste + Kokoro-Erreichbarkeit"""
+    url, lang, voice, speed, use_gpu = backend._kokoro_settings()
+    try:
+        r = await asyncio.to_thread(lambda: __import__("requests").get(url + "/", timeout=2))
+        kokoro_ok = r.status_code < 500
+    except Exception:
+        kokoro_ok = False
+    return {
+        "lang": lang, "voice": voice, "speed": speed, "use_gpu": use_gpu,
+        "kokoro_url": url, "kokoro_ok": kokoro_ok,
+        "voices": KOKORO_VOICES,
+    }
+
+@app.post("/api/tts/settings")
+async def set_tts_settings(lang: str = Form(), voice: str = Form(), speed: float = Form(1.0), use_gpu: bool = Form(True)):
+    """Sprache/Stimme/Tempo/GPU für Kokoro speichern (config.json)"""
+    lang = lang.upper()
+    if lang not in KOKORO_VOICES:
+        raise HTTPException(status_code=400, detail="Sprache muss EN oder DE sein")
+    if voice not in KOKORO_VOICES[lang]:
+        voice = KOKORO_DEFAULT_VOICE[lang]
+    speed = max(0.5, min(2.0, speed))
+    save_config({"kokoro_lang": lang, "kokoro_voice": voice, "kokoro_speed": speed, "kokoro_use_gpu": use_gpu})
+    return {"success": True, "lang": lang, "voice": voice, "speed": speed, "use_gpu": use_gpu}
+
+@app.post("/api/tts/test")
+async def test_tts():
+    """Spricht einen kurzen Beispielsatz in der gewählten Sprache"""
+    _, lang, _, _, _ = backend._kokoro_settings()
+    text = ("Hallo, ich bin Jarvis. Die Sprachausgabe funktioniert." if lang == "DE"
+            else "Hello, I am Jarvis. Speech output is working.")
+    await asyncio.to_thread(backend._speak_text, text)
     return {"success": True}
 
 @app.post("/api/connect")

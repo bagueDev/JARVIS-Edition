@@ -14,8 +14,10 @@
   "gemma_reasoning": false,
   "confirm_tools": false,
   "kokoro_url": "http://127.0.0.1:7865",
+  "kokoro_lang": "EN",
   "kokoro_voice": "am_liam",
   "kokoro_speed": 1.0,
+  "kokoro_use_gpu": true,
   "tts_max_chars": 3000,
   "cpu_moe": false,
   "n_cpu_moe": 24
