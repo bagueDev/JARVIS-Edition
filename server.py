@@ -592,7 +592,7 @@ async def reasoning_toggle(enabled: bool = Form()):
 async def get_models(folder: str = None):
     """Scan folder for GGUF models"""
     if folder is None:
-        folder = load_config().get("model_dir", "/media/bauedev/Datengrab/Modelle")
+        folder = load_config().get("model_dir", backend.default_model_dir)
     if not os.path.exists(folder):
         return {"models": [], "error": f"Ordner nicht gefunden: {folder}"}
     
@@ -640,7 +640,7 @@ async def launch_server(
         compact_pct = 70.0
 
     if folder is None:
-        folder = load_config().get("model_dir", "/media/bauedev/Datengrab/Modelle")
+        folder = load_config().get("model_dir", backend.default_model_dir)
     
     # Validate model
     if not model:
@@ -690,16 +690,17 @@ async def launch_server(
     
     try:
         # Start llama-server with new model
-        # Priority: env var -> config.json -> local binary -> older fallbacks
+        # Priority: env var -> config.json -> Binary im Projektordner -> PATH (z.B. systemweite Installation)
+        jarvis_dir = os.path.dirname(os.path.abspath(__file__))
         llama_server_path = os.environ.get("LLAMA_SERVER_PATH")
         if not llama_server_path:
             llama_server_path = load_config().get("llama_server")
         if not llama_server_path or not os.path.exists(llama_server_path):
-            llama_server_path = "/home/bauedev/Dokumente/Jarvis Edition/llama-server-mcp"
+            llama_server_path = os.path.join(jarvis_dir, "llama-server-mcp")
         if not os.path.exists(llama_server_path):
-            llama_server_path = "/home/bauedev/Dokumente/Jarvis Edition/llama.cpp_new/build/bin/llama-server"
+            llama_server_path = os.path.join(jarvis_dir, "llama.cpp_new", "build", "bin", "llama-server")
         if not os.path.exists(llama_server_path):
-            llama_server_path = "/home/bauedev/Downloads/llama.cpp/build/bin/llama-server"
+            llama_server_path = shutil.which("llama-server") or llama_server_path
         if not os.path.exists(llama_server_path):
             return {"success": False, "error": f"llama-server Binary nicht gefunden (auch config 'llama_server' ungültig: {load_config().get('llama_server')})"}
         

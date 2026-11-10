@@ -3,7 +3,7 @@
 # Usage: ./start.sh
 # Das Modell wird anschließend über das UI geladen (Setup-Tab -> Modell starten).
 
-cd /media/bauedev/System2/Jarvis\ Edition
+cd "$(dirname "$(readlink -f "$0")")"
 
 # MCP-Server starten (wird sonst von der llama.cpp WebUI als localhost-MCP benötigt)
 echo "🖥️  Starte MCP-Server..."

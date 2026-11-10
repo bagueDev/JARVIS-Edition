@@ -507,8 +507,8 @@ class LLMBackend:
         self.chroma_path = os.path.join(os.getcwd(), "chroma_db")
         # Initialize ChromaDB client and collection (lazy)
         self._chroma_initialized = False
-        # Default model directory
-        self.default_model_dir = "/media/bauedev/Datengrab/Modelle"
+        # Default model directory (bis der Nutzer im Setup-Tab einen eigenen Ordner setzt)
+        self.default_model_dir = os.path.join(os.getcwd(), "models")
         # Config file path
         self._config_file = os.path.join(os.path.dirname(__file__), "config.json")
         # Token usage monitoring (per session and total)

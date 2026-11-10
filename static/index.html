@@ -391,7 +391,7 @@
                                 <div class="mb-4">
                                     <label class="block text-sm text-gray-400 mb-1">Modell-Ordner</label>
                                     <div class="flex space-x-2">
-                                        <input type="text" id="model-folder" value="/media/bauedev/Datengrab/Modelle" 
+                                        <input type="text" id="model-folder" value="" placeholder="z.B. /pfad/zu/deinen/Modellen"
                                             class="flex-1 px-3 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-blue-500 text-base md:text-sm">
                                         <button onclick="scanModels()" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded">
                                             <i class="fas fa-search"></i>
@@ -694,7 +694,7 @@
                             </h3>
                             
                             <div class="flex space-x-2">
-                                <input type="text" id="base-folder" value="/home/bauedev/Dokumente" 
+                                <input type="text" id="base-folder" value="" placeholder="z.B. /pfad/zu/deinem/Dokumentenordner"
                                     class="flex-1 px-3 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-blue-500 text-base md:text-sm">
                                 <button onclick="setBaseFolder()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">
                                     <i class="fas fa-check mr-2"></i>Setzen
@@ -1623,7 +1623,7 @@ loadTools();
         async function loadConfig() {
             const res = await fetch('/api/config');
             const config = await res.json();
-            document.getElementById('base-folder').value = config.allowed_base || '/home/bauedev/Dokumente';
+            document.getElementById('base-folder').value = config.allowed_base || '';
             if (config.model_dir) {
                 document.getElementById('model-folder').value = config.model_dir;
             }
