@@ -5397,6 +5397,8 @@ tr:hover {{ background: #0f3460; }}
                     scan_root = getattr(self, 'scan_root', '')
                     if scan_root and os.path.isdir(scan_root):
                         path = os.path.join(scan_root, path)
+                if not self._is_path_allowed(path):
+                    return f"❌ Sicherheitswarnung: Pfad außerhalb des erlaubten Ordners: {path}"
                 if not os.path.isfile(path):
                     return f"❌ File not found: {path}"
                 try:
