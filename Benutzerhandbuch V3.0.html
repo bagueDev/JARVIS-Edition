@@ -917,7 +917,7 @@ Wenn du große Modelle (<strong>12B+</strong>) auf einer 8GB Karte nutzt, kann d
             <h2>7. RAG-Tab (Dokumente)</h2>
 <p><strong>RAG (Retrieval-Augmented Generation)</strong> ermöglicht es, Dokumente hochzuladen und Fragen dazu zu stellen.</p>
 <h3 id="rag-tab-71-dokument-hochladen">7.1 Dokument hochladen</h3>
-<p>Wechsle zum RAG-Tab. Ziehe eine Datei in den Upload-Bereich oder klicke zum Durchsuchen. Unterstützte Formate: <strong>PDF, TXT, MD, DOCX</strong>. Das Dokument wird in Chunks zerlegt und in <strong>ChromaDB</strong> gespeichert.</p>
+<p>Wechsle zum RAG-Tab. Ziehe eine Datei in den Upload-Bereich oder klicke zum Durchsuchen. Unterstützte Formate: <strong>PDF, DOCX (inkl. Tabellen), XLSX, PPTX (inkl. Notizen), TXT, MD</strong>. Zusätzlich lesbar: <strong>HTML, CSV, JSON, XML, YAML, LOG</strong> (als Text) sowie Web-URLs. Nicht unterstützt: alte Formate <code>.doc</code>, <code>.xls</code>, <code>.ppt</code>, ODT/ODS/ODP, EPUB, RTF sowie gescannte PDFs ohne Textebene (keine Texterkennung) – bitte vorher als DOCX/XLSX/PPTX/PDF speichern. Das Dokument wird in Chunks zerlegt und in <strong>ChromaDB</strong> gespeichert.</p>
 <h3 id="rag-tab-72-web-url-einspeisen">7.2 Web-URL einspeisen</h3>
 <p>Trage eine URL ein (z.B. <code>https://example.com</code>). Klicke auf 🌐 Laden. Der Inhalt wird heruntergeladen und indexiert.</p>
 <h3 id="rag-tab-73-fragen-stellen">7.3 Fragen stellen</h3>
@@ -1215,7 +1215,7 @@ Wenn du große Modelle (<strong>12B+</strong>) auf einer 8GB Karte nutzt, kann d
 </ol>
 <h3 id="workflows-dokument-analysieren">Dokument analysieren</h3>
 <ol>
-<li>Lade das Dokument im RAG-Tab hoch (PDF, TXT, MD).</li>
+<li>Lade das Dokument im RAG-Tab hoch (PDF, DOCX, XLSX, PPTX, TXT, MD).</li>
 <li>Wechsle zum Chat-Tab.</li>
 <li>Frage: "Was sind die Hauptpunkte dieses Dokuments?".</li>
 <li>Jarvis analysiert und fasst zusammen.</li>
@@ -1285,7 +1285,7 @@ Mögliche Ursachen:
 *   Modell zu groß für VRAM (Reduziere Kontextgröße).
 *   CPU-Limit erreicht (Reduziere Threads).</p>
 <p><strong>Kann ich eigene Daten hochladen?</strong>
-Ja! Nutze den <strong>RAG-Tab</strong> für Dokumente (PDF, TXT, MD, DOCX) oder Web-URLs. Diese werden lokal indexiert.</p>
+Ja! Nutze den <strong>RAG-Tab</strong> für Dokumente (PDF, DOCX, XLSX, PPTX, TXT, MD, HTML, CSV, JSON) oder Web-URLs. Diese werden lokal indexiert.</p>
 <p><strong>Wie sicher ist Jarvis?</strong>
 Alle Daten bleiben lokal. Der erlaubte Ordner begrenzt den Dateizugriff. Im <code>read_only</code>-Modus können keine Dateien geändert werden. Backups werden automatisch in <code>.backups/</code> erstellt.</p>
         </section>

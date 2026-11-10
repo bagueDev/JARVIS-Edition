@@ -40,7 +40,7 @@
 - **Intelligentes Kontext-Management** – Auto-Compact (Schwellwert einstellbar, Standard 70%) mit Context-Guard, Multi-Step Auto-Continue, Chat-Historie RAG
 - **Projekt-Analyse** – Automatische Framework-/Sprachen-Erkennung, Import-Parsing und semantisches RAG-Chunking in ChromaDB
 - **Langzeit-Gedächtnis** – Fakten in ChromaDB speichern und per Vektorsuche wiederfinden (via Ollama `nomic-embed-text`)
-- **RAG** – PDF-, TXT-, DOCX-Dokumente oder Web-URLs einlesen und über den Chat befragen
+- **RAG** – PDF-, DOCX-, XLSX-, PPTX-, TXT-/MD-/HTML-/CSV-Dokumente oder Web-URLs einlesen und über den Chat befragen
 - **Browser-Automation** – Playwright-basiert mit `structured_snapshot` + Self-Healing `auto_click`
 - **Direkter Tool-Router** – Kurzkommandos wie `list memory` oder `merke: <fakt>` werden ohne Modell sofort ausgeführt
 - **MCP-Server** – Jarvis-Tools für andere AI-Apps (z. B. llama.cpp WebUI) via Model Context Protocol bereitstellen
@@ -150,7 +150,7 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 |-----|--------------|
 | **Chat** | Haupt-Chat mit Streaming, Thinking-Indikator, Progress-Bar und Tool-Status |
 | **Setup** | llama-server verbinden/starten, Modell-Auswahl und alle llama.cpp-Parameter als UI-Felder |
-| **RAG** | Dokumente hochladen (PDF, TXT, DOCX) oder Web-URLs laden |
+| **RAG** | Dokumente hochladen (PDF, DOCX, XLSX, PPTX, TXT, MD, HTML, CSV, JSON) oder Web-URLs laden |
 | **Tools** | Tool-Modus (Read Only/Edit), Base-Folder, DuckDuckGo-Checkbox und Projekt-Analyse |
 | **Memory** | Langzeit-Gedächtnis: Fakten speichern und durchsuchen |
 | **Verlauf** | Chat-Historie mit Suche, Vorschau, Export (MD) und Löschen |
@@ -789,6 +789,11 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 - Auto-Compact-Schwelle berücksichtigt jetzt die Tool-Definitionen; neuer Context-Guard (`_fit_messages`) kürzt Tool-Ergebnisse bzw. verwirft älteste Nachrichten vor jeder Anfrage, auch in der Tool-Schleife.
 - Token-Zählung wird einmal pro Modell über `/tokenize` des llama-servers kalibriert (statt nur GPT-4-Tokenizer `tiktoken`); Fallback ohne Server ist eine Schätzung.
 - Doku zur Historie-Komprimierung korrigiert (einstellbarer Schwellwert, Standard 70 % statt „85 %").
+
+**📄 RAG-Upload**
+- Neu lesbar: **XLSX** (alle Tabellenblätter, max. 50.000 Zeilen) und **PPTX** (Folientexte, Tabellen, Notizen); bei **DOCX** werden jetzt auch Tabellen gelesen. Neue Abhängigkeiten: `openpyxl`, `python-pptx` (inkl. `lxml`, `XlsxWriter`) in `requirements.txt` – nach dem Update `pip install -r requirements.txt`.
+- Der Datei-Dialog bietet zusätzlich HTML, CSV, JSON, XML, YAML und LOG an. Alte Formate (`.doc`, `.xls`, `.ppt`, ODT, EPUB, RTF) und Binärdateien werden jetzt mit klarem Hinweis abgelehnt, statt Zeichensalat zu indexieren.
+- Sicherheit: Dateinamen bei `/api/rag/upload` und `/api/upload` werden bereinigt (Schutz vor Pfad-Traversal wie `../x`).
 
 **🔊 Sprachausgabe (Kokoro)**
 - Neue Karte „Sprachausgabe (Kokoro)" im Parameter-Tab: Sprache (EN/DE), Stimme, Tempo und GPU-Nutzung wählbar, inkl. Testen-Button und Statusanzeige.

@@ -902,6 +902,13 @@ async def set_tool_mode(mode: str = Form()):
 
 # === RAG ===
 
+def _safe_upload_name(name: str) -> str:
+    """Dateiname aus einem Upload bereinigen (kein Pfad, keine Traversal-Anteile)."""
+    n = os.path.basename((name or "").replace("\\", "/")).strip().lstrip(".")
+    n = "".join(c for c in n if c.isprintable() and c not in '<>:"|?*')
+    return n or "upload"
+
+
 @app.post("/api/rag/upload")
 async def rag_upload(file: UploadFile = File(...)):
     """Upload document for RAG"""
@@ -911,7 +918,7 @@ async def rag_upload(file: UploadFile = File(...)):
         # Save to temp
         temp_dir = os.path.join(os.path.dirname(__file__), "temp")
         os.makedirs(temp_dir, exist_ok=True)
-        filepath = os.path.join(temp_dir, file.filename)
+        filepath = os.path.join(temp_dir, _safe_upload_name(file.filename))
         
         with open(filepath, "wb") as f:
             f.write(content)
@@ -1399,11 +1406,12 @@ async def upload_file(file: UploadFile = File(...)):
         upload_dir = os.path.join(os.path.dirname(__file__), "uploads")
         os.makedirs(upload_dir, exist_ok=True)
         
-        filepath = os.path.join(upload_dir, file.filename)
+        safe_name = _safe_upload_name(file.filename)
+        filepath = os.path.join(upload_dir, safe_name)
         with open(filepath, "wb") as f:
             f.write(content)
         
-        return {"success": True, "filename": file.filename, "path": filepath}
+        return {"success": True, "filename": safe_name, "path": filepath}
     except Exception as e:
         return {"success": False, "error": str(e)}
 

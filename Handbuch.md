@@ -296,7 +296,7 @@ Im Setup-Tab kannst du die **KV-Cache Komprimierung** aktivieren, um VRAM zu spa
 **RAG (Retrieval-Augmented Generation)** ermöglicht es, Dokumente hochzuladen und Fragen dazu zu stellen.
 
 ### 7.1 Dokument hochladen
-Wechsle zum RAG-Tab. Ziehe eine Datei in den Upload-Bereich oder klicke zum Durchsuchen. Unterstützte Formate: **PDF, TXT, MD, DOCX**. Das Dokument wird in Chunks zerlegt und in **ChromaDB** gespeichert.
+Wechsle zum RAG-Tab. Ziehe eine Datei in den Upload-Bereich oder klicke zum Durchsuchen. Unterstützte Formate: **PDF, DOCX (inkl. Tabellen), XLSX, PPTX (inkl. Notizen), TXT, MD**. Zusätzlich lesbar: **HTML, CSV, JSON, XML, YAML, LOG** (als Text) sowie Web-URLs. Nicht unterstützt: alte Formate `.doc`, `.xls`, `.ppt`, ODT/ODS/ODP, EPUB, RTF sowie gescannte PDFs ohne Textebene (keine Texterkennung) – bitte vorher als DOCX/XLSX/PPTX/PDF speichern. Das Dokument wird in Chunks zerlegt und in **ChromaDB** gespeichert.
 
 ### 7.2 Web-URL einspeisen
 Trage eine URL ein (z.B. `https://example.com`). Klicke auf 🌐 Laden. Der Inhalt wird heruntergeladen und indexiert.
@@ -481,7 +481,7 @@ Jarvis kann komplexe Aufgaben durch eine Abfolge von Schritten lösen:
 6. Jarvis wendet den Fix an.
 
 ### Dokument analysieren
-1. Lade das Dokument im RAG-Tab hoch (PDF, TXT, MD).
+1. Lade das Dokument im RAG-Tab hoch (PDF, DOCX, XLSX, PPTX, TXT, MD).
 2. Wechsle zum Chat-Tab.
 3. Frage: "Was sind die Hauptpunkte dieses Dokuments?".
 4. Jarvis analysiert und fasst zusammen.
@@ -550,7 +550,7 @@ Mögliche Ursachen:
 *   CPU-Limit erreicht (Reduziere Threads).
 
 **Kann ich eigene Daten hochladen?**
-Ja! Nutze den **RAG-Tab** für Dokumente (PDF, TXT, MD, DOCX) oder Web-URLs. Diese werden lokal indexiert.
+Ja! Nutze den **RAG-Tab** für Dokumente (PDF, DOCX, XLSX, PPTX, TXT, MD, HTML, CSV, JSON) oder Web-URLs. Diese werden lokal indexiert.
 
 **Wie sicher ist Jarvis?**
 Alle Daten bleiben lokal. Der erlaubte Ordner begrenzt den Dateizugriff. Im `read_only`-Modus können keine Dateien geändert werden. Backups werden automatisch in `.backups/` erstellt.

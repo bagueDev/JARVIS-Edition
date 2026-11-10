@@ -2617,9 +2617,11 @@ class LLMBackend:
             else:
                 paths = list(file_paths)
 
+            self._load_hint = ""
             combined_text, combined_name = self.load_documents(paths)
             if not combined_text.strip():
-                return "⚠️ Keine Dokumente konnten geladen werden."
+                hint = getattr(self, "_load_hint", "")
+                return "⚠️ Keine Dokumente konnten geladen werden." + (f" {hint}" if hint else "")
 
             # Clean text
             lines = (line.strip() for line in combined_text.splitlines())
@@ -2736,18 +2738,59 @@ class LLMBackend:
                     text_content = soup.get_text(separator="\n")
             elif file_path.lower().endswith('.docx'):
                 doc = Document(file_path)
-                text_content = '\n'.join([para.text for para in doc.paragraphs])
-            elif file_path.lower().endswith('.doc'):
-                # .doc is a binary format; python-docx cannot read it.
-                # We'll attempt to read as plain text (may yield garbage) and warn.
-                with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
-                    text_content = f.read()
-                # Optionally, you could use antiword or similar tools if installed.
+                parts = [para.text for para in doc.paragraphs]
+                for table in doc.tables:
+                    for row in table.rows:
+                        cells = [c.text.strip() for c in row.cells]
+                        if any(cells):
+                            parts.append(" | ".join(cells))
+                text_content = '\n'.join(parts)
+            elif file_path.lower().endswith('.xlsx'):
+                from openpyxl import load_workbook
+                wb = load_workbook(file_path, read_only=True, data_only=True)
+                out, rows_left = [], 50000
+                for ws in wb.worksheets:
+                    out.append(f"## Tabellenblatt: {ws.title}")
+                    for row in ws.iter_rows(values_only=True):
+                        if rows_left <= 0:
+                            out.append("... [weitere Zeilen abgeschnitten]")
+                            break
+                        cells = ["" if v is None else str(v) for v in row]
+                        if any(c.strip() for c in cells):
+                            out.append(" | ".join(cells).rstrip(" |"))
+                            rows_left -= 1
+                wb.close()
+                text_content = "\n".join(out)
+            elif file_path.lower().endswith('.pptx'):
+                from pptx import Presentation
+                prs = Presentation(file_path)
+                out = []
+                for i, slide in enumerate(prs.slides, 1):
+                    out.append(f"## Folie {i}")
+                    for shape in slide.shapes:
+                        if getattr(shape, "has_text_frame", False) and shape.text_frame.text.strip():
+                            out.append(shape.text_frame.text.strip())
+                        if getattr(shape, "has_table", False) and shape.has_table:
+                            for row in shape.table.rows:
+                                out.append(" | ".join(c.text.strip() for c in row.cells))
+                    if slide.has_notes_slide and slide.notes_slide.notes_text_frame.text.strip():
+                        out.append("Notizen: " + slide.notes_slide.notes_text_frame.text.strip())
+                text_content = "\n".join(out)
+            elif file_path.lower().endswith(('.doc', '.xls', '.ppt', '.odt', '.ods', '.odp', '.epub', '.rtf')):
+                self._load_hint = f"Format {os.path.splitext(file_path)[1]} wird nicht unterstützt – bitte als DOCX, XLSX, PPTX oder PDF speichern."
+                print(f"Hinweis: {self._load_hint}")
             else:
-                with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
-                    text_content = f.read()
+                with open(file_path, "rb") as fb:
+                    head = fb.read(4096)
+                if b"\x00" in head:
+                    self._load_hint = f"{display_name} ist eine Binärdatei und kann nicht als Text gelesen werden."
+                    print(f"Hinweis: {self._load_hint}")
+                else:
+                    with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+                        text_content = f.read()
         except Exception as e:
             print(f"Error loading file {file_path}: {e}")
+            self._load_hint = f"{display_name} konnte nicht gelesen werden ({e})."
             text_content = ""
         return text_content, display_name
 
