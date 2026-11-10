@@ -3238,11 +3238,12 @@ class LLMBackend:
     def _tools_tokens(self) -> int:
         """Token-Zahl der Tool-Definitionen (werden bei jeder Anfrage mitgesendet)."""
         try:
-            key = (len(self._tools), self.llama_model_name, self.llama_server_url)
+            active = self._active_tools()
+            key = (len(active), self.tool_mode, self.llama_model_name, self.llama_server_url)
             cached = getattr(self, "_tools_tokens_cache", None)
             if cached and cached[0] == key:
                 return cached[1]
-            text = json.dumps(self._tools, ensure_ascii=False)
+            text = json.dumps(active, ensure_ascii=False)
             exact = self._server_token_count(text)
             est = exact if exact else len(text) // 3
             if exact:
@@ -3528,7 +3529,7 @@ class LLMBackend:
             }
             
             if model_supports_tools:
-                payload["tools"] = self._tools
+                payload["tools"] = self._active_tools()
                 log_debug("Tools enabled in _continue_with_tools")
             
             log_debug(f"--- DEBUG _continue_with_tools: Sending payload with {len(messages)} messages")
@@ -3936,7 +3937,7 @@ class LLMBackend:
             
             # Only add tools for supported models
             if model_supports_tools:
-                payload["tools"] = self._tools
+                payload["tools"] = self._active_tools()
                 log_debug("Tools enabled for model (tool-calling supported)")
             else:
                 log_debug("Tools disabled (model doesn't support tool-calling)")
@@ -4368,6 +4369,20 @@ class LLMBackend:
     }
     CONFIRM_TTL_SECONDS = 600
 
+    # Schreibende/veraendernde Tools - im read_only-Modus weder ausfuehrbar noch
+    # Teil des an das Modell gesendeten Tool-Schemas (spart Tokens bei jeder Anfrage).
+    WRITE_TOOLS = {
+        "create_document", "write_file", "delete_file", "patch_file", "web_to_file",
+        "create_table_file", "fetch_and_save", "append_to_file", "learn_skill",
+        "delete_skill", "approve_skill", "reject_skill",
+    }
+
+    def _active_tools(self) -> list:
+        """Tool-Schema, das tatsaechlich an das Modell gesendet wird (read_only: ohne Schreib-Tools)."""
+        if self.tool_mode != "read_only":
+            return self._tools
+        return [t for t in self._tools if t.get("function", {}).get("name") not in self.WRITE_TOOLS]
+
     def _confirm_enabled(self) -> bool:
         """Confirm-Gate aktiv? Opt-in via confirm_tools in config.json (Default: aus)."""
         try:
@@ -4441,7 +4456,7 @@ class LLMBackend:
                 return self.confirm_pending((args or {}).get("id", ""))
             return self.cancel_pending((args or {}).get("id", ""))
         # Prevent write/modify tools in read_only mode
-        if self.tool_mode == "read_only" and tool_name in ("create_document", "write_file", "delete_file", "patch_file", "web_to_file", "create_table_file", "fetch_and_save", "append_to_file", "learn_skill", "delete_skill", "approve_skill", "reject_skill"):
+        if self.tool_mode == "read_only" and tool_name in self.WRITE_TOOLS:
             return "❌ Tool use in read-only mode: write/modify operations are disabled. Switch to edit mode first."
 
         # Prio 1/P3: Confirm-Gate (Opt-in via confirm_tools) fuer gefaehrliche Tools
