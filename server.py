@@ -11,6 +11,8 @@ import functools
 import subprocess
 import signal
 import atexit
+import shutil
+from config_schema import validate_config
 import psutil
 from datetime import datetime
 from typing import Optional, List
@@ -132,19 +134,63 @@ def stop_mcp_server():
         return {"success": False, "message": f"Fehler beim Stoppen: {str(e)}"}
 
 # Load config
+_CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config.json")
+_config_warned = set()
+
+def _warn_config(messages):
+    """Jede Config-Warnung nur einmal ausgeben (load_config wird oft aufgerufen)."""
+    for m in messages:
+        if m not in _config_warned:
+            _config_warned.add(m)
+            print(f"[Config] ⚠️ {m}")
+
 def load_config():
-    config_path = os.path.join(os.path.dirname(__file__), "config.json")
-    if os.path.exists(config_path):
-        with open(config_path) as f:
-            return json.load(f)
-    return {}
+    """Liest config.json und prüft sie gegen das Pydantic-Schema (config_schema.py).
+    Fehlerhafte Werte fallen mit Warnung auf den Default zurück, die Funktion wirft nie."""
+    if not os.path.exists(_CONFIG_PATH):
+        return {}
+    try:
+        with open(_CONFIG_PATH, encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, ValueError) as e:
+        _warn_config([f"config.json nicht lesbar ({type(e).__name__}) - Defaults werden verwendet"])
+        return {}
+    cleaned, warnings = validate_config(raw)
+    _warn_config(warnings)
+    return cleaned
 
 def save_config(updates):
-    config_path = os.path.join(os.path.dirname(__file__), "config.json")
+    """Schreibt Änderungen in config.json (validiert, atomar). Ungültige neue Werte werden verworfen."""
     config = load_config()
-    config.update(updates)
-    with open(config_path, "w") as f:
-        json.dump(config, f, indent=2)
+    if os.path.exists(_CONFIG_PATH):
+        try:
+            with open(_CONFIG_PATH, encoding="utf-8") as f:
+                raw_existing = json.load(f)
+            if isinstance(raw_existing, dict):
+                # ungeprüfte Werte behalten (nichts stillschweigend löschen), nur Updates validieren
+                config = raw_existing
+        except (OSError, ValueError):
+            # kaputte Datei nicht überschreiben ohne Sicherung
+            try:
+                shutil.copy2(_CONFIG_PATH, _CONFIG_PATH + ".corrupt")
+                print("[Config] ⚠️ config.json war defekt - Kopie als config.json.corrupt gesichert")
+            except OSError:
+                pass
+            config = {}
+    merged = {**config, **updates}
+    cleaned, warnings = validate_config(merged)
+    rejected = [k for k in updates if k not in cleaned]
+    for k in rejected:
+        if k in config:
+            cleaned[k] = config[k]  # alten Wert behalten
+    if rejected:
+        _warn_config([f"Änderung verworfen, alter Wert bleibt: {w.replace(' - Default wird verwendet', '')}" for w in warnings if any(w.startswith(f"'{k}'") for k in rejected)])
+    # nicht geprüfte (alte) Werte unverändert lassen, nur Updates aus cleaned übernehmen
+    out = {**config, **{k: cleaned[k] for k in updates if k in cleaned}}
+    tmp = _CONFIG_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, _CONFIG_PATH)
 
 @functools.lru_cache(maxsize=16)
 def _supports_cached(path: str, flag: str) -> bool:
