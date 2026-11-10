@@ -20,27 +20,17 @@ config.json
 downloads/
 uploads/
 saved_chats/
-screenshots/
 temp/
-diagram_*.png
-diagram_*.svg
-diagram_*.mermaid
 
 # Logs
 *.log
 *.pid
-security.log
-startup.log
-app.log
-error.log
-server.log
 
 # OS
 .DS_Store
 Thumbs.db
 
-# Node / npx cache
-.npx-cache
+# Node
 node_modules/
 
 # Claude Code local settings
@@ -58,12 +48,8 @@ node_modules/
 
 # Generated data
 data/
-*.deb
 llama-server-mcp
-llamaCppMCP/
 llama.cpp_new/
-
-# Misc
 
 # Lokale Notizen (nicht im Repo)
 todo.html
