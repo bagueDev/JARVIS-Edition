@@ -37,7 +37,7 @@
 
 - **Streaming-Chat mit Tool-Use** – Das Modell ruft Werkzeuge auf, um Dateien zu lesen/schreiben, Web zu scrapen, Erinnerungen zu speichern und mehr
 - **69 integrierte Tools** – Datei-Operationen, Browser-Automation, Websuche, Trends, Gedächtnis, RAG, Skills & Utilities
-- **Intelligentes Kontext-Management** – Historie-Komprimierung bei 85% Token-Limit, Multi-Step Auto-Continue, Chat-Historie RAG
+- **Intelligentes Kontext-Management** – Auto-Compact (Schwellwert einstellbar, Standard 70%) mit Context-Guard, Multi-Step Auto-Continue, Chat-Historie RAG
 - **Projekt-Analyse** – Automatische Framework-/Sprachen-Erkennung, Import-Parsing und semantisches RAG-Chunking in ChromaDB
 - **Langzeit-Gedächtnis** – Fakten in ChromaDB speichern und per Vektorsuche wiederfinden (via Ollama `nomic-embed-text`)
 - **RAG** – PDF-, TXT-, DOCX-Dokumente oder Web-URLs einlesen und über den Chat befragen
@@ -192,12 +192,16 @@ Während einer Konversation siehst du:
 
 ### Historie-Komprimierung
 
-Wenn der Token-Verbrauch 85% des Limits überschreitet, wird die Historie automatisch komprimiert:
+Ab dem im Parameter-Tab einstellbaren **Auto-Compact-Schwellwert** (Standard 70 % der Context-Size, 0 = aus) wird die Historie automatisch per LLM zusammengefasst. Bezugsgröße ist der Context abzüglich der Tool-Definitionen (~8.000 Tokens, werden bei jeder Anfrage mitgesendet).
 
-- **System-Prompt** bleibt erhalten
-- **Wichtige Tool-Results** werden extrahiert (max 5)
-- **Assistant-Zusammenfassungen** werden komprimiert (max 3)
+- **System-Prompts** bleiben unverändert
+- **Zusammenfassung** des bisherigen Verlaufs (Fakten, Entscheidungen, Dateipfade, Tool-Ergebnisse) ersetzt den alten Verlauf, im Chat als `✂️ [ZUSAMMENFASSUNG]` sichtbar
+- **Letzte 4 Nachrichten** bleiben wörtlich erhalten (Tool-Ergebnisse darin auf 300 Zeichen gekürzt)
 - **Aktuelle Frage** bleibt vollständig erhalten
+
+Bei späteren Kompaktierungen wird auch die frühere Zusammenfassung mit zusammengefasst; wichtige Fakten daher mit `save_memory` ins Gedächtnis schreiben.
+
+**Context-Guard:** Passt der Prompt trotzdem nicht in den Context (auch mitten in einer Tool-Schleife), kürzt Jarvis zuerst alte Tool-Ergebnisse auf 1.500 Zeichen, verwirft dann die ältesten Nachrichten und kürzt notfalls die letzte. Tokens werden über den `/tokenize`-Endpunkt des llama-servers kalibriert (Tokenizer des geladenen Modells), ohne laufenden Server als Schätzung.
 
 ### Multi-Step Auto-Continue
 
@@ -762,7 +766,7 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 * **Projekt-RAG** – Für besseres Code-Verständnis: Projekt erst analysieren, dann in RAG laden.
 * **Websuche** – DuckDuckGo-Checkbox für aktuelle Informationen aktivieren; bei Projekt-Fragen deaktivieren.
 * **Multi-Step** – Jarvis macht nach dem Lesen automatisch weiter. Wenn nicht: "Mache weiter!" sagen.
-* **Historie-Komprimierung** – Automatisch bei 85% Token-Limit aktiv. Keine Aktion nötig.
+* **Historie-Komprimierung** – Automatisch ab dem eingestellten Schwellwert (Standard 70 %) aktiv. Keine Aktion nötig.
 * **Mermaid-Diagramme** – `create_diagram` für Flowcharts, Architektur und Sequenzdiagramme.
 * **Self-Learning** – `learn_skill` für gezieltes Training, `use_skill` zum Ausführen. (Auto-Pattern ist deaktiviert.)
 
@@ -779,6 +783,12 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 - RAG-Dokumente und Projekt-Index liegen jetzt in `rag_v2` (Cosine-Abstand). `migrate_rag.py` hat den alten Bestand neu eingebettet: 761 → 273 Chunks (Nullvektoren behoben, Duplikate und `backup/`-Dateien entfernt). Das Indexieren bricht bei Ollama-Ausfall mit Fehlermeldung ab.
 - Skills liegen jetzt ebenfalls zentral in `skills_v2` (Cosine, 768 Dimensionen) und werden von Chat und MCP über die Jarvis-API (`/api/skills/*`) geteilt. `migrate_skills.py` hat die beiden alten Bestände zusammengeführt (12 Skills). Behebt zudem einen Dimensionsfehler beim Ausführen selbstgelernter Skills im Chat.
 - Hinweis: Die Skills `hf_hyperframes*` und `hf_gsap` stammen noch aus der entfernten Hyperframes-Anbindung und sind veraltet.
+
+**📏 Context-Guard & Token-Zählung**
+- Behebt den 400-Fehler „request exceeds the available context size": Die ~8.000 Tokens der Tool-Definitionen wurden bisher nicht mitgezählt, und die Tool-Schleife hatte keinen Schutz.
+- Auto-Compact-Schwelle berücksichtigt jetzt die Tool-Definitionen; neuer Context-Guard (`_fit_messages`) kürzt Tool-Ergebnisse bzw. verwirft älteste Nachrichten vor jeder Anfrage, auch in der Tool-Schleife.
+- Token-Zählung wird einmal pro Modell über `/tokenize` des llama-servers kalibriert (statt nur GPT-4-Tokenizer `tiktoken`); Fallback ohne Server ist eine Schätzung.
+- Doku zur Historie-Komprimierung korrigiert (einstellbarer Schwellwert, Standard 70 % statt „85 %").
 
 **🔊 Sprachausgabe (Kokoro)**
 - Neue Karte „Sprachausgabe (Kokoro)" im Parameter-Tab: Sprache (EN/DE), Stimme, Tempo und GPU-Nutzung wählbar, inkl. Testen-Button und Statusanzeige.

@@ -1267,7 +1267,7 @@ Wenn du große Modelle (<strong>12B+</strong>) auf einer 8GB Karte nutzt, kann d
 <li><strong>Context Window:</strong> Die maximale Anzahl an Tokens, die ein Modell "sehen" kann. Bei 4096 Tokens kann das Modell 3000-4000 Wörter verarbeiten.</li>
 <li><strong>Projekt-RAG:</strong> Ein spezieller RAG-Index für Software-Projekte. Nach dem Laden werden alle Dateien semantisch indexiert. Bei Fragen zum Code werden automatisch relevante Stellen gefunden.</li>
 <li><strong>Semantisches Chunking:</strong> Das Aufteilen von Code in logische Einheiten (Funktionen, Klassen). Statt random Chunks werden Code-Blöcke zusammengehalten für bessere Kontext-Erkennung.</li>
-<li><strong>Historie-Komprimierung:</strong> Automatische Optimierung der Chat-Historie bei 85% Token-Nutzung. Die Historie wird zusammengefasst, wobei wichtige Tool-Results und die aktuelle Frage erhalten bleiben.</li>
+<li><strong>Historie-Komprimierung:</strong> Automatische Zusammenfassung der Chat-Historie ab einem einstellbaren Schwellwert (Standard 70 % des Contexts). Die letzten Nachrichten und die aktuelle Frage bleiben erhalten.</li>
 <li><strong>Multi-Step Detection:</strong> Automatische Erkennung unvollständiger Aufgaben nach Tool-Ausführungen. Jarvis prüft nach jedem Tool, ob die ursprüngliche Aufgabe noch nicht abgeschlossen ist und führt sie automatisch fort.</li>
 <li><strong>Chat-Historie RAG:</strong> Projekt-basierte Speicherung der Konversationshistorie in ChromaDB. Ermöglicht semantische Suche in alten Gesprächen und unbegrenzte Kontexthistorie ohne Token-Limit.</li>
 <li><strong>MCP (Model Context Protocol):</strong> Ein offenes Protokoll von Anthropic, das KI-Anwendungen mit externen Tools und Datenquellen verbindet. Jarvis fungiert als MCP-Server und stellt seine <strong>21 Tools</strong> (Datei, Web, Trends, Info) für andere AI-Apps wie <code>llama.cpp</code> WebUI bereit.</li>
@@ -1327,12 +1327,15 @@ pip install -r requirements.txt
             <h2>16. Intelligentes Kontext-Management</h2>
 <p>Jarvis verfügt über ein intelligentes Kontext-Management-System, das automatisch die Konversation optimiert, um lange Gespräche effizient zu verarbeiten.</p>
 <h3 id="kontext-management-161-historie-komprimierung">16.1 Historie-Komprimierung</h3>
-<p>Wenn der Token-Verbrauch <strong>85%</strong> des Limits überschreitet, wird die Historie automatisch komprimiert:
-*   System-Prompt bleibt erhalten.
-*   Wichtige Tool-Results werden extrahiert (max 5).
-*   Assistant-Zusammenfassungen werden komprimiert (max 3).
-*   Aktuelle Frage bleibt vollständig erhalten.</p>
-<div class="box box-tip"><div class="box-title">💡 Automatisch:</div><p>Die Komprimierung erfolgt automatisch bei 85% Token-Nutzung. Du musst nichts manuell tun.</p></div>
+<p>Ab dem im Parameter-Tab einstellbaren <strong>Auto-Compact-Schwellwert</strong> (Standard <strong>70 %</strong> der Context-Size, 0 = aus) wird die Historie automatisch per LLM zusammengefasst. Bezugsgröße ist der Context abzüglich der Tool-Definitionen (~8.000 Tokens, werden bei jeder Anfrage mitgesendet):</p>
+<ul>
+<li>System-Prompts bleiben unverändert.</li>
+<li>Eine Zusammenfassung (Fakten, Entscheidungen, Dateipfade, Tool-Ergebnisse) ersetzt den alten Verlauf und erscheint im Chat als <code>✂️ [ZUSAMMENFASSUNG]</code>.</li>
+<li>Die letzten 4 Nachrichten bleiben wörtlich erhalten (Tool-Ergebnisse darin auf 300 Zeichen gekürzt).</li>
+<li>Aktuelle Frage bleibt vollständig erhalten.</li>
+</ul>
+<div class="box box-tip"><div class="box-title">💡 Automatisch:</div><p>Du musst nichts manuell tun. Bei späteren Kompaktierungen wird auch die frühere Zusammenfassung mit zusammengefasst – wichtige Fakten daher mit <code>save_memory</code> ins Gedächtnis schreiben.</p></div>
+<p><strong>Context-Guard:</strong> Passt der Prompt trotzdem nicht in den Context (auch mitten in einer Tool-Schleife), kürzt Jarvis zuerst alte Tool-Ergebnisse auf 1.500 Zeichen, verwirft dann die ältesten Nachrichten und kürzt notfalls die letzte. Die Tokens werden über den <code>/tokenize</code>-Endpunkt des llama-servers gezählt (Tokenizer des geladenen Modells); ohne laufenden Server wird geschätzt. Bei sehr kleinem Context (z. B. 15k) bleibt nach Abzug der Tool-Definitionen wenig Platz für den Chat – empfohlen sind 32k oder mehr.</p>
 <h3 id="kontext-management-162-multi-step-detection">16.2 Multi-Step Detection</h3>
 <p>Jarvis erkennt automatisch, wenn eine Aufgabe nach einer Tool-Ausführung noch nicht abgeschlossen ist:
 <strong>Beispiel:</strong>
@@ -1349,7 +1352,7 @@ pip install -r requirements.txt
 *   <strong>Unbegrenzte Historie:</strong> Keine Token-Limitierung für alte Gespräche.</p>
 <h3 id="kontext-management-164-kombinierte-nutzung">16.4 Kombinierte Nutzung</h3>
 <p>Alle drei Komponenten arbeiten zusammen für ein nahtloses Konversationserlebnis:
-1. Historie-Komprimierung bei &gt;85% Tokens.
+1. Historie-Komprimierung ab dem eingestellten Schwellwert (Standard 70 %).
 2. Multi-Step Detection für unvollständige Tasks.
 3. RAG für Chat-Historie pro Projekt.
 4. Modell erhält optimierten Kontext.</p>
