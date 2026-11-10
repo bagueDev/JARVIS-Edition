@@ -138,14 +138,6 @@ python3 server.py
 
 Öffne dann: **http://localhost:7860**
 
-### Manuell: Klassische Gradio-UI
-
-```bash
-cd /pfad/zum/projekt
-source venv/bin/activate
-python3 app10.py
-```
-
 ---
 
 ## 🖥️ UI-Übersicht

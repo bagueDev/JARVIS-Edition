@@ -552,7 +552,7 @@ class LLMBackend:
                                 self._tavily_api_key = line.split("=", 1)[1].strip("\"' ")
             except Exception:
                 pass
-        # Pending download file path (for Gradio File component)
+        # Pending download file path (für Datei-Download im UI)
         self.pending_download = None
         # --- PRIO 1/P3: Pending Confirm-Anfragen (Opt-in via confirm_tools) ---
         # {id: {"tool": name, "args": {...}, "ts": time.time()}}
