@@ -10,6 +10,7 @@ import asyncio
 import functools
 import subprocess
 import signal
+import atexit
 import psutil
 from datetime import datetime
 from typing import Optional, List
@@ -1482,6 +1483,34 @@ async def mcp_config():
             }
         }
     }
+
+# ============== SHUTDOWN ==============
+
+def _stop_own_llama_server():
+    """Beendet den von Jarvis gestarteten llama-server (eigene Prozessgruppe, bekommt Strg+C sonst nicht)."""
+    global llama_server_process
+    proc = llama_server_process
+    if proc is None or proc.poll() is not None:
+        return
+    try:
+        pgid = os.getpgid(proc.pid)
+        os.killpg(pgid, signal.SIGTERM)
+        try:
+            proc.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            os.killpg(pgid, signal.SIGKILL)
+            proc.wait(timeout=3)
+        print("[Server] llama-server beendet")
+    except (ProcessLookupError, OSError):
+        pass
+    finally:
+        llama_server_process = None
+
+@app.on_event("shutdown")
+async def _on_shutdown():
+    _stop_own_llama_server()
+
+atexit.register(_stop_own_llama_server)
 
 # ============== START ==============
 
