@@ -3182,6 +3182,49 @@ class LLMBackend:
         except Exception:
             return 0
 
+    def _server_ctx(self):
+        """Tatsächliche Context-Größe (n_ctx) des laufenden llama-servers, sonst None."""
+        if not self.llama_server_url:
+            return None
+        try:
+            r = requests.get(f"{self.llama_server_url.rstrip('/')}/props", timeout=3)
+            r.raise_for_status()
+            d = r.json()
+            n = (d.get("default_generation_settings") or {}).get("n_ctx") or d.get("n_ctx")
+            return int(n) if n else None
+        except Exception:
+            return None
+
+    def _effective_ctx(self, ui_ctx) -> int:
+        """Kleinerer Wert aus UI-Einstellung und echtem Server-n_ctx (UI kann vom laufenden Server abweichen)."""
+        vals = []
+        try:
+            if ui_ctx and int(ui_ctx) > 0:
+                vals.append(int(ui_ctx))
+        except (TypeError, ValueError):
+            pass
+        real = self._server_ctx()
+        if real:
+            vals.append(real)
+        return min(vals) if vals else 0
+
+    def _post_chat(self, url, payload, messages, max_tok, stream=False, with_tools=True):
+        """POST an /v1/chat/completions. Bei 'exceed_context_size' wird der Prompt anhand des vom Server
+        gemeldeten n_ctx gekürzt und einmal erneut gesendet."""
+        resp = requests.post(url, json=payload, stream=stream, timeout=720)
+        if resp.status_code == 400 and "exceed_context_size" in (resp.text or ""):
+            try:
+                n_ctx = int(resp.json().get("error", {}).get("n_ctx") or 0)
+            except Exception:
+                n_ctx = 0
+            if n_ctx:
+                print(f"--- CONTEXT-GUARD: Server meldet n_ctx={n_ctx}, kürze Prompt und sende erneut ---")
+                self._ctx_size = n_ctx
+                self._fit_messages(messages, int(n_ctx * 0.9), max_tok, with_tools=with_tools)
+                payload["messages"] = messages
+                resp = requests.post(url, json=payload, stream=stream, timeout=720)
+        return resp
+
     def _msg_tokens(self, m) -> int:
         t = self._count_tokens(m.get("content", "")) + 8  # Chat-Template-Overhead
         for tc in (m.get("tool_calls") or []):
@@ -3226,7 +3269,18 @@ class LLMBackend:
             while idx < len(messages) - 1 and messages[idx].get("role") == "tool":
                 total -= self._msg_tokens(messages.pop(idx))
             changed = True
-        # 3) letzte Nachricht kürzen, wenn sie allein zu groß ist
+        # 3a) Systemnachricht kürzen (angehängte RAG-/Projekt-/Wissens-Blöcke stehen am Ende)
+        if total > limit:
+            sysm = next((m for m in messages if m.get("role") == "system" and isinstance(m.get("content"), str)), None)
+            if sysm is not None:
+                st = self._msg_tokens(sysm)
+                allowed = max(1500, limit - (total - st) - 300)
+                if st > allowed:
+                    keep = int(len(sysm["content"]) * allowed / st * 0.95)
+                    sysm["content"] = sysm["content"][:keep] + "\n... [Kontext gekürzt wegen Context-Limit]"
+                    total = total - st + self._msg_tokens(sysm)
+                    changed = True
+        # 3b) letzte Nachricht kürzen, wenn sie allein zu groß ist
         if total > limit:
             last = messages[-1]
             c = last.get("content")
@@ -3414,7 +3468,7 @@ class LLMBackend:
             partial_text = ""
             partial_reasoning = ""
             try:
-                resp = requests.post(url, json=payload, stream=True, timeout=720)
+                resp = self._post_chat(url, payload, messages, max_tok, stream=True, with_tools=model_supports_tools)
                 if resp.status_code >= 400:
                     log_debug(f"API ERROR {resp.status_code}: {resp.text[:1000]}")
                 resp.raise_for_status()
@@ -3705,7 +3759,8 @@ class LLMBackend:
         # context - 4096, damit der Zusammenfassungs-Call (Verlauf + Output)
         # nie die Context-Größe sprengt.
         compact_threshold = 0
-        self._ctx_size = int(context_size or 0)
+        context_size = self._effective_ctx(context_size)  # UI-Wert vs. echtes n_ctx des Servers
+        self._ctx_size = context_size
         if compact_pct and context_size:
             compact_pct_f = float(compact_pct)
             ctx = int(context_size)
@@ -3743,6 +3798,13 @@ class LLMBackend:
                 messages.append({"role": "user", "content": user_text_raw})
             input_tokens = sum(self._count_tokens(msg.get("content", "")) for msg in messages)
             self.session_input_tokens = input_tokens
+
+        try:
+            _sys_t = sum(self._msg_tokens(m) for m in messages if m.get("role") == "system")
+            _oth_t = sum(self._msg_tokens(m) for m in messages if m.get("role") != "system")
+            print(f"--- PROMPT-GRÖSSE: System {_sys_t} + Verlauf/Frage {_oth_t} + Tools {self._tools_tokens()} Tokens (Context {context_size or '?'}) ---")
+        except Exception:
+            pass
 
         # 4. Generierung via llama-server (HTTP)
         start_time = time.time()
@@ -3785,7 +3847,7 @@ class LLMBackend:
             
             log_debug(f"About to send request to {url}")
             try:
-                resp = requests.post(url, json=payload, timeout=720)
+                resp = self._post_chat(url, payload, messages, max_tok, stream=False, with_tools=model_supports_tools)
             except requests.exceptions.RequestException as e:
                 log_debug(f"REQUEST ERROR: {e}")
                 # Try to get more info
