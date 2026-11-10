@@ -1225,6 +1225,20 @@ class LLMBackend:
             {
                 "type": "function",
                 "function": {
+                    "name": "analyze_code",
+                    "description": "Analysiert eine Python-Datei statisch (AST) auf Refactoring-Kandidaten: zu komplexe/lange Funktionen, zu viele Parameter, mutable Default-Argumente, bare except, doppelte Funktionen/Strings, unbenutzte Imports/Variablen. Fuehrt den Code NICHT aus.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "path": {"type": "string", "description": "Pfad zur zu analysierenden .py-Datei."}
+                        },
+                        "required": ["path"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
                     "name": "rag_stats",
                     "description": "Shows RAG statistics: total documents, total chunks, storage size, and collection info.",
                     "parameters": {"type": "object", "properties": {}}
@@ -5371,6 +5385,26 @@ tr:hover {{ background: #0f3460; }}
                     return f"📄 Contents of {path} ({len(content)} Zeichen):\n\n{content}"
                 except Exception as e:
                     return f"❌ Fehler beim Lesen: {e}"
+            elif tool_name == "analyze_code":
+                path = args.get("path", "")
+                if not path:
+                    return "❌ analyze_code requires 'path' argument."
+                if not os.path.isabs(path):
+                    scan_root = getattr(self, 'scan_root', '')
+                    if scan_root and os.path.isdir(scan_root):
+                        path = os.path.join(scan_root, path)
+                if not self._is_path_allowed(path):
+                    return f"❌ Sicherheitswarnung: Pfad außerhalb des erlaubten Ordners: {path}"
+                if not os.path.isfile(path):
+                    return f"❌ File not found: {path}"
+                try:
+                    with open(path, 'r', encoding='utf-8', errors='ignore') as f:
+                        code = f.read()
+                    import code_analyzer
+                    findings = code_analyzer.analyze_source(code, os.path.basename(path))
+                    return code_analyzer.format_report(findings, os.path.basename(path))
+                except Exception as e:
+                    return f"❌ Fehler bei der Code-Analyse: {e}"
             elif tool_name == "rag_stats":
                 if not self.collection:
                     return "❌ RAG ist nicht initialisiert."

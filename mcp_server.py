@@ -1932,6 +1932,39 @@ def run_python(code: str) -> str:
     _record_tool_call("run_python", {"code": code[:100]}, status == "ok", result[:100])
     return f"✅ Code ausgeführt\nOutput:\n{result}" if status == "ok" else f"❌ Fehler: {result}"
 
+@mcp.tool()
+def analyze_code(filepath: str = None, path: str = None) -> str:
+    """Analysiert eine Python-Datei statisch (AST) auf Refactoring-Kandidaten:
+    zu komplexe/lange Funktionen, zu viele Parameter, mutable Default-Argumente,
+    bare except, doppelte Funktionen/Strings, unbenutzte Imports/Variablen.
+    Fuehrt den Code NICHT aus.
+
+    Args:
+        filepath: Pfad zur .py-Datei (bevorzugt)
+        path: Alternativer Parametername (fuer Abwaertskompatibilitaet)
+    """
+    actual_path = resolve_path(filepath or path)
+    if not actual_path:
+        return "❌ Fehler: 'filepath' oder 'path' Parameter erforderlich"
+    if not is_path_allowed(actual_path):
+        _record_tool_call("analyze_code", {"filepath": actual_path}, False, "access denied")
+        return "❌ Zugriff verweigert: Pfad außerhalb der Whitelist."
+    if not os.path.isfile(actual_path):
+        _record_tool_call("analyze_code", {"filepath": actual_path}, False, "not found")
+        return f"❌ Datei nicht gefunden: {actual_path}"
+    try:
+        with open(actual_path, 'r', encoding='utf-8', errors='ignore') as f:
+            code = f.read()
+        import code_analyzer
+        findings = code_analyzer.analyze_source(code, os.path.basename(actual_path))
+        result = code_analyzer.format_report(findings, os.path.basename(actual_path))
+        _record_tool_call("analyze_code", {"filepath": actual_path}, True, result[:100])
+        return result
+    except Exception as e:
+        _record_tool_call("analyze_code", {"filepath": actual_path}, False, str(e))
+        return f"❌ Fehler bei der Code-Analyse: {e}"
+
+
 # ========== PROJECT & RAG TOOLS ==========
 
 @mcp.tool()
