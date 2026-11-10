@@ -3753,7 +3753,10 @@ class LLMBackend:
         if self.tool_mode == "edit":
             tool_mode_info += f" Du kannst Dateien lesen UND schreiben (patch_file, write_file, delete_file sind erlaubt)."
         else:
-            tool_mode_info += " Du kannst nur Dateien lesen (write_file, delete_file, patch_file sind deaktiviert)."
+            tool_mode_info += (" Nur Datei-SCHREIB-Tools sind deaktiviert (write_file, delete_file, patch_file, "
+                                "create_document, append_to_file und aehnliche). Alle anderen Tools - Websuche, "
+                                "Trendsuche, Datei LESEN, run_command, run_python etc. - funktionieren normal "
+                                "und sollen bei Bedarf genutzt werden.")
         tool_mode_info += f"\nErlaubter Ordner: {self.allowed_base}"
         
         final_system_prompt = f"Aktuelles Datum: {current_date}.\n{tool_mode_info}\n\n{system_prompt}"
