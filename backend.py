@@ -3125,12 +3125,120 @@ class LLMBackend:
             text = text_str
         if not isinstance(text, str):
             return 0
+        factor = getattr(self, "_tok_factor", 1.0)
         if not self.tokenizer:
-            return len(text.split())
+            # Ohne Tokenizer: Wörter unterschätzen Code/Deutsch stark -> auch Zeichen/3 beachten
+            return int(max(len(text.split()), len(text) // 3) * factor)
         try:
-            return len(self.tokenizer.encode(text))
+            return int(len(self.tokenizer.encode(text)) * factor)
         except (TypeError, ValueError):
-            return len(text.split())
+            return int(max(len(text.split()), len(text) // 3) * factor)
+
+    def _server_token_count(self, text: str):
+        """Exakte Token-Zahl über den /tokenize-Endpunkt des llama-servers (Tokenizer des geladenen
+        Modells). None, wenn der Server nicht erreichbar ist."""
+        if not self.llama_server_url or not text:
+            return None
+        try:
+            r = requests.post(f"{self.llama_server_url.rstrip('/')}/tokenize", json={"content": text}, timeout=10)
+            r.raise_for_status()
+            return len(r.json().get("tokens", []))
+        except Exception:
+            return None
+
+    def _calibrate_tokens(self, messages: list):
+        """Misst einmal pro Modell, wie stark die lokale Schätzung (tiktoken) vom echten Modell-Tokenizer
+        abweicht, und skaliert _count_tokens entsprechend."""
+        model = self.llama_model_name or ""
+        if getattr(self, "_tok_factor_model", None) == (model, self.llama_server_url):
+            return
+        sample = "\n".join(m["content"] for m in messages if isinstance(m.get("content"), str))[:30000]
+        if len(sample) < 200:
+            return  # zu wenig Text für eine verlässliche Messung
+        real = self._server_token_count(sample)
+        if not real:
+            return
+        self._tok_factor = 1.0
+        est = self._count_tokens(sample)
+        if est > 0:
+            self._tok_factor = min(2.0, max(0.7, real / est))
+            self._tok_factor_model = (model, self.llama_server_url)
+            self._tools_tokens_cache = None
+            print(f"--- TOKEN-KALIBRIERUNG: Faktor {self._tok_factor:.2f} (Server {real} vs. lokal {est}) ---")
+
+    def _tools_tokens(self) -> int:
+        """Token-Zahl der Tool-Definitionen (werden bei jeder Anfrage mitgesendet)."""
+        try:
+            key = (len(self._tools), self.llama_model_name, self.llama_server_url)
+            cached = getattr(self, "_tools_tokens_cache", None)
+            if cached and cached[0] == key:
+                return cached[1]
+            text = json.dumps(self._tools, ensure_ascii=False)
+            exact = self._server_token_count(text)
+            est = exact if exact else len(text) // 3
+            if exact:
+                self._tools_tokens_cache = (key, est)
+            return est
+        except Exception:
+            return 0
+
+    def _msg_tokens(self, m) -> int:
+        t = self._count_tokens(m.get("content", "")) + 8  # Chat-Template-Overhead
+        for tc in (m.get("tool_calls") or []):
+            try:
+                t += self._count_tokens(json.dumps(tc, ensure_ascii=False))
+            except Exception:
+                pass
+        return t
+
+    def _fit_messages(self, messages: list, ctx: int, max_tok: int, with_tools: bool = True) -> bool:
+        """Kürzt 'messages' IN PLACE so, dass Prompt + Tool-Definitionen in den Context passen.
+        1) alte Tool-Ergebnisse kürzen, 2) älteste Nachrichten (samt zugehöriger Tool-Antworten) droppen,
+        3) notfalls die letzte Nachricht kürzen. Gibt True zurück, wenn etwas geändert wurde."""
+        try:
+            ctx = int(ctx or 0)
+        except (TypeError, ValueError):
+            ctx = 0
+        if ctx <= 0 or not messages:
+            return False
+        reserve = min(int(max_tok or 4096), ctx // 4) + 512
+        limit = max(1024, ctx - reserve - (self._tools_tokens() if with_tools else 0))
+        total = sum(self._msg_tokens(m) for m in messages)
+        if total <= limit:
+            return False
+        changed = False
+        # 1) alte Tool-Ergebnisse kürzen
+        for m in messages[:-1]:
+            if total <= limit:
+                break
+            c = m.get("content")
+            if m.get("role") == "tool" and isinstance(c, str) and len(c) > 1500:
+                before = self._msg_tokens(m)
+                m["content"] = c[:1500] + "\n... [gekürzt, Context-Limit]"
+                total -= before - self._msg_tokens(m)
+                changed = True
+        # 2) älteste Nachrichten droppen (Tool-Antworten ohne ihren Aufruf mit entfernen)
+        while total > limit:
+            idx = next((i for i, m in enumerate(messages) if m.get("role") != "system"), None)
+            if idx is None or idx >= len(messages) - 1:
+                break
+            total -= self._msg_tokens(messages.pop(idx))
+            while idx < len(messages) - 1 and messages[idx].get("role") == "tool":
+                total -= self._msg_tokens(messages.pop(idx))
+            changed = True
+        # 3) letzte Nachricht kürzen, wenn sie allein zu groß ist
+        if total > limit:
+            last = messages[-1]
+            c = last.get("content")
+            if isinstance(c, str):
+                others = total - self._msg_tokens(last)
+                allowed = max(500, limit - others)
+                if len(c) > allowed * 3:
+                    last["content"] = c[:allowed * 3] + "\n... [gekürzt, Context-Limit]"
+                    changed = True
+        if changed:
+            print(f"--- CONTEXT-GUARD: Prompt auf Context {ctx} angepasst ({len(messages)} Nachrichten) ---")
+        return changed
     ###
     # --- WEB SUCHE (MIT DEBUGGING) ---
     def _web_search(self, query):
@@ -3280,6 +3388,9 @@ class LLMBackend:
             # Check if model supports tools
             model_supports_tools = any(x in (self.llama_model_name or "").lower() 
                                  for x in ["qwen", "gpt-", "claude", "gemma"])
+            
+            # Context-Guard: Tool-Ergebnisse wachsen pro Schleife -> vor jeder Anfrage anpassen
+            self._fit_messages(messages, getattr(self, "_ctx_size", 0), max_tok, with_tools=model_supports_tools)
             
             payload = {
                 "model": self.llama_model_name or "model",
@@ -3583,7 +3694,8 @@ class LLMBackend:
         else:
             messages.append({"role": "user", "content": user_text_raw})
         
-        # Count input tokens
+        # Count input tokens (vorher einmal pro Modell gegen den echten Tokenizer kalibrieren)
+        self._calibrate_tokens(messages)
         input_tokens = sum(self._count_tokens(msg.get("content", "")) for msg in messages)
         self.session_input_tokens = input_tokens
         self.total_input_tokens += input_tokens
@@ -3593,11 +3705,15 @@ class LLMBackend:
         # context - 4096, damit der Zusammenfassungs-Call (Verlauf + Output)
         # nie die Context-Größe sprengt.
         compact_threshold = 0
+        self._ctx_size = int(context_size or 0)
         if compact_pct and context_size:
             compact_pct_f = float(compact_pct)
             ctx = int(context_size)
             if compact_pct_f > 0 and ctx > 0:
-                compact_threshold = min(int(ctx * compact_pct_f / 100), max(1024, ctx - 4096))
+                # Tool-Definitionen (~8k Tokens) gehen bei jeder Anfrage vom Context ab
+                avail = ctx - (self._tools_tokens() if any(x in (self.llama_model_name or "").lower() for x in ["qwen", "gpt-", "claude", "gemma"]) else 0)
+                compact_threshold = min(int(avail * compact_pct_f / 100), max(1024, avail - 4096))
+                compact_threshold = max(1024, compact_threshold)
         
         if compact_threshold and input_tokens > compact_threshold:
             old_tokens = input_tokens
@@ -3619,23 +3735,13 @@ class LLMBackend:
             yield history, f"✂️ Historie komprimiert ({old_tokens} → {input_tokens} Tokens)", current_filename, self.pending_download
         
         # Hard-Guard: falls der Prompt trotzdem über der Context-Größe liegt (z. B. Compact
-        # deaktiviert), älteste Nachrichten droppen bis es passt (kein 400-Fehler).
+        # deaktiviert), Tool-Ergebnisse kürzen / älteste Nachrichten droppen (kein 400-Fehler).
         if context_size:
-            ctx = int(context_size)
-            hard_limit = max(1024, ctx - max_tok - 1024)
-            while input_tokens > hard_limit and len(messages) > 1:
-                dropped = None
-                for i, m in enumerate(messages):
-                    if m.get('role') != 'system':
-                        dropped = i
-                        break
-                if dropped is None:
-                    break
-                messages.pop(dropped)
-                input_tokens = sum(self._count_tokens(msg.get("content", "")) for msg in messages)
+            _tools_on = any(x in (self.llama_model_name or "").lower() for x in ["qwen", "gpt-", "claude", "gemma"])
+            self._fit_messages(messages, int(context_size), max_tok, with_tools=_tools_on)
             if len([m for m in messages if m.get('role') != 'system']) == 0:
                 messages.append({"role": "user", "content": user_text_raw})
-                input_tokens = self._count_tokens(user_text_raw)
+            input_tokens = sum(self._count_tokens(msg.get("content", "")) for msg in messages)
             self.session_input_tokens = input_tokens
 
         # 4. Generierung via llama-server (HTTP)
