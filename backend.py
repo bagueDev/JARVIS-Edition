@@ -6275,6 +6275,10 @@ tr:hover {{ background: #0f3460; }}
         """Führt Python-Code isoliert in einem Kindprozess aus (max 8000 Zeichen, 10s Timeout)."""
         if len(code) > 8000:
             return f"❌ Code zu groß ({len(code)} Zeichen). Maximal 8000 Zeichen pro Aufruf."
+        import code_guard
+        blocked = code_guard.check_python_code(code)
+        if blocked:
+            return blocked
         try:
             import multiprocessing
             from contextlib import redirect_stdout
@@ -6283,8 +6287,9 @@ tr:hover {{ background: #0f3460; }}
             def _exec_in_process(code_str: str, result_queue) -> None:
                 output = io.StringIO()
                 try:
+                    code_guard.limit_resources()
                     with redirect_stdout(output):
-                        exec(code_str, {"__builtins__": __builtins__})
+                        exec(code_str, code_guard.make_exec_globals())
                     result_queue.put(("ok", output.getvalue()))
                 except Exception as e:
                     result_queue.put(("error", str(e)))

@@ -1895,10 +1895,12 @@ def _exec_in_process(code: str, result_queue: multiprocessing.Queue) -> None:
     """Führt Code isoliert in einem Kindprozess aus. Läuft NICHT im Hauptprozess."""
     import io
     from contextlib import redirect_stdout
+    import code_guard
     output = io.StringIO()
     try:
+        code_guard.limit_resources()
         with redirect_stdout(output):
-            exec(code, {"__builtins__": __builtins__})
+            exec(code, code_guard.make_exec_globals())
         result_queue.put(("ok", output.getvalue()))
     except Exception as e:
         result_queue.put(("error", str(e)))
@@ -1912,6 +1914,11 @@ def run_python(code: str) -> str:
     """
     if len(code) > 8000:
         return f"❌ Code zu groß ({len(code)} Zeichen). Maximal 8000 Zeichen pro Aufruf."
+    import code_guard
+    blocked = code_guard.check_python_code(code)
+    if blocked:
+        _record_tool_call("run_python", {"code": code[:100]}, False, "blocked")
+        return blocked
 
     q = multiprocessing.Queue()
     p = multiprocessing.Process(target=_exec_in_process, args=(code, q))
