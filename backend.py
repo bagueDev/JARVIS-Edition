@@ -82,7 +82,7 @@ CRITICAL_PATHS = [
     '/etc/shadow', 
     '/etc/sudoers',
     '/etc/ssh',
-    '/home/bauedev/.ssh',
+    os.path.expanduser('~/.ssh'),
     '/root/.ssh',
     '/var/log',
     '/var/spool',
@@ -4725,12 +4725,14 @@ class LLMBackend:
                 
                 # Bestimme den finalen Pfad
                 if os.path.isabs(filename):
-                    # Absoluter Pfad: Verwende ihn direkt
+                    # Absoluter Pfad: Verwende ihn direkt (nur innerhalb des erlaubten Ordners)
+                    if not self._is_path_allowed(filename):
+                        return f"❌ Pfad außerhalb des erlaubten Ordners: {filename}"
                     file_path = filename
                     print(f"--- DEBUG download_file: Using absolute path: {file_path}")
                 else:
-                    # Relativer Pfad: Verwende Documents als Basis und behalte Unterordner bei
-                    base_path = "/home/bauedev/Dokumente"
+                    # Relativer Pfad: Verwende den erlaubten Ordner als Basis und behalte Unterordner bei
+                    base_path = self.allowed_base or os.getcwd()
                     # Entferne gefährliche Pfad-Traversal (../)
                     safe_relative = filename.replace("..", "")
                     file_path = os.path.join(base_path, safe_relative)
@@ -4770,9 +4772,9 @@ class LLMBackend:
                     return "❌ save_file requires 'path' or 'filepath' argument."
                 if not content:
                     return "❌ save_file requires 'content' argument."
-                # Security: only allow /home/bauedev/
-                if not path.startswith("/home/bauedev/"):
-                    return f"❌ Nur Dateien in /home/bauedev/ erlaubt. Pfad: {path}"
+                # Security: nur innerhalb des erlaubten Ordners (konfigurierbar, s. allowed_base)
+                if not self._is_path_allowed(path):
+                    return f"❌ Pfad außerhalb des erlaubten Ordners: {path}"
                 try:
                     os.makedirs(os.path.dirname(path), exist_ok=True)
                     with open(path, 'w', encoding='utf-8') as f:
@@ -4796,9 +4798,9 @@ class LLMBackend:
                     return "❌ append_to_file requires 'path' or 'filepath' argument."
                 if content is None:
                     return "❌ append_to_file requires 'content' argument."
-                # Security: only allow /home/bauedev/
-                if not path.startswith("/home/bauedev/"):
-                    return f"❌ Nur Dateien in /home/bauedev/ erlaubt. Pfad: {path}"
+                # Security: nur innerhalb des erlaubten Ordners (konfigurierbar, s. allowed_base)
+                if not self._is_path_allowed(path):
+                    return f"❌ Pfad außerhalb des erlaubten Ordners: {path}"
                 if not os.path.exists(path):
                     return f"❌ Datei existiert nicht: {path}. Nutze write_file oder save_file um sie zu erstellen."
                 try:
