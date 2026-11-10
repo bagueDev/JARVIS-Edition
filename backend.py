@@ -2986,6 +2986,18 @@ class LLMBackend:
             return "".join(text_parts)
         return str(content)
 
+    def _strip_ui_markup(self, text):
+        """Entfernt reine UI-Dekoration aus früheren Assistant-Antworten, bevor sie wieder ans Modell gehen:
+        <details>-Blöcke (Tool-Ergebnisse, Denkprozess) und die Statuszeilen '_🔧 x wird ausgeführt..._'.
+        Sonst ahmt das Modell diese Blöcke nach (Fake-Tool-Text statt echtem Tool-Aufruf/Antwort) und der
+        Verlauf wird durch alte Tool-Ausgaben unnötig groß. Der Chat in der UI bleibt unverändert."""
+        if not isinstance(text, str) or not text:
+            return text
+        text = re.sub(r"<details[\s\S]*?</details>", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"(?m)^[ \t]*_[^\n]*wird ausgeführt\.\.\._[ \t]*$", "", text)
+        text = re.sub(r"\n{3,}", "\n\n", text).strip()
+        return text
+
     # --- FIX 1: REINIGUNG FÜR SPRACHE (Anti-Think) ---
     def _clean_for_speech(self, text):
         """Entfernt <think> Tags und Markdown für sauberes Vorlesen."""
@@ -3522,6 +3534,9 @@ class LLMBackend:
                 raise
 
             token_count = 0
+            tps = 0.0
+            finish_reason = None
+            chunk_kinds = {}
             api_usage = None  # Store usage from API if available
             reader = resp.iter_lines()
             tool_call_buffer = {}
@@ -3537,9 +3552,25 @@ class LLMBackend:
                     data = line
                 try:
                     chunk = json.loads(data)
-                    delta = chunk.get('choices', [{}])[0].get('delta', {})
+                    choice0 = (chunk.get('choices') or [{}])[0]
+                    delta = choice0.get('delta', {})
+                    finish_reason = choice0.get('finish_reason') or finish_reason
+                    if chunk.get('usage'):
+                        api_usage = chunk['usage']
+                    for _k, _v in delta.items():
+                        if _v:
+                            chunk_kinds[_k] = chunk_kinds.get(_k, 0) + 1
+                    reasoning_piece = delta.get('reasoning_content')
+                    if reasoning_piece:
+                        # Denk-Tokens nicht verwerfen (sonst bleibt die Anzeige bei Reasoning-Modellen leer)
+                        partial_reasoning += reasoning_piece
+                        token_count += 1
+                        tps = token_count / max(time.time() - start_time, 0.001)
+                        yield history, f"Denke nach... ({tps:.1f} t/s)", current_filename, self.pending_download
                     content = delta.get('content')
                     if content:
+                        token_count += 1
+                        tps = token_count / max(time.time() - start_time, 0.001)
                         text_tc, cleaned = self._extract_tool_calls(content)
                         if text_tc:
                             partial_text += cleaned
@@ -3573,7 +3604,7 @@ class LLMBackend:
                 except json.JSONDecodeError:
                     pass
                     
-                tps = token_count / (time.time() - start_time)
+                tps = token_count / max(time.time() - start_time, 0.001)
             native_tc = []
             for idx in sorted(tool_call_buffer.keys()):
                 tc = tool_call_buffer[idx]
@@ -3630,9 +3661,18 @@ class LLMBackend:
                     yield item
                 return
 
-            # Wrap reasoning in collapsible details block
+            self._ensure_assistant_msg(history)
             if partial_reasoning.strip():
-                partial_text = partial_text.strip() + f"\n\n<details>\n<summary>🧠 Denkprozess (klicken zum Öffnen)</summary>\n\n{partial_reasoning.strip()}\n\n</details>"
+                # Denkprozess als einklappbaren Block anhängen (zuvor wurde er berechnet, aber nie angezeigt)
+                history[-1]['content'] += f"\n\n<details>\n<summary>🧠 Denkprozess (klicken zum Öffnen)</summary>\n\n{partial_reasoning.strip()}\n\n</details>"
+            if not partial_text.strip():
+                log_debug(f"LEERE ANTWORT nach Tool-Ergebnis: finish_reason={finish_reason}, chunks={chunk_kinds}, msgs={len(messages)}")
+                note = "⚠️ Das Modell hat nach dem Tool-Ergebnis keine Antwort geliefert"
+                if finish_reason:
+                    note += f" (finish_reason: {finish_reason})"
+                if partial_reasoning.strip():
+                    note += " - nur der Denkprozess ist vorhanden"
+                history[-1]['content'] += f"\n\n{note}. Bitte die Frage noch einmal senden."
 
             # Use API usage if available, otherwise fall back to estimated
             if api_usage:
@@ -3725,7 +3765,11 @@ class LLMBackend:
         previous_history = history[:last_user_idx] if last_user_idx is not None else history
         
         for msg in previous_history:
-            messages.append({"role": msg.get("role", "user"), "content": self._clean_content(msg.get("content", ""))})
+            _role = msg.get("role", "user")
+            _text = self._clean_content(msg.get("content", ""))
+            if _role == "assistant":
+                _text = self._strip_ui_markup(_text) or "(Tool ausgeführt)"
+            messages.append({"role": _role, "content": _text})
         
         # 3. Aktuelle User-Nachricht holen
         current_user_dict = history[last_user_idx] if last_user_idx is not None else None

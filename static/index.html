@@ -2418,7 +2418,7 @@ loadTools();
                 // Ultra-safe fallback: just show text
                 try {
                     const container = document.getElementById('chat-messages');
-                    container.innerHTML = chatHistory.map(msg => `<div class="p-2 border-b border-gray-700"><strong>${msg.role}:</strong> ${String(msg.content).substring(0, 100)}...</div>`).join('');
+                    container.innerHTML = chatHistory.map(msg => `<div class="p-2 border-b border-gray-700"><strong>${escapeHtml(msg.role)}:</strong> ${escapeHtml(String(msg.content).substring(0, 100))}...</div>`).join('');
                 } catch (e2) {}
             }
             
@@ -2449,6 +2449,12 @@ loadTools();
             }
         }
         
+        // HTML aus Modell-/Tool-Text neutralisieren: <style>, <script>, Event-Handler usw.
+        // dürfen nie als Markup in die Seite gelangen (sonst ändert sich das Design des ganzen Chats).
+        function escapeHtml(str) {
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
         function formatContent(text) {
             if (text === undefined || text === null) return '';
             
@@ -2460,7 +2466,7 @@ loadTools();
                     if (Array.isArray(text)) {
                         return text.map(part => {
                             if (part.type === 'text') return formatContent(part.text);
-                            if (part.type === 'image_url') return `<img src="${part.image_url.url}" class="max-w-full rounded mt-2">`;
+                            if (part.type === 'image_url') return `<img src="${escapeHtml(part.image_url.url)}" class="max-w-full rounded mt-2">`;
                             return '';
                         }).join('<br>');
                     }
@@ -2477,7 +2483,12 @@ loadTools();
                 const detailsRegex = /<details[\s\S]*?<\/details>/gi;
                 const detailsBlocks = [];
                 html = html.replace(detailsRegex, (match) => {
-                    detailsBlocks.push(match);
+                    // Nur das Gerüst (<details>/<summary>) ist eigenes Markup, der Inhalt wird als Text escaped
+                    const sm = match.match(/<summary>([\s\S]*?)<\/summary>/i);
+                    const summary = sm ? sm[1] : 'Details';
+                    const body = match.replace(/^<details[^>]*>/i, '').replace(/<\/details>$/i, '')
+                                      .replace(/<summary>[\s\S]*?<\/summary>/i, '').trim();
+                    detailsBlocks.push(`<details><summary>${escapeHtml(summary)}</summary><div>${escapeHtml(body).replace(/\n/g, '<br>')}</div></details>`);
                     return `__DYN_DETAILS_${detailsBlocks.length - 1}__`;
                 });
                 
@@ -2498,12 +2509,14 @@ loadTools();
                     return `__DYN_CODE_${codeBlocks.length - 1}__`;
                 });
 
-                // Markdown/Text formatting
+                // Alles übrige ist Modelltext: HTML escapen (Platzhalter __DYN_..__ bleiben unberührt)
+                html = escapeHtml(html);
+
+                // Markdown/Text formatting (Inhalt ist hier bereits escaped)
                 html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
                 html = html.replace(/`([^`]+)`/g, (match, content) => {
                     if (content.startsWith('\n') || content.length > 50) {
-                        const escaped = content.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                        return `<pre><code>${escaped}</code></pre>`;
+                        return `<pre><code>${content}</code></pre>`;
                     }
                     return `<code class="bg-gray-800 px-1 rounded">${content}</code>`;
                 });
@@ -2529,7 +2542,7 @@ loadTools();
             } catch (fmtErr) {
                 console.error('Format error:', fmtErr);
                 // Return original text if formatting fails
-                return typeof text === 'string' ? text : JSON.stringify(text);
+                return escapeHtml(typeof text === 'string' ? text : JSON.stringify(text));
             }
             
             return html;
