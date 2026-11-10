@@ -3754,9 +3754,9 @@ class LLMBackend:
             tool_mode_info += f" Du kannst Dateien lesen UND schreiben (patch_file, write_file, delete_file sind erlaubt)."
         else:
             tool_mode_info += (" Nur Datei-SCHREIB-Tools sind deaktiviert (write_file, delete_file, patch_file, "
-                                "create_document, append_to_file und aehnliche). Alle anderen Tools - Websuche, "
-                                "Trendsuche, Datei LESEN, run_command, run_python etc. - funktionieren normal "
-                                "und sollen bei Bedarf genutzt werden.")
+                                "create_document, append_to_file und aehnliche). Websuche, Trendsuche, Datei LESEN "
+                                "und run_python funktionieren normal und sollen bei Bedarf genutzt werden. "
+                                "run_command ist auf reine Lesebefehle (ls, cat) beschraenkt.")
         tool_mode_info += f"\nErlaubter Ordner: {self.allowed_base}"
         
         final_system_prompt = f"Aktuelles Datum: {current_date}.\n{tool_mode_info}\n\n{system_prompt}"
@@ -4379,6 +4379,10 @@ class LLMBackend:
         "create_table_file", "fetch_and_save", "append_to_file", "learn_skill",
         "delete_skill", "approve_skill", "reject_skill",
     }
+
+    # run_command-Prefixe, die im read_only-Modus zusaetzlich erlaubt bleiben
+    # (reine Lesebefehle; mkdir/rm/ffmpeg/node koennen Dateien anlegen/aendern/loeschen).
+    READ_ONLY_SAFE_PREFIXES = ["ls", "cat"]
 
     def _active_tools(self) -> list:
         """Tool-Schema, das tatsaechlich an das Modell gesendet wird (read_only: ohne Schreib-Tools)."""
@@ -5535,6 +5539,9 @@ tr:hover {{ background: #0f3460; }}
                 allowed = any(cmd_str.startswith(p) for p in _safe_prefixes)
                 if not allowed:
                     return f"❌ Kommando nicht erlaubt. Erlaubte Prefixe: {', '.join(_safe_prefixes)}"
+                if self.tool_mode == "read_only" and not any(cmd_str.startswith(p) for p in self.READ_ONLY_SAFE_PREFIXES):
+                    return (f"❌ Tool use in read-only mode: '{cmd_str.split()[0]}' kann Dateien anlegen/aendern/loeschen. "
+                            f"Im read_only-Modus erlaubt: {', '.join(self.READ_ONLY_SAFE_PREFIXES)}. Switch to edit mode first.")
                 try:
                     cwd = os.path.abspath(workdir) if workdir else (self.allowed_base or os.getcwd())
                     if workdir and not self._is_path_allowed(cwd):
