@@ -262,7 +262,7 @@ User Input
 cd path/to/JarvisEdition
 
 # Activate environment
-source venv/bin/activate
+source .venv/bin/activate
 
 # Start Jarvis (recommended: ./start.sh starts llama-server + MCP + UI)
 python3 server.py

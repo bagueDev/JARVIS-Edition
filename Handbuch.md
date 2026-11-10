@@ -73,8 +73,8 @@
 ### 2.2 Abhängigkeiten installieren
 ```bash
 # 1. Virtuelles Environment erstellen
-python3 -m venv venv
-source venv/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate
 
 # 2. Abhängigkeiten installieren
 pip install --upgrade pip
@@ -101,7 +101,7 @@ Lade `llama.cpp` herunter und kompiliere es, oder lade das fertige Binary herunt
 
 ### 3.1 App starten
 ```bash
-source venv/bin/activate
+source .venv/bin/activate
 python3 server.py
 ```
 Die App öffnet sich im Browser unter `http://127.0.0.1:7860`.
@@ -589,7 +589,7 @@ Prüfe im RAG-Tab:
 python3 --version  # Sollte 3.10+ sein
 
 # Prüfe virtuelle Umgebung
-source venv/bin/activate
+source .venv/bin/activate
 pip list  # Zeigt installierte Pakete
 
 # Fehlende Pakete installieren

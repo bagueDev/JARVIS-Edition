@@ -614,8 +614,8 @@
 </table>
 <h3 id="installation-22-abhängigkeiten-installieren">2.2 Abhängigkeiten installieren</h3>
 <pre><code class="language-bash"># 1. Virtuelles Environment erstellen
-python3 -m venv venv
-source venv/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate
 
 # 2. Abhängigkeiten installieren
 pip install --upgrade pip
@@ -635,7 +635,7 @@ ollama pull nomic-embed-text
         <section id="erste-schritte" class="section">
             <h2>3. Erste Schritte</h2>
 <h3 id="erste-schritte-31-app-starten">3.1 App starten</h3>
-<pre><code class="language-bash">source venv/bin/activate
+<pre><code class="language-bash">source .venv/bin/activate
 python3 server.py
 </code></pre>
 <p>Die App öffnet sich im Browser unter <code>http://127.0.0.1:7860</code>.</p>
@@ -1316,7 +1316,7 @@ Alle Daten bleiben lokal. Der erlaubte Ordner begrenzt den Dateizugriff. Im <cod
 python3 --version  # Sollte 3.10+ sein
 
 # Prüfe virtuelle Umgebung
-source venv/bin/activate
+source .venv/bin/activate
 pip list  # Zeigt installierte Pakete
 
 # Fehlende Pakete installieren

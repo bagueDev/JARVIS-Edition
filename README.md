@@ -68,12 +68,12 @@
 
 ```bash
 # 1. Repository klonen und wechseln
-git clone https://github.com/dein-user/Jarvis-Edition.git
-cd Jarvis-Edition
+git clone https://github.com/bagueDev/JARVIS-Edition.git
+cd JARVIS-Edition
 
 # 2. Virtuelles Environment anlegen und aktivieren
-python3 -m venv venv
-source venv/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate
 
 # 3. Abhängigkeiten installieren
 pip install --upgrade pip
@@ -132,7 +132,7 @@ Das Skript startet `llama-server` + MCP-Server + Web-UI in einem Schritt:
 
 ```bash
 cd /pfad/zum/projekt
-source venv/bin/activate
+source .venv/bin/activate
 python3 server.py
 ```
 
