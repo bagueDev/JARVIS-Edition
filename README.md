@@ -2,6 +2,8 @@
 
 > **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (69 Chat-Tools im Backend, 62 über MCP), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
 
+Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_server.py` übernehmen Tool-Orchestrierung, Sicherheitsgates (Pfad-Checks, Read-Only-Modus, Command-Whitelist) und Kontext-Management rund um ein beliebiges lokales GGUF-Modell – das Modell selbst liefert nur die Inferenz, die Agentenfähigkeiten kommen aus dem Harness.
+
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)
 ![llama.cpp](https://img.shields.io/badge/llama.cpp-CUDA%20Inference-FF6F00?logo=gnu&logoColor=white)

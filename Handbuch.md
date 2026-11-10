@@ -725,6 +725,6 @@ Der MCP-Server hat dieselben Sicherheitsmechanismen wie Jarvis:
 
 ---
 **Jarvis Edition – Benutzerhandbuch V3.0**
-Letzte Aktualisierung: September 2026
+Letzte Aktualisierung: November 2026
 Entwickelt von bagueDev
 Weitere Informationen und Updates: `/home/Dokumente/Jarvis/README.md`
