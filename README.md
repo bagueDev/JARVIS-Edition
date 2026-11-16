@@ -144,6 +144,15 @@ Das Skript startet `llama-server` + MCP-Server + Web-UI in einem Schritt:
 
 Öffne dann: **http://localhost:7860**
 
+### Als Desktop-App (Linux)
+
+```bash
+./install_launcher.sh     # legt "Jarvis Edition" im Anwendungsmenü an (nur für deinen Benutzer)
+./jarvis-app.sh           # oder direkt starten
+```
+
+Der Starter startet den Server (falls er noch nicht läuft), wartet bis er bereit ist und öffnet Jarvis in einem eigenen Fenster ohne Adressleiste und mit dem Jarvis-Icon. Das Fenster nutzt GTK3 + WebKit2GTK des Systems (Ubuntu: `python3-gi`, `gir1.2-webkit2-4.0`), es sind keine pip-Pakete nötig; ohne diese Pakete öffnet sich stattdessen der Standardbrowser. Externe Links werden im Standardbrowser geöffnet. Der Server läuft nach dem Schließen des Fensters weiter (z. B. für den Zugriff vom Handy). Entfernen: `./install_launcher.sh --remove`.
+
 ### Manuell: Custom UI
 
 ```bash
@@ -823,6 +832,10 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 ## 📜 Changelog
 
 ### November 2026
+
+**🖥️ Desktop-App & Icon**
+- Neues App-Icon (`static/`, erzeugt von `tools/make_icon.py`), Favicon, Apple-Touch-Icon und `manifest.json` ("Zum Startbildschirm hinzufügen" am Handy).
+- Starter für den Linux-Desktop: `jarvis-app.sh`, `jarvis_window.py` (eigenes App-Fenster) und `install_launcher.sh` (Menü-Eintrag).
 
 **⚡ Gebündelte Embeddings & Handbuch**
 - Embeddings werden gebündelt über Ollama (`/api/embed`, 16 Texte pro Aufruf) berechnet – beim Chat-Import und beim Hinzufügen von Dokumenten zum RAG. Im Test rund 4–5× schneller bei identischen Vektoren. Ältere Ollama-Versionen ohne `/api/embed` fallen automatisch auf Einzelaufrufe zurück; bei Fehlern wird weiterhin abgebrochen statt Nullvektoren zu speichern.

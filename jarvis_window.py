@@ -1,0 +1,53 @@
+#!/usr/bin/python3
+"""Öffnet Jarvis in einem eigenen App-Fenster (ohne Adressleiste).
+
+Nutzt GTK3 + WebKit2GTK aus dem System (Ubuntu: python3-gi, gir1.2-webkit2-4.0), also keine
+zusätzlichen pip-Pakete. Bewusst mit dem System-Python starten (/usr/bin/python3), nicht mit
+der .venv. Aufruf: /usr/bin/python3 jarvis_window.py [URL]
+"""
+import os
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("WebKit2", "4.0")
+from gi.repository import Gtk, WebKit2  # noqa: E402
+
+URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:7860"
+HERE = os.path.dirname(os.path.abspath(__file__))
+ICON = os.path.join(HERE, "static", "icon-512.png")
+
+
+def on_decide_policy(view, decision, decision_type):
+    """Externe Links (andere Hosts) im Standardbrowser öffnen statt im App-Fenster."""
+    if decision_type == WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
+        uri = decision.get_navigation_action().get_request().get_uri() or ""
+        base = URL.rstrip("/")
+        if uri.startswith(("http://", "https://")) and not uri.startswith(base):
+            subprocess.Popen(["xdg-open", uri])
+            decision.ignore()
+            return True
+    return False
+
+
+def main():
+    win = Gtk.Window(title="Jarvis Edition")
+    win.set_default_size(1280, 860)
+    if os.path.exists(ICON):
+        try:
+            win.set_icon_from_file(ICON)
+        except Exception:
+            pass
+    win.connect("destroy", Gtk.main_quit)
+    view = WebKit2.WebView()
+    view.connect("decide-policy", on_decide_policy)
+    view.load_uri(URL)
+    win.add(view)
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()
