@@ -159,6 +159,8 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 | **Settings** | System-Prompt Vorlagen und Parameter (Temperature, Max Tokens, Top-K, etc.) |
 | **MCP** | MCP-Server Status, Start/Stop für Model Context Protocol |
 
+<img width="500" alt="Jarvis Edition Tools-Tab" src="screenshots/tools_tab.png" />
+
 ### llama.cpp-Flags visuell machen (Setup-Tab)
 
 Statt Kommandozeilen-Flags merken zu müssen, werden die wichtigsten `llama-server`-Parameter im **Setup-Tab** als Eingabefelder, Slider und Schalter dargestellt:
