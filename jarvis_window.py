@@ -21,15 +21,25 @@ ICON = os.path.join(HERE, "static", "icon-512.png")
 
 
 def on_decide_policy(view, decision, decision_type):
-    """Externe Links (andere Hosts) im Standardbrowser öffnen statt im App-Fenster."""
-    if decision_type == WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
+    """Externe Links (andere Hosts) und Links mit target=_blank im Standardbrowser öffnen."""
+    if decision_type in (WebKit2.PolicyDecisionType.NAVIGATION_ACTION,
+                         WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION):
         uri = decision.get_navigation_action().get_request().get_uri() or ""
         base = URL.rstrip("/")
-        if uri.startswith(("http://", "https://")) and not uri.startswith(base):
+        new_window = decision_type == WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION
+        if uri.startswith(("http://", "https://")) and (new_window or not uri.startswith(base)):
             subprocess.Popen(["xdg-open", uri])
             decision.ignore()
             return True
     return False
+
+
+def on_create(view, navigation_action):
+    """window.open() / target=_blank ohne Policy-Entscheidung: im Standardbrowser öffnen."""
+    uri = navigation_action.get_request().get_uri() or ""
+    if uri.startswith(("http://", "https://")):
+        subprocess.Popen(["xdg-open", uri])
+    return None
 
 
 def main():
@@ -43,6 +53,7 @@ def main():
     win.connect("destroy", Gtk.main_quit)
     view = WebKit2.WebView()
     view.connect("decide-policy", on_decide_policy)
+    view.connect("create", on_create)
     view.load_uri(URL)
     win.add(view)
     win.show_all()
