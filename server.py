@@ -630,6 +630,7 @@ async def launch_server(
     draft_folder: str = Form(None),
     draft_model: str = Form(None),
     draft_gpu_layers: int = Form(99),
+    spec_draft_n_max: int = Form(4),
     batch_size: int = Form(None),
     ubatch_size: int = Form(None),
     chat_template: str = Form(""),
@@ -781,7 +782,7 @@ async def launch_server(
 
         # Klassisches Speculative Decoding (separates Draft-Modell)
         if use_speculative and draft_model_path:
-            cmd += ["--model-draft", draft_model_path, "--n-gpu-layers-draft", str(draft_gpu_layers), "--spec-type", "draft-simple"]
+            cmd += ["--model-draft", draft_model_path, "--n-gpu-layers-draft", str(draft_gpu_layers), "--spec-type", "draft-simple", "--spec-draft-n-max", str(spec_draft_n_max)]
             save_config({"draft_model_dir": draft_folder or load_config().get("draft_model_dir", "")})
 
         # CPU-MoE Offload (nur MoE-Modelle; dichte Modelle ignorieren es)

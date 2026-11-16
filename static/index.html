@@ -615,11 +615,17 @@
                                         <input type="number" id="draft-gpu-layers" value="99" min="0" max="999"
                                             class="w-24 px-3 py-1.5 bg-gray-700 border border-gray-600 rounded text-sm text-white focus:outline-none focus:border-orange-500">
                                     </div>
+
+                                    <div class="flex items-center space-x-3 mt-2">
+                                        <label class="text-sm text-gray-400">Draft-Tokens:</label>
+                                        <input type="number" id="spec-draft-n-max" value="4" min="1" max="16"
+                                            class="w-24 px-3 py-1.5 bg-gray-700 border border-gray-600 rounded text-sm text-white focus:outline-none focus:border-orange-500">
+                                    </div>
                                 </div>
 
                                 <p class="text-[11px] text-gray-400 leading-relaxed">
                                     <i class="fas fa-info-circle mr-1 text-orange-500"></i>
-                                    Nutzt ein zweites, kleineres Modell (gleiche Modellfamilie/Vokabular) um das Hauptmodell zu beschleunigen. Funktioniert mit regulären GGUFs, braucht aber zusätzlichen VRAM. Nicht gleichzeitig mit MTP nutzbar.
+                                    Nutzt ein zweites, kleineres Modell (gleiche Modellfamilie/Vokabular) um das Hauptmodell zu beschleunigen. Funktioniert mit regulären GGUFs, braucht aber zusätzlichen VRAM. Nicht gleichzeitig mit MTP nutzbar. "Draft-Tokens" legt fest, wie viele Token das Draft-Modell pro Runde vorausschlägt (Standard: 3, mehr = mehr Speedup-Potenzial, aber mehr Risiko verworfener Token).
                                 </p>
                             </div>
                         </div>
@@ -1942,6 +1948,7 @@ loadTools();
             const draftFolder = document.getElementById('draft-model-folder').value;
             const draftModel = document.getElementById('draft-model-select').value;
             const draftGpuLayers = document.getElementById('draft-gpu-layers').value;
+            const specDraftNMax = document.getElementById('spec-draft-n-max').value;
             if (useSpeculative && !draftModel) {
                 alert('Bitte erst ein Draft-Modell auswählen!');
                 return;
@@ -1958,7 +1965,7 @@ loadTools();
                 ? ` | KV: ${kvCacheK}/${kvCacheV}${flashAttn ? ' +FA' : ''}` 
                 : '';
             const mtpInfo = useMtp ? ` | MTP: ${mtpDraft}${mtpDraftModel ? ' + ' + mtpDraftModel : ''}` : '';
-            const specInfo = useSpeculative ? ` | Draft: ${draftModel}` : '';
+            const specInfo = useSpeculative ? ` | Draft: ${draftModel} (${specDraftNMax} Tok.)` : '';
             const moeInfo = cpuMoe ? ` | MoE-CPU: ${nCpuMoe}` : '';
             status.textContent = 'Lade Modell ' + model + kvInfo + mtpInfo + specInfo + moeInfo + ` | Batch: ${batchSize}/${ubatchSize}...`;
             status.className = 'ml-3 text-sm text-yellow-400';
@@ -1981,6 +1988,7 @@ loadTools();
             formData.append('draft_folder', draftFolder);
             formData.append('draft_model', draftModel);
             formData.append('draft_gpu_layers', draftGpuLayers);
+            formData.append('spec_draft_n_max', specDraftNMax);
             formData.append('batch_size', batchSize);
             formData.append('ubatch_size', ubatchSize);
             formData.append('chat_template', chatTemplate);
@@ -1997,7 +2005,7 @@ loadTools();
                         ? ` (KV: ${kvCacheK}/${kvCacheV}${flashAttn ? ' +FlashAttn' : ''})`
                         : '';
                     const mtpInfo = useMtp ? ` [MTP: ${mtpDraft}${mtpDraftModel ? ' + ' + mtpDraftModel : ''}]` : '';
-                    const specOk = useSpeculative ? ` [Draft: ${draftModel}]` : '';
+                    const specOk = useSpeculative ? ` [Draft: ${draftModel}, ${specDraftNMax} Tok.]` : '';
                     const moeOk = cpuMoe ? ` [MoE-CPU: ${nCpuMoe}]` : '';
                     status.textContent = '✓ ' + data.message + kvInfo + mtpInfo + specOk + moeOk;
                     status.className = 'ml-3 text-sm text-green-400';
