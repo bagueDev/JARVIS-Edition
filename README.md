@@ -152,10 +152,10 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 |-----|--------------|
 | **Chat** | Haupt-Chat mit Streaming, Thinking-Indikator, Progress-Bar und Tool-Status |
 | **Setup** | llama-server verbinden/starten, Modell-Auswahl und alle llama.cpp-Parameter als UI-Felder |
-| **RAG** | Dokumente hochladen (PDF, DOCX, XLSX, PPTX, TXT, MD, HTML, CSV, JSON) oder Web-URLs laden |
+| **RAG** | Dokumente hochladen (PDF, DOCX, XLSX, PPTX, TXT, MD, HTML, CSV, JSON), Web-URLs laden oder ChatGPT-/Claude-Chats importieren |
 | **Tools** | Tool-Modus (Read Only/Edit), Base-Folder, DuckDuckGo-Checkbox und Projekt-Analyse |
 | **Memory** | Langzeit-Gedächtnis: Fakten speichern und durchsuchen |
-| **Verlauf** | Chat-Historie mit Suche, Vorschau, Export (MD) und Löschen |
+| **Verlauf** | Chat-Historie mit lesbaren Titeln, Live-Suche, Monatsgruppen, Direkt-Öffnen per Klick, Umbenennen, Export (MD), Löschen und Mehrfachauswahl |
 | **Settings** | System-Prompt Vorlagen und Parameter (Temperature, Max Tokens, Top-K, etc.) |
 | **MCP** | MCP-Server Status, Start/Stop für Model Context Protocol |
 
@@ -555,6 +555,8 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 |----------|---------|--------------|
 | `/api/rag/upload` | POST | Dokument hochladen |
 | `/api/rag/url` | POST | URL für RAG laden |
+| `/api/rag/import-chats` | POST | ChatGPT-/Claude-Export (`conversations.json` oder ZIP) in den RAG importieren (läuft im Hintergrund) |
+| `/api/rag/import-chats/status` | GET | Fortschritt des Chat-Imports |
 | `/api/rag/documents` | GET | Geladene Dokumente |
 | `/api/rag/stats` | GET | RAG-Statistiken |
 | `/api/rag/clear` | POST | Alle Dokumente löschen |
@@ -574,9 +576,11 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | Endpoint | Methode | Beschreibung |
 |----------|---------|--------------|
 | `/ws/chat` | WebSocket | Streaming Chat (token, tool, done, error events) |
-| `/api/chats` | GET | Chat-Liste |
-| `/api/chats/search` | POST | Chat-Verlauf durchsuchen |
-| `/api/chat/{name}` | GET/DELETE/POST | Chat laden/speichern/löschen |
+| `/api/chats` | GET | Chat-Liste (Dateinamen) |
+| `/api/chats/meta` | GET | Chat-Liste mit Titel, Zeitstempel und Nachrichtenzahl |
+| `/api/chats/search` | POST | Chat-Verlauf durchsuchen (liefert Titel, Treffer-Vorschau, Zeitstempel) |
+| `/api/chat/{name}` | GET/DELETE/POST | Chat laden/löschen; `POST /api/chat/save` speichert den aktuellen Chat |
+| `/api/chat/rename/{name}` | POST | Chat umbenennen (Form-Feld `title`) |
 | `/api/chat/preview/{name}` | GET | Chat-Vorschau |
 | `/api/chat/export/{name}` | GET | Chat als Markdown exportieren |
 | `/api/reset` | POST | Kontext zurücksetzen |
@@ -783,6 +787,14 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 ---
 
 ## 📜 Changelog
+
+### November 2026
+
+**🗂️ Chat-Verlauf & Chat-Import**
+- Chats haben lesbare Titel (aus der ersten Nachricht, per Stift-Symbol umbenennbar). Der Verlauf-Tab öffnet einen Chat per Klick direkt im Chat-Tab, gruppiert nach Heute/Gestern/Diese Woche/Monat, zeigt pro Gruppe die ersten 15 Einträge ("Weitere N anzeigen") und sucht live beim Tippen.
+- **Mehrfachauswahl** mit Massenlöschen; Verlauf-Tab und Chat-Verwaltung (Settings) nutzen dieselbe Liste.
+- Fixes: „Chat speichern" warf einen Fehler (vertauschte Argumente), die Liste in der Chat-Verwaltung wurde nie gerendert, und die Enter-Taste in der Verlauf-Suche funktionierte nicht.
+- **Chat-Import (RAG):** ChatGPT- und Claude-Exporte (`conversations.json` oder Export-ZIP) lassen sich im RAG-Tab importieren. Die Gespräche werden eingebettet (nicht in den Verlauf übernommen); erneuter Import überspringt vorhandene Gespräche. Benötigt Ollama mit `nomic-embed-text`.
 
 ### 3.0 (September 2026)
 

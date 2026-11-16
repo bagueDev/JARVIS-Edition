@@ -662,11 +662,16 @@ python3 server.py
         <section id="chat" class="section">
             <h2>4. Chat-Funktionen</h2>
 <h3 id="chat-41-chatverläufe-verwalten">4.1 Chatverläufe verwalten</h3>
-<p>In der linken Sidebar kannst du <strong>Chatverläufe</strong> verwalten:
-*   ➕ <strong>Neuer Chat</strong>: Leert den Chat und startet neu.
-*   🔄 <strong>Aktualisieren</strong>: Lädt die Liste der gespeicherten Chats neu.
-*   🗑️ <strong>Löschen</strong>: Löscht den ausgewählten Chat.
-*   Dropdown: Wähle einen gespeicherten Chat zum Laden.</p>
+<p>Gespeicherte Chats findest du im Tab <strong>Verlauf</strong>:</p>
+<ul>
+<li><strong>Öffnen:</strong> Ein Klick auf einen Chat lädt ihn und wechselt direkt zum Chat-Tab.</li>
+<li><strong>Titel:</strong> Jeder Chat bekommt automatisch einen lesbaren Titel (aus deiner ersten Nachricht). Über das ✏️-Symbol änderst du ihn.</li>
+<li><strong>Gruppen:</strong> Die Liste ist nach Heute, Gestern, Diese Woche und Monaten gruppiert. Pro Gruppe werden die ersten 15 Chats gezeigt, mit „Weitere N anzeigen" klappst du den Rest auf.</li>
+<li><strong>Suche:</strong> Das Suchfeld filtert schon beim Tippen und zeigt den passenden Textausschnitt.</li>
+<li><strong>Mehrfachauswahl:</strong> Der Button unter der Überschrift schaltet Kästchen ein, mit denen du mehrere Chats markierst und gemeinsam 🗑️ löschst.</li>
+<li>Pro Chat gibt es außerdem 📦 Export und 🗑️ Löschen (beim Darüberfahren sichtbar).</li>
+</ul>
+<p>Dieselbe Liste steht auch unter <strong>Settings → Chat-Verwaltung</strong>. Den aktuellen Chat sicherst du mit „Chat speichern"; ein neuer Chat startet im Chat-Tab.</p>
 <h3 id="chat-42-bilder-analysieren">4.2 Bilder analysieren</h3>
 <p>Du kannst Bilder an deine Nachrichten anhängen. Unter dem Chat-Feld befindet sich ein Bild-Upload-Bereich. Unterstützte Formate: <strong>JPEG, PNG, HEIC, AVIF, WEBP, TIFF</strong>.</p>
 <p><em>User:</em> [Bild] Was ist auf diesem Bild zu sehen?
@@ -930,6 +935,14 @@ Wenn du große Modelle (<strong>12B+</strong>) auf einer 8GB Karte nutzt, kann d
 *   <code>inspect_document</code>: Zeigt Chunks eines Dokuments.
 *   <code>query_rag_debug</code>: Debug: Was findet <strong>RAG</strong> für eine Frage?
 *   <code>rag_stats</code>: Statistiken (Anzahl Dokumente, Chunks).</p>
+<h3 id="rag-tab-75-chats-importieren">7.5 Chats aus ChatGPT oder Claude importieren</h3>
+<p>Im RAG-Tab gibt es die Karte <strong>Chats importieren</strong>. Wähle dort das Export-ZIP oder die <code>conversations.json</code> deines ChatGPT- bzw. Claude-Datenexports (Copilot bietet keinen brauchbaren Export). Jarvis erkennt das Format automatisch.</p>
+<ul>
+<li>Die Gespräche werden in Chunks zerlegt, mit Titel und Datum versehen und in den RAG eingebettet. Sie erscheinen <strong>nicht</strong> im Verlauf-Tab.</li>
+<li>Der Import läuft im Hintergrund, eine Fortschrittsanzeige zeigt Gespräche und Chunks.</li>
+<li>Ein erneuter Import überspringt bereits vorhandene Gespräche. Sehr kurze Gespräche (unter 40 Zeichen) werden ausgelassen.</li>
+<li>Ollama muss laufen (Embedding-Modell <code>nomic-embed-text</code>), sonst bricht der Import mit einer Meldung ab. Bei vielen Gesprächen dauert er entsprechend.</li>
+</ul>
         </section>
         <section id="tools-tab" class="section">
             <h2>8. Tools-Tab</h2>

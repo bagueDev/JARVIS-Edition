@@ -137,11 +137,15 @@ Gib eine Frage in das Chat-Feld ein und drücke Enter:
 ## 💬 4. Chat-Funktionen
 
 ### 4.1 Chatverläufe verwalten
-In der linken Sidebar kannst du **Chatverläufe** verwalten:
-*   ➕ **Neuer Chat**: Leert den Chat und startet neu.
-*   🔄 **Aktualisieren**: Lädt die Liste der gespeicherten Chats neu.
-*   🗑️ **Löschen**: Löscht den ausgewählten Chat.
-*   Dropdown: Wähle einen gespeicherten Chat zum Laden.
+Gespeicherte Chats findest du im Tab **Verlauf**:
+*   **Öffnen:** Ein Klick auf einen Chat lädt ihn und wechselt direkt zum Chat-Tab.
+*   **Titel:** Jeder Chat bekommt automatisch einen lesbaren Titel (aus deiner ersten Nachricht). Über das ✏️-Symbol änderst du ihn.
+*   **Gruppen:** Die Liste ist nach Heute, Gestern, Diese Woche und Monaten gruppiert. Pro Gruppe werden die ersten 15 Chats gezeigt, mit „Weitere N anzeigen" klappst du den Rest auf.
+*   **Suche:** Das Suchfeld filtert schon beim Tippen und zeigt den passenden Textausschnitt.
+*   **Mehrfachauswahl:** Der Button unter der Überschrift schaltet Kästchen ein, mit denen du mehrere Chats markierst und gemeinsam 🗑️ löschst.
+*   Pro Chat gibt es außerdem 📦 Export und 🗑️ Löschen (beim Darüberfahren sichtbar).
+
+Dieselbe Liste steht auch unter **Settings → Chat-Verwaltung**. Den aktuellen Chat sicherst du mit „Chat speichern"; ein neuer Chat startet im Chat-Tab.
 
 ### 4.2 Bilder analysieren
 Du kannst Bilder an deine Nachrichten anhängen. Unter dem Chat-Feld befindet sich ein Bild-Upload-Bereich. Unterstützte Formate: **JPEG, PNG, HEIC, AVIF, WEBP, TIFF**.
@@ -313,6 +317,13 @@ Im RAG-Tab findest du auch Debug-Tools:
 *   `inspect_document`: Zeigt Chunks eines Dokuments.
 *   `query_rag_debug`: Debug: Was findet **RAG** für eine Frage?
 *   `rag_stats`: Statistiken (Anzahl Dokumente, Chunks).
+
+### 7.5 Chats aus ChatGPT oder Claude importieren
+Im RAG-Tab gibt es die Karte **Chats importieren**. Wähle dort das Export-ZIP oder die `conversations.json` deines ChatGPT- bzw. Claude-Datenexports (Copilot bietet keinen brauchbaren Export). Jarvis erkennt das Format automatisch.
+*   Die Gespräche werden in Chunks zerlegt, mit Titel und Datum versehen und in den RAG eingebettet. Sie erscheinen **nicht** im Verlauf-Tab.
+*   Der Import läuft im Hintergrund, eine Fortschrittsanzeige zeigt Gespräche und Chunks.
+*   Ein erneuter Import überspringt bereits vorhandene Gespräche. Sehr kurze Gespräche (unter 40 Zeichen) werden ausgelassen.
+*   Ollama muss laufen (Embedding-Modell `nomic-embed-text`), sonst bricht der Import mit einer Meldung ab. Bei vielen Gesprächen dauert er entsprechend.
 
 ---
 
