@@ -2554,6 +2554,34 @@ class LLMBackend:
             raise RuntimeError(f"Embedding leer – Modell {self.embed_model} per 'ollama pull {self.embed_model}' installieren.")
         return emb
 
+    def _get_embeddings_strict(self, texts: List[str], batch_size: int = 16) -> List[List[float]]:
+        """Embeddings fuer viele Texte gebuendelt (Ollama /api/embed mit Liste als input).
+        Wirft bei Fehlern (kein Nullvektor-Fallback). Aeltere Ollama-Versionen ohne /api/embed
+        (HTTP 404) fallen auf Einzelaufrufe zurueck."""
+        texts = list(texts)
+        out: List[List[float]] = []
+        for start in range(0, len(texts), batch_size):
+            batch = texts[start:start + batch_size]
+            try:
+                response = requests.post(
+                    "http://localhost:11434/api/embed",
+                    json={"model": self.embed_model, "input": batch},
+                    timeout=120
+                )
+                if response.status_code == 404:
+                    out.extend(self._get_embedding_strict(t) for t in batch)
+                    continue
+                response.raise_for_status()
+                embs = response.json().get("embeddings")
+            except Exception as e:
+                raise RuntimeError(
+                    f"Embedding nicht verfügbar (Ollama auf Port 11434 / Modell {self.embed_model}): {e}"
+                ) from e
+            if not embs or len(embs) != len(batch) or not all(e and any(e) for e in embs):
+                raise RuntimeError(f"Embedding leer oder unvollständig – Modell {self.embed_model} per 'ollama pull {self.embed_model}' installieren.")
+            out.extend(embs)
+        return out
+
     def _chunk_text(self, text: str, chunk_size: int = 500, overlap: int = 50) -> List[str]:
         """Split text into chunks of approximately chunk_size tokens with overlap."""
         if not self.tokenizer:
@@ -2597,11 +2625,10 @@ class LLMBackend:
             documents = []
             metadatas = []
 
+            embeddings = self._get_embeddings_strict(chunks)
             for i, chunk in enumerate(chunks):
                 chunk_id = f"{filename}_{i}_{int(time.time())}"
-                embedding = self._get_embedding_strict(chunk)
                 ids.append(chunk_id)
-                embeddings.append(embedding)
                 documents.append(chunk)
                 metadatas.append({
                     "source": filename,
@@ -2792,14 +2819,14 @@ class LLMBackend:
                     st["skipped"] += 1
                     st["done"] += 1
                     continue
-                ids, embs, docs, metas = [], [], [], []
+                ids, docs, metas = [], [], []
                 for i, ch in enumerate(chunks):
                     doc = header + ch
                     ids.append(f"chatimport_{provider}_{base}_{i}")
-                    embs.append(self._get_embedding_strict(doc))
                     docs.append(doc)
                     metas.append({"source": f"{provider}: {c['title']}", "type": "chat_import",
                                   "date": c["date"], "chunk_index": i, "total_chunks": len(chunks)})
+                embs = self._get_embeddings_strict(docs)
                 collection.upsert(ids=ids, embeddings=embs, documents=docs, metadatas=metas)
                 st["chunks"] += len(chunks)
                 st["done"] += 1

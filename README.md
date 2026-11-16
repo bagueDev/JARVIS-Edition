@@ -824,6 +824,10 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 
 ### November 2026
 
+**⚡ Gebündelte Embeddings & Handbuch**
+- Embeddings werden gebündelt über Ollama (`/api/embed`, 16 Texte pro Aufruf) berechnet – beim Chat-Import und beim Hinzufügen von Dokumenten zum RAG. Im Test rund 4–5× schneller bei identischen Vektoren. Ältere Ollama-Versionen ohne `/api/embed` fallen automatisch auf Einzelaufrufe zurück; bei Fehlern wird weiterhin abgebrochen statt Nullvektoren zu speichern.
+- Das Handbuch wird nur noch als `Handbuch.md` gepflegt. Die alte HTML-Fassung liegt unverändert in `legacy/` und wird nicht mehr aktualisiert.
+
 **🔒 Zugriffsschutz ohne Login**
 - Neue IP-Freigabeliste (Standard: Localhost + Heimnetz) und Origin-/Host-Prüfung für HTTP und WebSocket (`access_guard.py`); der offene CORS-Zugriff (`*`) wurde entfernt. Optionale Config-Schlüssel: `allowed_ips`, `allowed_hosts`, `allowed_origins`.
 
