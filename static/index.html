@@ -858,48 +858,42 @@
                         <!-- Header -->
                         <div class="flex items-center justify-between">
                             <h2 class="text-xl font-bold"><i class="fas fa-history mr-2 text-blue-400"></i>Chat-Verlauf</h2>
-                            <button onclick="newChat(); switchTab('chat');" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
-                                <i class="fas fa-plus mr-2"></i>Neuer Chat
+                        </div>
+                        <div>
+                            <button onclick="toggleChatSelectMode('verlauf')" class="px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded text-sm">
+                                <i class="fas fa-check-square mr-2"></i>Mehrfachauswahl
                             </button>
                         </div>
-                        
+
+                        <div class="sticky top-0 z-20 bg-gray-900 pb-2 space-y-2">
                         <!-- Search -->
                         <div class="bg-gray-800 rounded-lg p-4">
                             <div class="flex gap-3">
-                                <input type="text" id="verlauf-search" placeholder="Chat-Verlauf durchsuchen..." 
-                                    class="flex-1 px-4 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-blue-500 text-base md:text-sm
-                                    onkeydown="if(event.key==='Enter') searchChats()">
+                                <input type="text" id="verlauf-search" placeholder="Chat-Verlauf durchsuchen..."
+                                    class="flex-1 px-4 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-blue-500 text-base md:text-sm"
+                                    oninput="searchChatsDebounced()" onkeydown="if(event.key==='Enter') searchChats()">
                                 <button onclick="searchChats()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">
                                     <i class="fas fa-search mr-2"></i>Suchen
                                 </button>
                             </div>
                         </div>
-                        
+
+                        <!-- Select-Aktionsleiste (Mehrfachauswahl) -->
+                        <div id="verlauf-select-bar" class="hidden items-center justify-between bg-gray-800 rounded-lg p-3 text-sm">
+                            <span class="select-count text-gray-300">Keine Chats ausgewählt</span>
+                            <div class="flex gap-2">
+                                <button onclick="deleteSelectedChats('verlauf')" class="select-delete-btn px-3 py-1.5 bg-red-600 hover:bg-red-700 rounded disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                                    <i class="fas fa-trash mr-1"></i>Löschen
+                                </button>
+                                <button onclick="toggleChatSelectMode('verlauf')" class="px-3 py-1.5 bg-gray-600 hover:bg-gray-500 rounded">Abbrechen</button>
+                            </div>
+                        </div>
+                        </div>
+
                         <!-- Chat List -->
                         <div class="bg-gray-800 rounded-lg p-4">
                             <div id="verlauf-list" class="space-y-2">
                                 <p class="text-gray-500 text-center py-4">Chats werden geladen...</p>
-                            </div>
-                        </div>
-                        
-                        <!-- Preview -->
-                        <div id="verlauf-preview" class="bg-gray-800 rounded-lg p-4 hidden">
-                            <h3 class="text-lg font-semibold mb-3 flex items-center">
-                                <i class="fas fa-eye mr-2 text-yellow-400"></i>Vorschau
-                            </h3>
-                            <div id="verlauf-preview-content" class="bg-gray-700 rounded p-4 mb-4">
-                                <!-- Preview content here -->
-                            </div>
-                            <div class="flex gap-3">
-                                <button onclick="loadSelectedChat()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">
-                                    <i class="fas fa-folder-open mr-2"></i>Laden
-                                </button>
-                                <button onclick="exportSelectedChat()" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
-                                    <i class="fas fa-download mr-2"></i>Export (MD)
-                                </button>
-                                <button onclick="deleteSelectedChat()" class="px-4 py-2 bg-red-600 hover:bg-red-700 rounded font-semibold">
-                                    <i class="fas fa-trash mr-2"></i>Löschen
-                                </button>
                             </div>
                         </div>
                     </div>
@@ -1012,10 +1006,13 @@
 
                         <!-- Chat Management -->
                         <div class="bg-gray-800 rounded-lg p-6">
-                            <h3 class="text-lg font-semibold mb-4 flex items-center">
-                                <i class="fas fa-history mr-2 text-gray-400"></i>Chat-Verwaltung
+                            <h3 class="text-lg font-semibold mb-4 flex items-center justify-between">
+                                <span><i class="fas fa-history mr-2 text-gray-400"></i>Chat-Verwaltung</span>
+                                <button onclick="toggleChatSelectMode('settings')" class="text-xs px-2 py-1 bg-gray-700 hover:bg-gray-600 rounded font-normal">
+                                    <i class="fas fa-check-square mr-1"></i>Mehrfachauswahl
+                                </button>
                             </h3>
-                            
+
                             <div class="flex space-x-4 mb-4">
                                 <button onclick="newChat()" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
                                     <i class="fas fa-plus mr-2"></i>Neuer Chat
@@ -1024,11 +1021,21 @@
                                     <i class="fas fa-save mr-2"></i>Chat speichern
                                 </button>
                             </div>
-                            
-                            <input type="text" id="chat-filename" placeholder="Dateiname für Chat..." 
+
+                            <input type="text" id="chat-filename" placeholder="Dateiname für Chat..."
                                 class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500 mb-4">
-                            
-                            <div id="chat-list-settings" class="max-h-48 overflow-y-auto space-y-1 text-sm">
+
+                            <div id="settings-select-bar" class="hidden items-center justify-between bg-gray-700 rounded p-2 mb-2 text-sm">
+                                <span class="select-count text-gray-300">Keine Chats ausgewählt</span>
+                                <div class="flex gap-2">
+                                    <button onclick="deleteSelectedChats('settings')" class="select-delete-btn px-3 py-1 bg-red-600 hover:bg-red-700 rounded disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                                        <i class="fas fa-trash mr-1"></i>Löschen
+                                    </button>
+                                    <button onclick="toggleChatSelectMode('settings')" class="px-3 py-1 bg-gray-600 hover:bg-gray-500 rounded">Abbrechen</button>
+                                </div>
+                            </div>
+
+                            <div id="chat-list-settings" class="max-h-64 overflow-y-auto space-y-1 text-sm">
                                 <!-- Chat files here -->
                             </div>
                         </div>
@@ -1489,185 +1496,264 @@ loadTools();
             }
         }
         
-        // ============== VERLAUF TAB ==============
-        let selectedVerlaufChat = null;
-        
-        async function loadVerlauf() {
-            const res = await fetch('/api/chats');
-            const chats = await res.json();
-            
-            const container = document.getElementById('verlauf-list');
-            
-            if (!chats || chats.length === 0) {
-                container.innerHTML = '<p class="text-gray-500 text-center py-4">Keine Chats vorhanden</p>';
-                return;
-            }
-            
+        // ============== CHAT-LISTEN (gemeinsam: Verlauf-Tab & Settings-Chat-Verwaltung) ==============
+        let chatListSelectMode = {};   // { verlauf: bool, settings: bool }
+        let chatListSelected = {};     // { verlauf: Set, settings: Set }
+
+        let chatListData = {};
+        let chatListExpanded = new Set();
+        const CHAT_GROUP_LIMIT = 15;
+        function expandChatGroup(scope, groupName) {
+            chatListExpanded.add(scope + ':' + groupName);
+            renderChatGroups(scope, chatListData[scope]);
+            document.querySelectorAll('#' + CHAT_LIST_CONTAINERS[scope] + ' details').forEach(d => {
+                if (d.querySelector('summary').textContent.includes(groupName)) d.open = true;
+            });
+        }
+        let chatSearchTimer = null;
+        function searchChatsDebounced() {
+            clearTimeout(chatSearchTimer);
+            chatSearchTimer = setTimeout(searchChats, 300);
+        }
+
+        const CHAT_LIST_CONTAINERS = { verlauf: 'verlauf-list', settings: 'chat-list-settings' };
+        const CHAT_GROUP_ICONS = {
+            'Heute': 'fa-calendar-day',
+            'Gestern': 'fa-calendar-day',
+            'Diese Woche': 'fa-calendar-week',
+            'Dieser Monat': 'fa-calendar-alt',
+            'Älter': 'fa-archive'
+        };
+
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+        }
+
+        // Fuer die Einbettung in ein einfach gequotetes onclick="...('...')" (Dateinamen koennen
+        // bei manuell gespeicherten Chats frei gewaehlte Zeichen wie Apostrophe enthalten).
+        function jsStr(s) {
+            return String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+
+        function groupChatsByDate(chats) {
             const now = new Date();
             const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
             const yesterday = new Date(today.getTime() - 86400000);
             const weekAgo = new Date(today.getTime() - 7 * 86400000);
-            const monthAgo = new Date(today.getTime() - 30 * 86400000);
-            
-            const groups = {
-                'Heute': [],
-                'Gestern': [],
-                'Diese Woche': [],
-                'Dieser Monat': [],
-                'Älter': []
-            };
-            
+
+            const MONATE = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+            const groups = { 'Heute': [], 'Gestern': [], 'Diese Woche': [] };
             chats.forEach(c => {
-                const match = c.match(/chat_(\d{4})-(\d{2})-(\d{2})/);
-                if (match) {
-                    const chatDate = new Date(parseInt(match[1]), parseInt(match[2]) - 1, parseInt(match[3]));
-                    if (chatDate >= today) groups['Heute'].push(c);
-                    else if (chatDate >= yesterday) groups['Gestern'].push(c);
-                    else if (chatDate >= weekAgo) groups['Diese Woche'].push(c);
-                    else if (chatDate >= monthAgo) groups['Dieser Monat'].push(c);
-                    else groups['Älter'].push(c);
-                } else {
-                    groups['Älter'].push(c);
-                }
+                let chatDate = null;
+                const tsMatch = (c.timestamp || '').match(/(\d{4})-(\d{2})-(\d{2})/);
+                const fnMatch = c.filename.match(/chat_(\d{4})-(\d{2})-(\d{2})/);
+                const m = tsMatch || fnMatch;
+                if (m) chatDate = new Date(parseInt(m[1]), parseInt(m[2]) - 1, parseInt(m[3]));
+
+                let key;
+                if (!chatDate) key = 'Ohne Datum';
+                else if (chatDate >= today) key = 'Heute';
+                else if (chatDate >= yesterday) key = 'Gestern';
+                else if (chatDate >= weekAgo) key = 'Diese Woche';
+                else key = `${MONATE[chatDate.getMonth()]} ${chatDate.getFullYear()}`;
+                (groups[key] = groups[key] || []).push(c);
             });
-            
-            const groupIcons = {
-                'Heute': 'fa-calendar-day',
-                'Gestern': 'fa-calendar-day',
-                'Diese Woche': 'fa-calendar-week',
-                'Dieser Monat': 'fa-calendar-alt',
-                'Älter': 'fa-archive'
-            };
-            
-            const chatItem = (c) => `
-                <div class="flex justify-between items-center p-2 hover:bg-gray-700 rounded cursor-pointer text-sm"
-                     onclick="selectVerlaufChat('${c}')">
-                    <span class="truncate flex-1">${c.replace('.json', '')}</span>
+            return groups;
+        }
+
+        function chatListItemHtml(c, scope) {
+            const selected = chatListSelected[scope]?.has(c.filename);
+            const title = escapeHtml(c.title || c.filename.replace('.json', ''));
+            const metaLine = c.preview
+                ? escapeHtml(c.preview)
+                : [c.timestamp, (c.count != null ? c.count + ' Nachrichten' : null)].filter(Boolean).join(' · ');
+            const fn = jsStr(c.filename);
+
+            return `
+                <div class="group flex items-center gap-2 p-2 pl-3 hover:bg-gray-700 rounded cursor-pointer text-sm"
+                     onclick="chatListItemClick(event, '${scope}', '${fn}')">
+                    ${chatListSelectMode[scope] ? `<input type="checkbox" class="shrink-0" ${selected ? 'checked' : ''} onclick="event.stopPropagation(); toggleChatSelect('${scope}', '${fn}')">` : ''}
+                    <div class="flex-1 min-w-0">
+                        <div class="truncate chat-title-text" data-filename="${escapeHtml(c.filename)}">${title}</div>
+                        ${metaLine ? `<div class="text-xs text-gray-500 truncate">${metaLine}</div>` : ''}
+                    </div>
+                    <button onclick="event.stopPropagation(); renameChatPrompt('${scope}', '${fn}')" class="text-gray-400 hover:text-blue-300 opacity-0 group-hover:opacity-100 transition shrink-0" title="Umbenennen">
+                        <i class="fas fa-pen text-xs"></i>
+                    </button>
+                    <button onclick="event.stopPropagation(); exportChatFile('${fn}')" class="text-gray-400 hover:text-green-300 opacity-0 group-hover:opacity-100 transition shrink-0" title="Export (MD)">
+                        <i class="fas fa-download text-xs"></i>
+                    </button>
+                    <button onclick="event.stopPropagation(); deleteChatFile('${scope}', '${fn}')" class="text-gray-400 hover:text-red-400 opacity-0 group-hover:opacity-100 transition shrink-0" title="Löschen">
+                        <i class="fas fa-trash text-xs"></i>
+                    </button>
                 </div>
             `;
-            
+        }
+
+        function renderChatGroups(scope, chats) {
+            const container = document.getElementById(CHAT_LIST_CONTAINERS[scope]);
+            if (!container) return;
+
+            if (!chats || chats.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-xs text-center py-4">Keine Chats vorhanden</p>';
+                return;
+            }
+
+            chatListData[scope] = chats;
+            const groups = groupChatsByDate(chats);
             let html = '';
             for (const [groupName, items] of Object.entries(groups)) {
                 if (items.length === 0) continue;
+                const openAttr = (groupName === 'Heute' || groupName === 'Gestern') ? 'open' : '';
+                const expanded = chatListExpanded.has(scope + ':' + groupName);
+                const shown = expanded ? items : items.slice(0, CHAT_GROUP_LIMIT);
+                const rest = items.length - shown.length;
+                const icon = CHAT_GROUP_ICONS[groupName] || 'fa-calendar-alt';
                 html += `
-                    <details class="group">
-                        <summary class="flex items-center p-2 hover:bg-gray-700 rounded cursor-pointer text-sm font-medium text-gray-300 list-none">
-                            <i class="fas fa-chevron-right text-xs mr-2 transition-transform group-details:rotate-90"></i>
-                            <i class="fas ${groupIcons[groupName]} mr-2 text-gray-500"></i>
-                            ${groupName}
+                    <details ${openAttr}>
+                        <summary class="flex items-center p-2 hover:bg-gray-700 rounded cursor-pointer text-sm font-medium text-gray-300 list-none sticky top-0 bg-gray-800 z-10">
+                            <i class="fas fa-chevron-right text-xs mr-2"></i>
+                            <i class="fas ${icon} mr-2 text-gray-500"></i>
+                            ${escapeHtml(groupName)}
                             <span class="ml-2 text-xs text-gray-600">(${items.length})</span>
                         </summary>
-                        <div class="ml-4 border-l border-gray-700 pl-2">
-                            ${items.map(c => chatItem(c)).join('')}
+                        <div class="ml-2">
+                            ${shown.map(c => chatListItemHtml(c, scope)).join('')}
+                            ${rest > 0 ? `<button onclick="expandChatGroup('${scope}', '${jsStr(groupName)}')" class="w-full text-xs text-blue-400 hover:text-blue-300 py-2">Weitere ${rest} anzeigen</button>` : ''}
                         </div>
                     </details>
                 `;
             }
-            
             container.innerHTML = html;
         }
-        
-        async function selectVerlaufChat(filename) {
-            selectedVerlaufChat = filename;
-            
-            const res = await fetch(`/api/chat/preview/${encodeURIComponent(filename)}`);
-            const data = await res.json();
-            
-            const preview = document.getElementById('verlauf-preview');
-            const content = document.getElementById('verlauf-preview-content');
-            
-            content.innerHTML = `
-                <p class="text-gray-300 mb-2"><strong>Erste Nachricht:</strong></p>
-                <p class="text-sm text-gray-400 mb-3">${data.first_message || 'Leerer Chat'}</p>
-                <div class="flex gap-4 text-xs text-gray-500">
-                    <span><i class="fas fa-clock mr-1"></i>${data.timestamp || 'Unbekannt'}</span>
-                    <span><i class="fas fa-comments mr-1"></i>${data.count || 0} Nachrichten</span>
-                </div>
-            `;
-            
-            preview.classList.remove('hidden');
+
+        function chatListItemClick(event, scope, filename) {
+            if (chatListSelectMode[scope]) {
+                toggleChatSelect(scope, filename);
+                return;
+            }
+            loadChat(filename);
+            if (scope === 'verlauf') switchTab('chat');
         }
-        
+
+        function toggleChatSelect(scope, filename) {
+            if (!chatListSelected[scope]) chatListSelected[scope] = new Set();
+            const set = chatListSelected[scope];
+            if (set.has(filename)) set.delete(filename); else set.add(filename);
+            updateChatSelectBar(scope);
+        }
+
+        function toggleChatSelectMode(scope) {
+            chatListSelectMode[scope] = !chatListSelectMode[scope];
+            chatListSelected[scope] = new Set();
+            if (scope === 'verlauf') loadVerlauf(); else loadChatListSettings();
+        }
+
+        function updateChatSelectBar(scope) {
+            const bar = document.getElementById(`${scope}-select-bar`);
+            if (!bar) return;
+            const n = chatListSelected[scope]?.size || 0;
+            if (chatListSelectMode[scope]) {
+                bar.classList.remove('hidden');
+                bar.classList.add('flex');
+                bar.querySelector('.select-count').textContent = n === 0 ? 'Keine Chats ausgewählt' : `${n} ausgewählt`;
+                bar.querySelector('.select-delete-btn').disabled = n === 0;
+            } else {
+                bar.classList.add('hidden');
+                bar.classList.remove('flex');
+            }
+        }
+
+        async function deleteSelectedChats(scope) {
+            const set = chatListSelected[scope];
+            if (!set || set.size === 0) return;
+            if (!confirm(`${set.size} Chat(s) wirklich löschen?`)) return;
+
+            for (const filename of set) {
+                await fetch(`/api/chat/${encodeURIComponent(filename)}`, { method: 'DELETE' });
+                if (currentChatFile === filename) newChat();
+            }
+            chatListSelectMode[scope] = false;
+            chatListSelected[scope] = new Set();
+            refreshAllChatLists();
+        }
+
+        async function renameChatPrompt(scope, filename) {
+            const el = document.querySelector(`.chat-title-text[data-filename="${filename}"]`);
+            const current = el ? el.textContent : '';
+            const title = prompt('Neuer Titel:', current);
+            if (title === null || title.trim() === '') return;
+
+            const formData = new FormData();
+            formData.append('title', title);
+            await fetch(`/api/chat/rename/${encodeURIComponent(filename)}`, { method: 'POST', body: formData });
+            refreshAllChatLists();
+        }
+
+        async function exportChatFile(filename) {
+            const res = await fetch(`/api/chat/export/${encodeURIComponent(filename)}`);
+            const data = await res.json();
+
+            if (data.error) {
+                alert('Export fehlgeschlagen: ' + data.error);
+                return;
+            }
+
+            const blob = new Blob([data.markdown], {type: 'text/markdown'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename.replace('.json', '.md');
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        async function deleteChatFile(scope, filename) {
+            if (!confirm('Chat wirklich löschen?')) return;
+            await fetch(`/api/chat/${encodeURIComponent(filename)}`, { method: 'DELETE' });
+            if (currentChatFile === filename) newChat();
+            refreshAllChatLists();
+        }
+
+        function refreshAllChatLists() {
+            loadVerlauf();
+            loadChatListSettings();
+        }
+
+        // ============== VERLAUF TAB ==============
+        async function loadVerlauf() {
+            const res = await fetch('/api/chats/meta');
+            const chats = await res.json();
+            renderChatGroups('verlauf', chats);
+            updateChatSelectBar('verlauf');
+        }
+
         async function searchChats() {
             const query = document.getElementById('verlauf-search').value.trim();
             const container = document.getElementById('verlauf-list');
-            
+
             if (!query) {
                 loadVerlauf();
                 return;
             }
-            
+
             container.innerHTML = '<p class="text-gray-500 text-center py-4">Suche läuft...</p>';
-            
+
             const res = await fetch('/api/chats/search', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/x-www-form-urlencoded'},
                 body: `query=${encodeURIComponent(query)}`
             });
             const data = await res.json();
-            
+
             if (!data.results || data.results.length === 0) {
-                container.innerHTML = `<p class="text-gray-500 text-center py-4">Keine Ergebnisse für "${query}"</p>`;
+                container.innerHTML = `<p class="text-gray-500 text-center py-4">Keine Ergebnisse für "${escapeHtml(query)}"</p>`;
                 return;
             }
-            
-            container.innerHTML = data.results.map(r => `
-                <div class="flex justify-between items-center p-3 hover:bg-gray-700 rounded cursor-pointer text-sm border-b border-gray-700"
-                     onclick="selectVerlaufChat('${r.filename}')">
-                    <div>
-                        <p class="truncate">${r.filename.replace('.json', '')}</p>
-                        <p class="text-xs text-gray-500 truncate">${r.preview}</p>
-                    </div>
-                    <div class="text-right text-xs text-gray-500 ml-3">
-                        <p>${r.timestamp || ''}</p>
-                        <p>${r.count} Nachrichten</p>
-                    </div>
-                </div>
-            `).join('');
+
+            container.innerHTML = data.results.map(r => chatListItemHtml(r, 'verlauf')).join('');
         }
-        
-        async function loadSelectedChat() {
-            if (!selectedVerlaufChat) return;
-            
-            const res = await fetch(`/api/chat/${encodeURIComponent(selectedVerlaufChat)}`);
-            const data = await res.json();
-            
-            chatHistory = data.history || [];
-            currentChatFile = selectedVerlaufChat;
-            renderChat();
-            switchTab('chat');
-        }
-        
-        async function exportSelectedChat() {
-            if (!selectedVerlaufChat) return;
-            
-            const res = await fetch(`/api/chat/export/${encodeURIComponent(selectedVerlaufChat)}`);
-            const data = await res.json();
-            
-            if (data.error) {
-                alert('Export fehlgeschlagen: ' + data.error);
-                return;
-            }
-            
-            const blob = new Blob([data.markdown], {type: 'text/markdown'});
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = selectedVerlaufChat.replace('.json', '.md');
-            a.click();
-            URL.revokeObjectURL(url);
-        }
-        
-        async function deleteSelectedChat() {
-            if (!selectedVerlaufChat) return;
-            if (!confirm('Chat wirklich löschen?')) return;
-            
-            await fetch(`/api/chat/${encodeURIComponent(selectedVerlaufChat)}`, {method: 'DELETE'});
-            selectedVerlaufChat = null;
-            document.getElementById('verlauf-preview').classList.add('hidden');
-            loadVerlauf();
-        }
-        
+
         // ============== PRESETS ==============
         async function loadPresets() {
             const res = await fetch('/api/presets');
@@ -2706,7 +2792,7 @@ loadTools();
             hideAllIndicators();
             parseStatus(status);
             renderChat();
-            loadChatList();
+            refreshAllChatLists();
             clearAllToasts();
             showToast('Antwort fertig', 'success', 5000);
         }
@@ -2754,111 +2840,19 @@ loadTools();
             if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
         }
         
-        // ============== CHAT LIST ==============
-        async function loadChatList() {
-            const res = await fetch('/api/chats');
-            const chats = await res.json();
-            
-            const container = document.getElementById('chat-list');
-            
-            if (!chats || chats.length === 0) {
-                container.innerHTML = '<p class="text-gray-500 text-xs p-2">Keine Chats</p>';
-                return;
-            }
-            
-            const now = new Date();
-            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            const yesterday = new Date(today.getTime() - 86400000);
-            const weekAgo = new Date(today.getTime() - 7 * 86400000);
-            const monthAgo = new Date(today.getTime() - 30 * 86400000);
-            
-            const groups = {
-                'Heute': [],
-                'Gestern': [],
-                'Diese Woche': [],
-                'Dieser Monat': [],
-                'Älter': []
-            };
-            
-            chats.forEach(c => {
-                const match = c.match(/chat_(\d{4})-(\d{2})-(\d{2})/);
-                if (match) {
-                    const chatDate = new Date(parseInt(match[1]), parseInt(match[2]) - 1, parseInt(match[3]));
-                    
-                    if (chatDate >= today) {
-                        groups['Heute'].push(c);
-                    } else if (chatDate >= yesterday) {
-                        groups['Gestern'].push(c);
-                    } else if (chatDate >= weekAgo) {
-                        groups['Diese Woche'].push(c);
-                    } else if (chatDate >= monthAgo) {
-                        groups['Dieser Monat'].push(c);
-                    } else {
-                        groups['Älter'].push(c);
-                    }
-                } else {
-                    groups['Älter'].push(c);
-                }
-            });
-            
-            const chatItem = (c) => `
-                <div class="flex justify-between items-center p-2 pl-4 hover:bg-gray-700 rounded cursor-pointer text-sm"
-                     onclick="loadChat('${c}')">
-                    <span class="truncate flex-1">${c.replace('.json', '')}</span>
-                    <button onclick="event.stopPropagation(); deleteChat('${c}')" class="text-red-400 hover:text-red-300 ml-2 opacity-0 group-hover:opacity-100 transition">
-                        <i class="fas fa-trash text-xs"></i>
-                    </button>
-                </div>
-            `;
-            
-            let html = '';
-            const groupIcons = {
-                'Heute': 'fa-calendar-day',
-                'Gestern': 'fa-calendar-day text-blue-400',
-                'Diese Woche': 'fa-calendar-week',
-                'Dieser Monat': 'fa-calendar-alt',
-                'Älter': 'fa-archive'
-            };
-            
-            for (const [groupName, items] of Object.entries(groups)) {
-                if (items.length === 0) continue;
-                
-                html += `
-                    <div class="chat-group">
-                        <details class="group" ${groupName === 'Heute' || groupName === 'Gestern' ? 'open' : ''}>
-                            <summary class="flex items-center p-2 hover:bg-gray-700 rounded cursor-pointer text-sm font-medium text-gray-300 list-none">
-                                <i class="fas fa-chevron-right text-xs mr-2 transition-transform group-details:rotate-90"></i>
-                                <i class="fas ${groupIcons[groupName]} mr-2 text-gray-500"></i>
-                                ${groupName}
-                                <span class="ml-2 text-xs text-gray-600">(${items.length})</span>
-                            </summary>
-                            <div class="ml-2">
-                                ${items.map(c => chatItem(c)).join('')}
-                            </div>
-                        </details>
-                    </div>
-                `;
-            }
-            
-            container.innerHTML = html;
-            
-            document.querySelectorAll('.chat-group details summary').forEach(summary => {
-                summary.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    const details = summary.parentElement;
-                    if (details.hasAttribute('open')) {
-                        details.removeAttribute('open');
-                    } else {
-                        details.setAttribute('open', '');
-                    }
-                });
-            });
-        }
-        
+        // ============== CHAT LIST (Settings-Tab: Chat-Verwaltung) ==============
         async function loadChatListSettings() {
-            await loadChatList(); // Reuse same function
+            const res = await fetch('/api/chats/meta');
+            const chats = await res.json();
+            renderChatGroups('settings', chats);
+            updateChatSelectBar('settings');
         }
-        
+
+        // Rueckwaertskompatibler Alias (wird u.a. nach jeder Antwort aufgerufen)
+        async function loadChatList() {
+            await loadChatListSettings();
+        }
+
         async function loadChat(filename) {
             const res = await fetch(`/api/chat/${filename}`);
             const data = await res.json();
@@ -2866,33 +2860,25 @@ loadTools();
             currentChatFile = filename;
             renderChat();
         }
-        
+
         async function saveCurrentChat() {
             const filename = document.getElementById('chat-filename').value.trim();
             if (!filename) {
                 alert('Bitte einen Dateinamen eingeben!');
                 return;
             }
-            
+
             const formData = new FormData();
             formData.append('filename', filename);
             formData.append('history_json', JSON.stringify(chatHistory));
-            
+
             const res = await fetch('/api/chat/save', { method: 'POST', body: formData });
             const data = await res.json();
-            
+
             alert(data.success ? '✓ Gespeichert!' : '✗ ' + data.error);
-            loadChatList();
+            refreshAllChatLists();
         }
-        
-        async function deleteChat(filename) {
-            if (!confirm('Chat löschen?')) return;
-            
-            await fetch(`/api/chat/${filename}`, { method: 'DELETE' });
-            loadChatList();
-            if (currentChatFile === filename) newChat();
-        }
-        
+
         // ============== RESET ==============
         async function resetContext() {
             if (!confirm('Kontext wirklich zurücksetzen?')) return;

@@ -4233,15 +4233,93 @@ class LLMBackend:
         try:
             with open(path,'r',encoding='utf-8') as f: return json.load(f).get("messages", [])
         except: return []
+
+    def _generate_chat_title(self, history):
+        """Erzeugt einen lesbaren Titel aus der ersten Nutzernachricht."""
+        for msg in history or []:
+            if not isinstance(msg, dict) or msg.get('role') != 'user':
+                continue
+            content = msg.get('content', '')
+            if isinstance(content, list):
+                content = " ".join(
+                    item.get("text", "") for item in content
+                    if isinstance(item, dict) and item.get("type") == "text"
+                )
+            content = re.sub(r'\s+', ' ', str(content)).strip()
+            if content:
+                return content[:60] + ("…" if len(content) > 60 else "")
+        return "Leerer Chat"
+
     def _save_chat_to_disk(self, history, filename, system_prompt):
+        filename = os.path.basename(filename or "")  # Prio 2: Traversal-Schutz, siehe _chat_path
         if not filename.endswith(".json"): filename += ".json"
         clean_history = []
         for msg in history:
             clean_msg = msg.copy()
             clean_msg['content'] = self._clean_content(msg.get('content',''))
             clean_history.append(clean_msg)
-        data = {"meta": {"timestamp": datetime.datetime.now().strftime("%Y-%m-%d"), "model": self.current_model_path}, "messages": clean_history}
+
+        # Bereits vergebenen (z.B. manuell umbenannten) Titel beibehalten
+        title = None
+        existing_path = self._chat_path(filename)
+        if existing_path and os.path.exists(existing_path):
+            try:
+                with open(existing_path, 'r', encoding='utf-8') as f:
+                    title = json.load(f).get("meta", {}).get("title")
+            except Exception:
+                title = None
+        if not title:
+            title = self._generate_chat_title(clean_history)
+
+        data = {"meta": {"timestamp": datetime.datetime.now().strftime("%Y-%m-%d"), "model": self.current_model_path, "title": title}, "messages": clean_history}
         with open(os.path.join(CHAT_DIR, filename), 'w', encoding='utf-8') as f: json.dump(data, f, indent=2, ensure_ascii=False)
+
+    def list_chats_meta(self):
+        """Wie list_chats(), aber mit Titel/Zeitstempel/Nachrichtenanzahl fuer die UI."""
+        result = []
+        for fn in self.list_chats():
+            path = self._chat_path(fn)
+            title, timestamp, count = None, None, 0
+            if path and os.path.exists(path):
+                try:
+                    with open(path, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                    messages = data.get("messages", [])
+                    count = len(messages)
+                    meta = data.get("meta", {})
+                    title = meta.get("title")
+                    timestamp = meta.get("timestamp")
+                    if not title:
+                        title = self._generate_chat_title(messages)
+                except Exception:
+                    pass
+            if not timestamp:
+                m = re.search(r'(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-(\d{2})', fn)
+                timestamp = f"{m.group(1)} {m.group(2)}:{m.group(3)}" if m else None
+            result.append({
+                "filename": fn,
+                "title": title or fn.replace(".json", ""),
+                "timestamp": timestamp,
+                "count": count
+            })
+        return result
+
+    def rename_chat(self, fn, new_title):
+        path = self._chat_path(fn)
+        if not path or not os.path.exists(path):
+            return False
+        new_title = re.sub(r'\s+', ' ', str(new_title)).strip()[:200]
+        if not new_title:
+            return False
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            data.setdefault("meta", {})["title"] = new_title
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
+            return True
+        except Exception:
+            return False
     
     def _summarize_history(self, messages: list, current_question: str, compact_threshold: int = 0) -> list:
         """

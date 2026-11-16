@@ -1231,14 +1231,26 @@ async def list_chats():
     """List saved chats"""
     return backend.list_chats()
 
+@app.get("/api/chats/meta")
+async def list_chats_meta():
+    """List saved chats mit Titel/Zeitstempel/Nachrichtenanzahl (fuer Sidebar & Verlauf-Tab)"""
+    return backend.list_chats_meta()
+
+@app.post("/api/chat/rename/{filename}")
+async def rename_chat(filename: str, title: str = Form()):
+    """Chat umbenennen (eigener Titel statt automatisch generiertem)"""
+    ok = backend.rename_chat(filename, title)
+    return {"success": ok}
+
 @app.post("/api/chat/save")
 async def save_chat(filename: str = Form(), history_json: str = Form("[]")):
-    """Save current chat"""
+    """Save current chat unter einem eigenen Dateinamen"""
     try:
         history = json.loads(history_json)
-        # Use export_chat or save manually
-        result = backend.export_chat(filename.replace('.json', ''), history)
-        return {"success": True, "result": result}
+        if not history:
+            return {"success": False, "error": "Leerer Chat kann nicht gespeichert werden"}
+        backend._save_chat_to_disk(history, filename, "")
+        return {"success": True}
     except Exception as e:
         return {"success": False, "error": str(e)}
 
@@ -1276,26 +1288,21 @@ async def search_chats(query: str = Form()):
         if not query:
             return {"results": []}
         
-        chats = backend.list_chats()
+        meta_by_file = {m["filename"]: m for m in backend.list_chats_meta()}
         results = []
-        
-        for filename in chats:
+
+        for filename, meta in meta_by_file.items():
             try:
                 history = backend.load_chat(filename)
                 for msg in history:
                     content = msg.get("content", "") if isinstance(msg, dict) else str(msg)
                     if query.lower() in content.lower():
-                        first_msg = history[0].get("content", "")[:100] if history else ""
-                        import re
-                        match = re.search(r'(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-(\d{2})', filename)
-                        timestamp = None
-                        if match:
-                            timestamp = f"{match.group(1)} {match.group(2)}:{match.group(3)}"
                         results.append({
                             "filename": filename,
-                            "preview": first_msg,
-                            "count": len(history),
-                            "timestamp": timestamp,
+                            "title": meta.get("title", filename.replace(".json", "")),
+                            "preview": content[:100],
+                            "count": meta.get("count", len(history)),
+                            "timestamp": meta.get("timestamp"),
                             "matched_in": "Chat-Inhalt"
                         })
                         break
