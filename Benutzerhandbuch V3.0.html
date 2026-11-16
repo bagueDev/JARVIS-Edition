@@ -814,6 +814,12 @@ python3 server.py
 *   <strong>Batch Size (<code>-b</code>):</strong> Wie viele Tokens der Server in einem Durchlauf verarbeitet. Höhere Werte erhöhen den Durchsatz, aber auch den VRAM-Verbrauch.
 *   <strong>Ubatch Size (<code>-ub</code>):</strong> Micro-Batch – die effektive Verarbeitungsmenge pro Schritt. Muss ein Teiler der Batch Size sein.</p>
 <div class="box box-tip"><div class="box-title">💡 Persistenz:</div><p>Die Werte werden in <code>config.json</code> gespeichert und beim nächsten Server-Start automatisch übernommen.</p></div>
+<h4>CPU-MoE, HugePages (mlock) und zusätzliche Flags</h4>
+<ul>
+<li><strong>CPU-MoE (<code>--n-cpu-moe N</code>):</strong> Nur für Mixture-of-Experts-Modelle. Die Experten-Gewichte der ersten <strong>N</strong> Layer liegen im System-RAM statt im VRAM (Feld *MoE-Layer*, Standard 15). Das spart VRAM und lässt größere MoE-Modelle auf kleinen Karten laufen, kostet aber etwas Geschwindigkeit. Dichte Modelle ignorieren die Option; unterstützt die <code>llama-server</code>-Binary sie nicht, wird sie übersprungen.</li>
+<li><strong>HugePages (mlock):</strong> Schaltet <code>--load-mode mmap+mlock</code> ein. Das Modell wird per mmap geladen und im RAM fest „gepinnt", sodass das Betriebssystem es nicht auslagern kann. Das vermeidet Ruckler durch Swapping, belegt aber dauerhaft RAM. Trotz des Namens richtet die Option keine Linux-HugePages ein. Voraussetzung ist ein ausreichendes Memlock-Limit (<code>ulimit -l</code>, sonst <code>CAP_IPC_LOCK</code> bzw. root); ist das Limit 0, fällt Jarvis auf <code>--load-mode none</code> zurück. Bei zu knappem RAM kann der Start scheitern, daher nur bei genug freiem Arbeitsspeicher aktivieren.</li>
+<li><strong>Zusätzliche Flags (optional):</strong> Freies Textfeld für weitere <code>llama-server</code>-Flags, z. B. <code>--no-mmap --threads-batch 8</code>. Sie werden beim Start unverändert ans Ende der Kommandozeile angehängt und in <code>config.json</code> gemerkt. Doppelt gesetzte Flags können die Felder oben überschreiben oder einen Startfehler auslösen.</li>
+</ul>
 <h3 id="setup-tab-53-persistenter-workspace">5.3 Persistenter Workspace</h3>
 <p>Der gewählte Modell-Ordner und der Workspace bleiben nun dauerhaft gespeichert. Relative Dateinamen (wie <code>index.html</code>) werden automatisch im Workspace gesucht. Änderungen in der <strong>Jarvis-UI</strong> werden sofort vom <strong>MCP-Server</strong> (<code>llama.cpp</code>) übernommen.</p>
 <p>⚖️ <strong>Der Hardware "Sweet Spot" (Stabilität)</strong>

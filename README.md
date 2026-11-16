@@ -797,6 +797,7 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 - **Chat-Import (RAG):** ChatGPT- und Claude-Exporte (`conversations.json` oder Export-ZIP) lassen sich im RAG-Tab importieren. Die Gespräche werden eingebettet (nicht in den Verlauf übernommen); erneuter Import überspringt vorhandene Gespräche. Benötigt Ollama mit `nomic-embed-text`.
 
 **⚙️ Setup-Tab**
+- **CPU-MoE** (`--n-cpu-moe N`): Experten-Gewichte der ersten N Layer von MoE-Modellen im RAM statt VRAM. **HugePages (mlock)** setzt `--load-mode mmap+mlock` (Modell im RAM gepinnt, kein Swapping; benötigt ausreichendes Memlock-Limit).
 - Neues Feld **Zusätzliche Flags** (optional): frei eingegebene `llama-server`-Flags (z. B. `--no-mmap --threads-batch 8`) werden beim Start ans Ende der Kommandozeile angehängt und in `config.json` (`extra_flags`) gemerkt.
 
 ### 3.0 (September 2026)
