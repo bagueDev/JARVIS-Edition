@@ -706,9 +706,27 @@ In `server.py` ist der Host auf `0.0.0.0` gesetzt, damit Jarvis im lokalen Netzw
 | **Anderer PC** | `http://192.168.1.x:7860` |
 
 **Sicherheitshinweis:**
-- ⚠️ **Keine Anmeldung:** Jeder im selben Netz hat vollen Zugriff auf Chat, Tools und den freigegebenen Ordner – nur in vertrauenswürdigen Netzen nutzen (kein öffentliches WLAN)
+- ⚠️ **Keine Anmeldung** (bewusst): Stattdessen schützt `access_guard.py` auf Netzwerk-Ebene (siehe unten). Wer im freigegebenen Netz ist, hat trotzdem vollen Zugriff auf Chat, Tools und den freigegebenen Ordner – nur in vertrauenswürdigen Netzen nutzen (kein öffentliches WLAN)
 - llama-server bleibt lokal (127.0.0.1) – nur Jarvis UI ist von außen erreichbar
 - MCP-Server bleibt lokal
+
+### Zugriffsschutz ohne Login
+
+Jarvis prüft jede HTTP- und WebSocket-Anfrage (`access_guard.py`):
+
+- **IP-Freigabe:** Standardmäßig sind nur Localhost und die Netze der eigenen Netzwerkschnittstellen (Heimnetz, z. B. `192.168.188.0/24`) erlaubt. Alle anderen Adressen bekommen `403`.
+- **Origin-Prüfung:** Eine Anfrage mit `Origin`-Header muss von der Adresse kommen, über die Jarvis aufgerufen wird. Fremde Webseiten im Browser können so weder Aktionen auslösen noch Antworten lesen (der frühere offene CORS-Zugriff `*` ist entfernt).
+- **Host-Prüfung:** Nur IP-Adressen, `localhost`, der Rechnername (und `<name>.local`) sowie eigene Einträge sind als Hostname erlaubt (Schutz vor DNS-Rebinding).
+
+Optional in `config.json` (Änderungen brauchen einen Neustart):
+
+| Schlüssel | Bedeutung |
+|-----------|-----------|
+| `allowed_ips` | Liste aus IPs/CIDRs, ersetzt die automatisch ermittelten Netze (Localhost bleibt immer erlaubt), z. B. `["192.168.188.0/24", "10.8.0.5"]` |
+| `allowed_hosts` | Zusätzliche Hostnamen, z. B. `["jarvis.lan"]` |
+| `allowed_origins` | Zusätzliche erlaubte Origins, z. B. `["https://jarvis.example"]` |
+
+Skripte ohne `Origin`-Header (curl, MCP-Server) sind nur von der IP-Freigabe betroffen.
 
 ### Mobile-Optimierung
 
@@ -791,6 +809,9 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 ## 📜 Changelog
 
 ### November 2026
+
+**🔒 Zugriffsschutz ohne Login**
+- Neue IP-Freigabeliste (Standard: Localhost + Heimnetz) und Origin-/Host-Prüfung für HTTP und WebSocket (`access_guard.py`); der offene CORS-Zugriff (`*`) wurde entfernt. Optionale Config-Schlüssel: `allowed_ips`, `allowed_hosts`, `allowed_origins`.
 
 **🗂️ Chat-Verlauf & Chat-Import**
 - Chats haben lesbare Titel (aus der ersten Nachricht, per Stift-Symbol umbenennbar). Der Verlauf-Tab öffnet einen Chat per Klick direkt im Chat-Tab, gruppiert nach Heute/Gestern/Diese Woche/Monat, zeigt pro Gruppe die ersten 15 Einträge ("Weitere N anzeigen") und sucht live beim Tippen.

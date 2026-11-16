@@ -38,6 +38,11 @@ class JarvisConfig(BaseModel):
     n_cpu_moe: int = Field(15, ge=0, le=1000)
     extra_flags: str = ""
 
+    # Zugriffsschutz (access_guard.py)
+    allowed_ips: Optional[List[str]] = None
+    allowed_hosts: Optional[List[str]] = None
+    allowed_origins: Optional[List[str]] = None
+
     mcp_port: int = Field(8000, ge=1, le=65535)
     kokoro_url: str = "http://127.0.0.1:7865"
     kokoro_lang: str = "DE"

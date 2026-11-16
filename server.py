@@ -20,7 +20,7 @@ from typing import Optional, List
 
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form, HTTPException, BackgroundTasks, Request
-from fastapi.middleware.cors import CORSMiddleware
+from access_guard import AccessGuard
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -243,14 +243,11 @@ auto_detect_llama_server()
 # FastAPI App
 app = FastAPI(title="Jarvis Edition API")
 
-# CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Zugriffsschutz (kein Login): IP-Freigabeliste + Origin-/Host-Prüfung, HTTP und WebSocket.
+# Kein CORS: Jarvis wird nur same-origin aus dem Browser genutzt; fremde Webseiten sollen
+# keine Antworten lesen oder Aktionen auslösen koennen. Einstellungen siehe access_guard.py.
+_guard_cfg = load_config()
+app.add_middleware(AccessGuard, config=_guard_cfg)
 
 # Serve static files (frontend)
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
