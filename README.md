@@ -161,6 +161,7 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 
 <img width="500" alt="Jarvis Edition Tools-Tab" src="screenshots/tools_tab.png" />
 <img width="500" alt="Jarvis Edition Memory-Tab" src="screenshots/memory_tab.png" />
+<img width="500" alt="Jarvis Edition Setup-Tab" src="screenshots/setup_tab.png" />
 
 ### llama.cpp-Flags visuell machen (Setup-Tab)
 
