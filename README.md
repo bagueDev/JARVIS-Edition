@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="static/icon-512.png" alt="Jarvis Edition App-Icon" width="160" />
+</p>
+
 # 🤖 Jarvis Edition – Lokale KI-Assistant mit RAG, ChromaDB & Tool-Use
 
 > **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (69 Chat-Tools im Backend, 62 über MCP), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
@@ -11,6 +15,12 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_ser
 ![UI](https://img.shields.io/badge/UI-Tailwind%20CSS-06B6D4)
 
 <img width="720" alt="Jarvis Edition Chat-UI" src="screenshots/stell_dich_vor.png" />
+
+> [!WARNING]
+> **Nur im vertrauenswürdigen Heimnetz betreiben.** Jarvis hat **keinen Login** (bewusst) und lauscht auf `0.0.0.0`. Wer das Netz erreicht, in dem es läuft, kann chatten und Tools nutzen (Dateien lesen/schreiben, Befehle ausführen, Webzugriff). Der eingebaute Zugriffsschutz (`access_guard.py`) lässt nur Localhost und dein Heimnetz zu, ersetzt aber keine Anmeldung.
+> - **Nie ins Internet stellen:** kein Port-Forwarding im Router, keine Freigabe über Tunnel/Reverse-Proxy.
+> - **Nicht in fremden oder öffentlichen Netzen** starten (WLAN im Café, Hotel, Uni usw.).
+> - Wer mit anderen Personen im selben Netz sitzt, sollte `allowed_ips` in `config.json` eng setzen. Details: [Netzwerk & Mobile](#-netzwerk--mobile) und [Sicherheit](#️-sicherheit).
 
 ---
 
