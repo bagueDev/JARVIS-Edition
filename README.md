@@ -10,7 +10,7 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_ser
 ![GPU](https://img.shields.io/badge/GPU-CUDA%20(NVIDIA)-76B900)
 ![UI](https://img.shields.io/badge/UI-Tailwind%20CSS-06B6D4)
 
-<img width="720" height="576" alt="Bildschirmfoto vom 2026-08-03 17-12-01" src="https://github.com/user-attachments/assets/06669ad7-b34f-4524-84c6-4f1685d97b6a" />
+<img width="720" alt="Jarvis Edition Chat-UI" src="screenshots/stell_dich_vor.png" />
 
 ---
 
