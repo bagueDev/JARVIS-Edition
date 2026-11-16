@@ -537,7 +537,8 @@ async def root():
     """Serve the frontend"""
     index_path = os.path.join(STATIC_DIR, "index.html")
     if os.path.exists(index_path):
-        return FileResponse(index_path)
+        # no-cache: Browser/App-Fenster prüfen bei jedem Start auf eine neuere Version
+        return FileResponse(index_path, headers={"Cache-Control": "no-cache"})
     return {"message": "Jarvis Edition API", "docs": "/docs"}
 
 # === Server & Model ===

@@ -13,6 +13,19 @@
     <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
+        /* Auswahlfelder: explizit dunkel. Kein `color-scheme: dark` setzen - WebKitGTK (App-Fenster)
+           zeichnet die Felder dann weiß. */
+        select {
+            -webkit-appearance: none !important; appearance: none !important;
+            color: #f3f4f6 !important;
+            background-color: #374151 !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%239ca3af' stroke-width='2'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E");
+            background-repeat: no-repeat !important;
+            background-position: right 0.6rem center !important;
+            background-size: 1rem;
+            padding-right: 2rem !important;
+        }
+        select option { background-color: #1f2937; color: #f3f4f6; }
         /* Custom scrollbar */
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: #1f2937; }
