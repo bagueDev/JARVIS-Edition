@@ -683,6 +683,19 @@
                             </div>
                         </div>
                         
+                        <!-- Chat-Import -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-2 flex items-center">
+                                <i class="fas fa-comments mr-2 text-green-400"></i>Chats importieren (ChatGPT / Claude)
+                            </h3>
+                            <p class="text-gray-400 text-sm mb-3">Datenexport-ZIP oder <code>conversations.json</code> wählen. Die Gespräche werden in den RAG eingebettet (nicht in den Verlauf). Erneuter Import überspringt bereits vorhandene Gespräche.</p>
+                            <input type="file" id="chat-import-input" class="hidden" accept=".json,.zip" onchange="importChatsToRag(this)">
+                            <button onclick="document.getElementById('chat-import-input').click()" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
+                                <i class="fas fa-file-import mr-2"></i>Export auswählen
+                            </button>
+                            <div id="chat-import-progress" class="mt-3 text-sm text-gray-300 hidden"></div>
+                        </div>
+
                         <!-- Documents -->
                         <div class="bg-gray-800 rounded-lg p-6">
                             <div class="flex justify-between items-center mb-4">
@@ -2143,6 +2156,41 @@ loadTools();
             }
         }
         
+        let chatImportTimer = null;
+        async function importChatsToRag(input) {
+            const file = input.files ? input.files[0] : null;
+            if (!file) return;
+            const box = document.getElementById('chat-import-progress');
+            box.classList.remove('hidden');
+            box.textContent = 'Datei wird hochgeladen und gelesen...';
+            const formData = new FormData();
+            formData.append('file', file);
+            input.value = '';
+            try {
+                const res = await fetch('/api/rag/import-chats', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (!data.success) { box.textContent = '✗ ' + data.error; return; }
+                pollChatImport();
+            } catch (e) { box.textContent = '✗ ' + e; }
+        }
+
+        function pollChatImport() {
+            clearInterval(chatImportTimer);
+            const box = document.getElementById('chat-import-progress');
+            const tick = async () => {
+                try {
+                    const st = await (await fetch('/api/rag/import-chats/status')).json();
+                    const info = `${st.provider || ''}: ${st.done || 0} / ${st.total || 0} Gespräche, ${st.chunks || 0} Chunks neu, ${st.skipped || 0} übersprungen`;
+                    if (st.running) { box.textContent = '⏳ ' + info; return; }
+                    clearInterval(chatImportTimer);
+                    box.textContent = st.error ? '✗ Abgebrochen: ' + st.error + ' (' + info + ')' : '✓ Fertig: ' + info;
+                    loadRagDocuments();
+                } catch (e) { clearInterval(chatImportTimer); box.textContent = '✗ ' + e; }
+            };
+            tick();
+            chatImportTimer = setInterval(tick, 1500);
+        }
+
         async function loadRagUrl() {
             const url = document.getElementById('rag-url').value;
             if (!url) return;

@@ -1040,6 +1040,35 @@ async def rag_upload(file: UploadFile = File(...)):
     except Exception as e:
         return {"success": False, "error": str(e)}
 
+@app.post("/api/rag/import-chats")
+async def rag_import_chats(file: UploadFile = File(...)):
+    """ChatGPT-/Claude-Export (conversations.json oder Export-ZIP) in den RAG importieren"""
+    try:
+        name = _safe_upload_name(file.filename)
+        if not name.lower().endswith((".json", ".zip")):
+            return {"success": False, "error": "Bitte conversations.json oder das Export-ZIP wählen."}
+        temp_dir = os.path.join(os.path.dirname(__file__), "temp")
+        os.makedirs(temp_dir, exist_ok=True)
+        filepath = os.path.join(temp_dir, "chatimport_" + name)
+        with open(filepath, "wb") as f:
+            while chunk := await file.read(1024 * 1024):
+                f.write(chunk)
+        try:
+            # Parsen läuft synchron (kann bei großen Exporten dauern), das Einbetten im Hintergrund
+            msg = await asyncio.to_thread(backend.start_chat_import, filepath)
+        finally:
+            try:
+                os.remove(filepath)
+            except OSError:
+                pass
+        return {"success": msg.startswith("✅"), "result": msg, "error": msg}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+@app.get("/api/rag/import-chats/status")
+async def rag_import_chats_status():
+    return {"success": True, **backend.chat_import_status()}
+
 @app.post("/api/rag/url")
 async def rag_url(url: str = Form()):
     """Load URL for RAG"""

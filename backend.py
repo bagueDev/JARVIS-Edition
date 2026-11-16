@@ -2681,6 +2681,137 @@ class LLMBackend:
             print(f"RAG query error: {e}")
             return ""
 
+    # ============== CHAT-IMPORT (ChatGPT / Claude Export -> RAG) ==============
+    @staticmethod
+    def _load_chat_export_json(path: str):
+        """Liest conversations.json aus einer .json-Datei oder einem Export-ZIP (ohne Entpacken)."""
+        if path.lower().endswith(".zip"):
+            with zipfile.ZipFile(path) as zf:
+                member = next((i for i in zf.infolist()
+                               if os.path.basename(i.filename) == "conversations.json"), None)
+                if member is None:
+                    raise ValueError("Im ZIP wurde keine conversations.json gefunden.")
+                if member.file_size > 2 * 1024**3:
+                    raise ValueError("conversations.json ist zu groß (>2 GB).")
+                with zf.open(member) as f:
+                    return json.load(f)
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    @staticmethod
+    def _parse_chat_export(data) -> tuple:
+        """Erkennt das Format und liefert (provider, [{id,title,date,text}]).
+        Unterstützt ChatGPT (mapping-Baum) und Claude (chat_messages)."""
+        if isinstance(data, dict):
+            data = data.get("conversations") or data.get("data") or []
+        if not isinstance(data, list) or not data or not isinstance(data[0], dict):
+            raise ValueError("Unbekanntes Format: erwartet wird eine conversations.json (ChatGPT oder Claude).")
+
+        def ts(v):
+            try:
+                if isinstance(v, (int, float)):
+                    return datetime.datetime.fromtimestamp(v).strftime("%Y-%m-%d")
+                return str(v)[:10] if v else ""
+            except Exception:
+                return ""
+
+        convs = []
+        if "mapping" in data[0]:
+            provider = "ChatGPT"
+            for c in data:
+                mapping = c.get("mapping") or {}
+                node, path = c.get("current_node"), []
+                seen = set()
+                while node and node in mapping and node not in seen:
+                    seen.add(node)
+                    path.append(mapping[node])
+                    node = mapping[node].get("parent")
+                lines = []
+                for n in reversed(path):
+                    m = n.get("message") or {}
+                    role = (m.get("author") or {}).get("role")
+                    if role not in ("user", "assistant"):
+                        continue
+                    parts = (m.get("content") or {}).get("parts") or []
+                    txt = "\n".join(p for p in parts if isinstance(p, str)).strip()
+                    if txt:
+                        lines.append(("User" if role == "user" else "Assistant") + ": " + txt)
+                convs.append({"id": c.get("conversation_id") or c.get("id") or c.get("title", ""),
+                              "title": c.get("title") or "Ohne Titel",
+                              "date": ts(c.get("create_time")), "text": "\n\n".join(lines)})
+        elif "chat_messages" in data[0]:
+            provider = "Claude"
+            for c in data:
+                lines = []
+                for m in c.get("chat_messages") or []:
+                    txt = (m.get("text") or "").strip()
+                    if not txt and isinstance(m.get("content"), list):
+                        txt = "\n".join(b.get("text", "") for b in m["content"]
+                                        if isinstance(b, dict) and b.get("type") == "text").strip()
+                    if txt:
+                        who = "User" if m.get("sender") == "human" else "Assistant"
+                        lines.append(f"{who}: {txt}")
+                convs.append({"id": c.get("uuid") or c.get("name", ""),
+                              "title": c.get("name") or "Ohne Titel",
+                              "date": ts(c.get("created_at")), "text": "\n\n".join(lines)})
+        else:
+            raise ValueError("Unbekanntes Format: weder ChatGPT (mapping) noch Claude (chat_messages).")
+        return provider, convs
+
+    def start_chat_import(self, path: str) -> str:
+        """Startet den Import im Hintergrund. Rückgabe: Meldung (Fehler beginnen mit ❌)."""
+        st = getattr(self, "_chat_import_status", None)
+        if st and st.get("running"):
+            return "⚠️ Es läuft bereits ein Import."
+        try:
+            provider, convs = self._parse_chat_export(self._load_chat_export_json(path))
+        except Exception as e:
+            return f"❌ Import nicht möglich: {e}"
+        convs = [c for c in convs if len(c["text"]) >= 40]
+        self._chat_import_status = {"running": True, "provider": provider, "total": len(convs),
+                                    "done": 0, "chunks": 0, "skipped": 0, "error": "", "finished": False}
+        threading.Thread(target=self._run_chat_import, args=(provider, convs), daemon=True).start()
+        return f"✅ {provider}-Import gestartet: {len(convs)} Gespräche."
+
+    def _run_chat_import(self, provider: str, convs: list):
+        st = self._chat_import_status
+        try:
+            collection = self._init_chroma()
+            if collection is None:
+                raise RuntimeError("ChromaDB konnte nicht initialisiert werden.")
+            for c in convs:
+                header = f"[{provider}-Chat: {c['title']}" + (f" | {c['date']}" if c["date"] else "") + "]\n"
+                chunks = self._chunk_text(c["text"], chunk_size=1500, overlap=150)
+                base = re.sub(r"[^A-Za-z0-9_-]", "_", str(c["id"]))[:80]
+                first_id = f"chatimport_{provider}_{base}_0"
+                existing = collection.get(ids=[first_id], include=["metadatas"])
+                if existing and existing.get("metadatas") and \
+                        existing["metadatas"][0].get("total_chunks") == len(chunks):
+                    st["skipped"] += 1
+                    st["done"] += 1
+                    continue
+                ids, embs, docs, metas = [], [], [], []
+                for i, ch in enumerate(chunks):
+                    doc = header + ch
+                    ids.append(f"chatimport_{provider}_{base}_{i}")
+                    embs.append(self._get_embedding_strict(doc))
+                    docs.append(doc)
+                    metas.append({"source": f"{provider}: {c['title']}", "type": "chat_import",
+                                  "date": c["date"], "chunk_index": i, "total_chunks": len(chunks)})
+                collection.upsert(ids=ids, embeddings=embs, documents=docs, metadatas=metas)
+                st["chunks"] += len(chunks)
+                st["done"] += 1
+            self.use_rag = True
+        except Exception as e:
+            print(f"Chat-Import Fehler: {e}")
+            st["error"] = str(e)
+        finally:
+            st["running"] = False
+            st["finished"] = True
+
+    def chat_import_status(self) -> dict:
+        return dict(getattr(self, "_chat_import_status", None) or {"running": False, "finished": False})
+
     def get_presets(self): return list(SYSTEM_PRESETS.keys())
     def get_preset_text(self, name): return SYSTEM_PRESETS.get(name, "")
 
