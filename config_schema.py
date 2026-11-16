@@ -24,6 +24,8 @@ class JarvisConfig(BaseModel):
     llama_server: Optional[str] = None
     llama_cpp_dir: Optional[str] = None
     default_model: Optional[str] = None
+    draft_model_dir: Optional[str] = None
+    mtp_draft_model_dir: Optional[str] = None
 
     batch_size: int = Field(512, ge=1, le=65536)
     ubatch_size: int = Field(64, ge=1, le=65536)

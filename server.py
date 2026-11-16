@@ -624,6 +624,12 @@ async def launch_server(
     use_hugepages: bool = Form(False),
     use_mtp: bool = Form(False),
     mtp_draft: int = Form(4),
+    mtp_draft_folder: str = Form(None),
+    mtp_draft_model: str = Form(None),
+    use_speculative: bool = Form(False),
+    draft_folder: str = Form(None),
+    draft_model: str = Form(None),
+    draft_gpu_layers: int = Form(99),
     batch_size: int = Form(None),
     ubatch_size: int = Form(None),
     chat_template: str = Form(""),
@@ -654,7 +660,26 @@ async def launch_server(
     
     if not os.path.exists(model_path):
         return {"success": False, "error": f"Modell nicht gefunden: {model_path}"}
-    
+
+    if use_speculative and use_mtp:
+        return {"success": False, "error": "MTP und Speculative Decoding (Draft-Modell) können nicht gleichzeitig aktiv sein"}
+
+    mtp_draft_model_path = None
+    if use_mtp and mtp_draft_model:
+        mtp_draft_model_path = os.path.join(mtp_draft_folder or load_config().get("mtp_draft_model_dir", ""), mtp_draft_model)
+        if not os.path.exists(mtp_draft_model_path):
+            return {"success": False, "error": f"MTP-Draft-Modell nicht gefunden: {mtp_draft_model_path}"}
+
+    draft_model_path = None
+    if use_speculative:
+        if not draft_model:
+            return {"success": False, "error": "Kein Draft-Modell angegeben"}
+        draft_model_path = os.path.join(draft_folder or load_config().get("draft_model_dir", ""), draft_model)
+        if not os.path.exists(draft_model_path):
+            return {"success": False, "error": f"Draft-Modell nicht gefunden: {draft_model_path}"}
+        if not llama_server_supports("--model-draft"):
+            return {"success": False, "error": "Diese llama-server-Version unterstützt kein Speculative Decoding (--model-draft fehlt)"}
+
     # Check what model is currently running
     current_model = None
     try:
@@ -747,9 +772,17 @@ async def launch_server(
             n_cpu_moe_val = 15
         save_config({"batch_size": int(batch_size), "ubatch_size": int(ubatch_size), "chat_template": chat_template, "context": int(context), "compact_pct": float(compact_pct), "cpu_moe": bool(cpu_moe), "n_cpu_moe": n_cpu_moe_val})
         
-        # MTP / Speculative Decoding Support
+        # MTP (Multi-Token-Prediction; optional mit separater Draft-Head-Datei)
         if use_mtp:
             cmd += ["--spec-type", "draft-mtp", "--spec-draft-n-max", str(mtp_draft)]
+            if mtp_draft_model_path:
+                cmd += ["--model-draft", mtp_draft_model_path]
+                save_config({"mtp_draft_model_dir": mtp_draft_folder or load_config().get("mtp_draft_model_dir", "")})
+
+        # Klassisches Speculative Decoding (separates Draft-Modell)
+        if use_speculative and draft_model_path:
+            cmd += ["--model-draft", draft_model_path, "--n-gpu-layers-draft", str(draft_gpu_layers), "--spec-type", "draft-simple"]
+            save_config({"draft_model_dir": draft_folder or load_config().get("draft_model_dir", "")})
 
         # CPU-MoE Offload (nur MoE-Modelle; dichte Modelle ignorieren es)
         if cpu_moe:
@@ -806,9 +839,26 @@ async def launch_server(
         
         # Wait for server to be ready (up to 720 seconds for larger models with offload)
         for i in range(720):
-            time.sleep(1)
+            await asyncio.sleep(1)
+
+            # Crash-Erkennung: Kindprozess vorzeitig beendet -> sofort abbrechen statt 720s zu warten
+            if llama_server_process.poll() is not None:
+                log_file.close()
+                try:
+                    with open("llama_server.log", "r", errors="replace") as f:
+                        tail = "".join(f.readlines()[-20:])
+                except Exception:
+                    tail = ""
+                return {
+                    "success": False,
+                    "error": f"llama-server beendete sich unerwartet (Exit-Code {llama_server_process.returncode})",
+                    "log_tail": tail
+                }
+
             try:
-                resp = req.get("http://127.0.0.1:8080/v1/models", timeout=2)
+                resp = await asyncio.get_event_loop().run_in_executor(
+                    None, lambda: req.get("http://127.0.0.1:8080/v1/models", timeout=2)
+                )
                 if resp.status_code == 200:
                     backend.llama_server_url = "http://127.0.0.1:8080"
                     backend.llama_model_name = model
@@ -820,10 +870,10 @@ async def launch_server(
                     }
             except:
                 continue
-        
+
         # Timeout
         return {
-            "success": False, 
+            "success": False,
             "error": "Server startete nicht innerhalb von 720s",
             "warning": "Server läuft möglicherweise im Hintergrund"
         }
@@ -931,6 +981,8 @@ async def get_config():
         "has_scan_context": backend.scan_context is not None,
         "use_rag": backend.use_rag,
         "model_dir": config.get("model_dir", backend.default_model_dir),
+        "draft_model_dir": config.get("draft_model_dir", ""),
+        "mtp_draft_model_dir": config.get("mtp_draft_model_dir", ""),
         "llama_server": config.get("llama_server"),
         "llama_cpp_dir": config.get("llama_cpp_dir"),
         "chat_template": config.get("chat_template", ""),
