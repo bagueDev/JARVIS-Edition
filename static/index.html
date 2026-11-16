@@ -368,9 +368,10 @@
                                     <button onclick="connectServer()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold">
                                         <i class="fas fa-link mr-2"></i>Verbinden
                                     </button>
-                                    <a href="http://localhost:8080/#/" target="_blank" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold inline-flex items-center">
+                                    <a id="open-llama-ui" href="http://localhost:8080/#/" target="_blank" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold inline-flex items-center">
                                         <i class="fas fa-external-link-alt mr-2"></i>Server öffnen
                                     </a>
+                                    <span id="open-llama-ui-hint" class="hidden text-xs text-gray-400 self-center">Die llama-UI ist nur am PC selbst erreichbar.</span>
                                 </div>
                                 <div id="connect-status" class="text-sm min-h-[1.25rem]"></div>
                             </div>
@@ -3207,6 +3208,33 @@ loadTools();
             </button>
         </div>
     </div>
+<script>
+    // "Server öffnen": URL aus dem Feld "Server URL". llama-server lauscht nur auf 127.0.0.1,
+    // daher ist der Button nur bei Aufruf von Jarvis auf dem PC selbst aktiv (nicht vom Handy).
+    (function () {
+        function updateOpenLlamaUi() {
+            const a = document.getElementById('open-llama-ui');
+            const input = document.getElementById('server-url');
+            const hint = document.getElementById('open-llama-ui-hint');
+            if (!a || !input) return;
+            const local = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
+            let url = (input.value || '').trim() || 'http://localhost:8080';
+            if (!/^https?:\/\//i.test(url)) url = 'http://' + url;
+            if (!url.includes('#')) url = url.replace(/\/+$/, '') + '/#/';
+            a.href = url;
+            a.classList.toggle('opacity-40', !local);
+            a.classList.toggle('pointer-events-none', !local);
+            a.setAttribute('aria-disabled', local ? 'false' : 'true');
+            if (hint) hint.classList.toggle('hidden', local);
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            const input = document.getElementById('server-url');
+            if (input) { input.addEventListener('input', updateOpenLlamaUi); input.addEventListener('change', updateOpenLlamaUi); }
+            updateOpenLlamaUi();
+            setTimeout(updateOpenLlamaUi, 1500); // nach dem Laden der gespeicherten Config
+        });
+    })();
+</script>
 </body>
 <script>
     mermaid.initialize({ startOnLoad: false, securityLevel: 'loose' });
