@@ -330,6 +330,12 @@ Im RAG-Tab gibt es die Karte **Chats importieren**. Wähle dort das Export-ZIP o
 *   Ein erneuter Import überspringt bereits vorhandene Gespräche. Sehr kurze Gespräche (unter 40 Zeichen) werden ausgelassen.
 *   Ollama muss laufen (Embedding-Modell `nomic-embed-text`), sonst bricht der Import mit einer Meldung ab. Bei vielen Gesprächen dauert er entsprechend.
 
+### 7.6 Quellen aus dem RAG löschen
+Unter **Geladene Dokumente** steht jede Quelle (Datei, URL, Projekt) als eigene Zeile mit Chunk-Zahl. Das 🗑️-Symbol löscht die Quelle mit allen Chunks, nach einer Rückfrage.
+*   **Importierte Chats** erscheinen gebündelt als eine aufklappbare Zeile. **Alle entfernen** löscht alle importierten Gespräche auf einmal (Dokumente und Projekt-RAG bleiben erhalten); im aufgeklappten Bereich lässt sich jedes Gespräch einzeln löschen (angezeigt werden bis zu 200).
+*   Während ein Chat-Import läuft, ist „Alle entfernen" gesperrt.
+*   Einen Button „Alle löschen" für den gesamten RAG gibt es bewusst nicht.
+
 ---
 
 ## 🛠️ 8. Tools-Tab
