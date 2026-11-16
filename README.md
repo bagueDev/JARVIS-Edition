@@ -84,10 +84,15 @@ pip install -r requirements.txt
 # 4. Playwright-Browser für die Browser-Automation installieren
 playwright install chromium
 
-# 5. Ollama starten und Embedding-Modell laden (erforderlich für Gedächtnis und RAG)
+# 5. Konfiguration anlegen (Pfade zu Modellen/llama.cpp anschließend im Setup-Tab oder in config.json eintragen)
+cp config.example.json config.json
+
+# 6. Ollama starten und Embedding-Modell laden (erforderlich für Gedächtnis und RAG)
 ollama serve &
 ollama pull nomic-embed-text
 ```
+
+> **Pfade:** Chats (`saved_chats/`), Datenbank (`chroma_db/`), `temp/` und `uploads/` liegen immer im Projektordner, egal aus welchem Verzeichnis der Server gestartet wird. Nur Modell-Ordner, `llama-server` und `llama.cpp` sind in `config.json` einzutragen (`config.json` ist nicht im Repo, `config.example.json` enthält nur Platzhalter wie `/path/to/models`).
 
 > `./start.sh` startet Ollama automatisch mit. Ist Ollama nicht erreichbar, meldet Jarvis einen Fehler, statt wertlose Vektoren zu speichern.
 

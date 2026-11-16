@@ -75,7 +75,7 @@ ALLOWED_PATHS = _load_allowed_paths()
 
 def get_workspace_dir() -> str:
     """Lädt den aktuellen Workspace-Pfad aus der Config."""
-    workspace = os.getcwd()
+    workspace = JARVIS_DIR
     try:
         config_path = os.path.join(JARVIS_DIR, "config.json")
         if os.path.exists(config_path):

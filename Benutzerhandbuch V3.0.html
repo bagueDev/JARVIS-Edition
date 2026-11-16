@@ -621,10 +621,14 @@ source .venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 
-# 3. Ollama für Embeddings (erforderlich für Gedächtnis und RAG)
+# 3. Konfiguration anlegen (Pfade zu Modellen/llama.cpp danach im Setup-Tab eintragen)
+cp config.example.json config.json
+
+# 4. Ollama für Embeddings (erforderlich für Gedächtnis und RAG)
 ollama serve &amp;
 ollama pull nomic-embed-text
 </code></pre>
+<div class="box box-tip"><div class="box-title">ℹ️ Pfade:</div><p>Chats, Datenbank (<code>chroma_db/</code>), <code>temp/</code> und <code>uploads/</code> liegen immer im Projektordner, egal aus welchem Verzeichnis der Server gestartet wird. Nur Modell-Ordner, <code>llama-server</code> und <code>llama.cpp</code> stehen in <code>config.json</code>.</p></div>
 <div class="box box-warning"><div class="box-title">⚠️ Ollama wird für Gedächtnis und RAG benötigt:</div><p>Die Embeddings (<code>nomic-embed-text</code>) kommen von Ollama auf Port 11434. <code>start.sh</code> startet Ollama automatisch mit, das Modell muss einmalig per <code>ollama pull nomic-embed-text</code> geladen werden. Ist Ollama nicht erreichbar, meldet Jarvis einen Fehler und speichert nichts.</p></div>
 <h3 id="installation-23-llama-server-herunterladen">2.3 llama-server herunterladen</h3>
 <p>Lade <code>llama.cpp</code> herunter und kompiliere es, oder lade das fertige Binary herunter. Das Binary sollte im Pfad <code>/home/Downloads/llama.cpp/build/bin/llama-server</code> liegen.</p>

@@ -80,10 +80,15 @@ source .venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 
-# 3. Ollama für Embeddings (erforderlich für Gedächtnis und RAG)
+# 3. Konfiguration anlegen (Pfade zu Modellen/llama.cpp danach im Setup-Tab eintragen)
+cp config.example.json config.json
+
+# 4. Ollama für Embeddings (erforderlich für Gedächtnis und RAG)
 ollama serve &
 ollama pull nomic-embed-text
 ```
+
+ℹ️ **Pfade:** Chats, Datenbank (`chroma_db/`), `temp/` und `uploads/` liegen immer im Projektordner, egal aus welchem Verzeichnis der Server gestartet wird. Nur Modell-Ordner, `llama-server` und `llama.cpp` stehen in `config.json`.
 
 ⚠️ **Ollama wird für Gedächtnis und RAG benötigt:** Die Embeddings (`nomic-embed-text`) kommen von Ollama auf Port 11434. `start.sh` startet Ollama automatisch mit, das Modell muss einmalig per `ollama pull nomic-embed-text` geladen werden. Ist Ollama nicht erreichbar, meldet Jarvis einen Fehler und speichert nichts.
 

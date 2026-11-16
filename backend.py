@@ -213,7 +213,9 @@ import tiktoken
 from typing import List, Dict, Any, Optional
 
 # Ordner für Chats und Tool-Dateien
-CHAT_DIR = "saved_chats"
+# Projektordner: alle Daten liegen unabhaengig vom Arbeitsverzeichnis neben dem Code
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CHAT_DIR = os.path.join(BASE_DIR, "saved_chats")
 TOOLS_DIR = os.path.join(CHAT_DIR, "downloads")
 
 SYSTEM_PRESETS = {
@@ -504,11 +506,11 @@ class LLMBackend:
             # Fallback to a simple tokenizer if tiktoken fails
             self.tokenizer = None
         # ChromaDB path
-        self.chroma_path = os.path.join(os.getcwd(), "chroma_db")
+        self.chroma_path = os.path.join(BASE_DIR, "chroma_db")
         # Initialize ChromaDB client and collection (lazy)
         self._chroma_initialized = False
         # Default model directory (bis der Nutzer im Setup-Tab einen eigenen Ordner setzt)
-        self.default_model_dir = os.path.join(os.getcwd(), "models")
+        self.default_model_dir = os.path.join(BASE_DIR, "models")
         # Config file path
         self._config_file = os.path.join(os.path.dirname(__file__), "config.json")
         # Token usage monitoring (per session and total)
@@ -521,7 +523,7 @@ class LLMBackend:
         self.chat_total_time = 0.0
         # Tool Use mode (with persistence)
         self.tool_mode = "edit"  # or "read_only"
-        self.allowed_base = os.getcwd()  # default allow current directory and subdirs
+        self.allowed_base = BASE_DIR  # Default: Projektordner (per config.json "allowed_base" aenderbar)
         self.total_session_time = 0.0  # Cumulative session time
         # Load persisted settings from config.json
         self._tavily_api_key = None
@@ -1679,7 +1681,7 @@ class LLMBackend:
             abs_path = os.path.abspath(os.path.realpath(path))
             base = getattr(self, "allowed_base", None)
             if base is None:
-                base = os.getcwd()
+                base = BASE_DIR
             base = os.path.abspath(os.path.realpath(base))
             
             # 1. Check if path is within allowed_base
@@ -5017,7 +5019,7 @@ class LLMBackend:
                     print(f"--- DEBUG download_file: Using absolute path: {file_path}")
                 else:
                     # Relativer Pfad: Verwende den erlaubten Ordner als Basis und behalte Unterordner bei
-                    base_path = self.allowed_base or os.getcwd()
+                    base_path = self.allowed_base or BASE_DIR
                     # Entferne gefährliche Pfad-Traversal (../)
                     safe_relative = filename.replace("..", "")
                     file_path = os.path.join(base_path, safe_relative)
@@ -5794,7 +5796,7 @@ tr:hover {{ background: #0f3460; }}
                     return (f"❌ Tool use in read-only mode: '{cmd_str.split()[0]}' kann Dateien anlegen/aendern/loeschen. "
                             f"Im read_only-Modus erlaubt: {', '.join(self.READ_ONLY_SAFE_PREFIXES)}. Switch to edit mode first.")
                 try:
-                    cwd = os.path.abspath(workdir) if workdir else (self.allowed_base or os.getcwd())
+                    cwd = os.path.abspath(workdir) if workdir else (self.allowed_base or BASE_DIR)
                     if workdir and not self._is_path_allowed(cwd):
                         return f"❌ Zugriff verweigert: {cwd} ist nicht im erlaubten Bereich"
                     run_env = os.environ.copy()
