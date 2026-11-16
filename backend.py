@@ -6699,7 +6699,7 @@ tr:hover {{ background: #0f3460; }}
                 "tools_count": len(self._tools),
                 "available_tools": [t["function"]["name"] for t in self._tools],
                 "tool_mode": self.tool_mode,
-                "version": "3.0"
+                "version": "3.1"
             }, indent=2)
         except Exception as e:
             return f"❌ Status-Fehler: {str(e)}"

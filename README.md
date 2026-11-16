@@ -831,6 +831,18 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 
 ## 📜 Changelog
 
+### 3.1 (November 2026)
+
+**📁 Ordner-Browser & Setup**
+- Neben den Feldern *Modell-Ordner*, *MTP-Draft-Modell-Ordner* und *Draft-Modell-Ordner* öffnet ein Ordner-Symbol einen Auswahl-Dialog (`/api/browse-dirs`, listet nur Unterordner). Mit „Diesen Ordner wählen" wird der Pfad übernommen und die Modell-Liste neu geladen.
+- Der Button **Server öffnen** nutzt die URL aus dem Feld *Server URL*. Da `llama-server` nur auf `127.0.0.1` lauscht, ist er nur aktiv, wenn Jarvis auf dem PC selbst geöffnet ist (am Handy ausgegraut mit Hinweis).
+- Auswahllisten sind im App-Fenster dunkel statt weiß. Die Startseite wird mit `Cache-Control: no-cache` ausgeliefert, damit das App-Fenster nach Updates nicht die alte Seite zeigt.
+- Im App-Fenster öffnen Links mit `target="_blank"` (z. B. „Server öffnen") im Standardbrowser.
+
+**🧱 Robustheit & Tests**
+- Chats, Datenbank und Standard-Modellordner liegen immer im Projektordner, unabhängig vom Startverzeichnis.
+- Automatische Tests (`pytest`, 59 Tests) für Zugriffsschutz, Chats, Chat-Import, Config-Schema, RAG-Quellen, Embeddings und den Ordner-Browser. Siehe „Tests (optional)".
+
 ### November 2026
 
 **🔌 MCP nur auf Wunsch**
@@ -985,6 +997,16 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 | **Playwright** | [playwright.dev](https://playwright.dev) | Browser Automatisierung |
 | **Mermaid** | [mermaid.js.org](https://mermaid.js.org) | Diagramme as Code |
 | **Context7** | [mcp.context7.com](https://mcp.context7.com) | Bibliotheksdokumentation für LLMs |
+
+### Lizenzen & Drittsoftware
+
+Jarvis selbst steht unter der [MIT-Lizenz](LICENSE). Die folgenden Programme und Modelle sind **nicht** Teil dieses Repos, werden separat installiert und haben jeweils eigene Lizenzen:
+
+- **llama.cpp (`llama-server`)**, **Ollama**, **Kokoro**, **Playwright**, **ChromaDB**, **FastAPI** und die übrigen Python-Pakete aus `requirements.txt` – die Lizenz steht im jeweiligen Projekt.
+- **Sprachmodelle (GGUF)** wie Qwen oder Gemma: Lizenz und Nutzungsbedingungen liegen beim jeweiligen Modell-Anbieter (z. B. auf der Modellseite bei Hugging Face). Bitte vor einer Weitergabe oder gewerblichen Nutzung prüfen.
+- **Externe Dienste** (Tavily, DuckDuckGo, Context7) unterliegen deren Nutzungsbedingungen. Für Tavily brauchst du einen eigenen API-Key in `config.json`.
+
+> **Hinweis:** Getestet ist Jarvis nur unter **Linux** (Ubuntu, NVIDIA-GPU). Windows und macOS sind ungetestet.
 
 ---
 

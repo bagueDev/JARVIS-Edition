@@ -1,4 +1,4 @@
-# Jarvis Edition v3.0 – direkte Abhängigkeiten (Versionen aus der getesteten .venv)
+# Jarvis Edition v3.1 – direkte Abhängigkeiten (Versionen aus der getesteten .venv)
 # Installation:  python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 # Danach (einmalig):  playwright install chromium
 # Externe Programme (nicht per pip): llama-server (llama.cpp), optional ffmpeg, Ollama (Embeddings)
