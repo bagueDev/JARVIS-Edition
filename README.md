@@ -112,6 +112,15 @@ cp build/bin/llama-server /pfad/zum/projekt/llama-server-mcp
 
 > **Hinweis:** `LLAMA_OPENSSL=ON` wird nur für den MCP-over-HTTPS-Proxy (z. B. Context7) benötigt. Ohne HTTPS-MCP reicht `-DGGML_CUDA=ON`. Für AMD-GPUs stattdessen `-DGGML_VULKAN=ON` verwenden.
 
+### Tests (optional)
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+Die Tests (Zugriffsschutz, Chats, Chat-Import, Config-Prüfung, RAG-Quellen löschen) laufen in wenigen Sekunden mit temporären Ordnern. Deine echten Chats, dein RAG und deine `config.json` bleiben unberührt. Es wird weder ein Modell noch Ollama benötigt.
+
 ### Sprachausgabe (optional: Kokoro)
 
 Kokoro ist **nicht** Teil von Jarvis und muss separat installiert und gestartet werden. Jarvis erwartet eine Gradio-Oberfläche unter `kokoro_url` (Standard `http://127.0.0.1:7865`) mit der Funktion `generate` (Eingaben: Text, Sprache `EN`/`DE`, Stimme, Tempo, GPU, Format, Dateiname). Sprache, Stimme, Tempo und GPU wählst du im Tab **Parameter** → *Sprachausgabe (Kokoro)*; aktiviert wird die Ausgabe per 🔊-Checkbox im Chat. Ohne Kokoro nutzt Jarvis `espeak` (Linux) bzw. `say` (macOS), unter Windows gibt es dann keine Sprachausgabe. Die zugehörigen Felder der `config.json`: `kokoro_url`, `kokoro_lang`, `kokoro_voice`, `kokoro_speed`, `kokoro_use_gpu`, `tts_max_chars`.
