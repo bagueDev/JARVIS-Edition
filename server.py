@@ -1668,11 +1668,30 @@ def _stop_own_llama_server():
     finally:
         llama_server_process = None
 
+def _stop_own_mcp_server():
+    """Beendet einen vom UI gestarteten MCP-Server (extern gestartete bleiben unangetastet)."""
+    global mcp_process
+    proc = mcp_process
+    if proc is None or proc.poll() is not None:
+        return
+    try:
+        proc.terminate()
+        proc.wait(timeout=5)
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+    finally:
+        mcp_process = None
+
 @app.on_event("shutdown")
 async def _on_shutdown():
+    _stop_own_mcp_server()
     _stop_own_llama_server()
 
 atexit.register(_stop_own_llama_server)
+atexit.register(_stop_own_mcp_server)
 
 # ============== START ==============
 

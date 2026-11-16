@@ -151,7 +151,7 @@ Das Skript startet Ollama (Embeddings) + Web-UI. Der MCP-Server und das Modell w
 ./jarvis-app.sh           # oder direkt starten
 ```
 
-Der Starter startet den Server (falls er noch nicht läuft), wartet bis er bereit ist und öffnet Jarvis in einem eigenen Fenster ohne Adressleiste und mit dem Jarvis-Icon. Das Fenster nutzt GTK3 + WebKit2GTK des Systems (Ubuntu: `python3-gi`, `gir1.2-webkit2-4.0`), es sind keine pip-Pakete nötig; ohne diese Pakete öffnet sich stattdessen der Standardbrowser. Externe Links werden im Standardbrowser geöffnet. Der Server läuft nach dem Schließen des Fensters weiter (z. B. für den Zugriff vom Handy). Entfernen: `./install_launcher.sh --remove`.
+Der Starter startet den Server (falls er noch nicht läuft), wartet bis er bereit ist und öffnet Jarvis in einem eigenen Fenster ohne Adressleiste und mit dem Jarvis-Icon. Das Fenster nutzt GTK3 + WebKit2GTK des Systems (Ubuntu: `python3-gi`, `gir1.2-webkit2-4.0`), es sind keine pip-Pakete nötig; ohne diese Pakete öffnet sich stattdessen der Standardbrowser. Externe Links werden im Standardbrowser geöffnet. Schließt du das Fenster, beendet die App den Server samt Modell (`llama-server`) und einem im UI gestarteten MCP-Server – aber nur, wenn sie ihn selbst gestartet hat. Lief Jarvis schon vorher (z. B. per `./start.sh`), bleibt es unangetastet. Entfernen: `./install_launcher.sh --remove`.
 
 ### Manuell: Custom UI
 
@@ -839,6 +839,7 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 **🖥️ Desktop-App & Icon**
 - Neues App-Icon (`static/`, erzeugt von `tools/make_icon.py`), Favicon, Apple-Touch-Icon und `manifest.json` ("Zum Startbildschirm hinzufügen" am Handy).
 - Starter für den Linux-Desktop: `jarvis-app.sh`, `jarvis_window.py` (eigenes App-Fenster) und `install_launcher.sh` (Menü-Eintrag).
+- Beim Schließen des App-Fensters werden Server, Modell und MCP-Server mit beendet (nur wenn die App den Server gestartet hat). Der Server stoppt dazu beim Beenden auch einen im UI gestarteten MCP-Server.
 
 **⚡ Gebündelte Embeddings & Handbuch**
 - Embeddings werden gebündelt über Ollama (`/api/embed`, 16 Texte pro Aufruf) berechnet – beim Chat-Import und beim Hinzufügen von Dokumenten zum RAG. Im Test rund 4–5× schneller bei identischen Vektoren. Ältere Ollama-Versionen ohne `/api/embed` fallen automatisch auf Einzelaufrufe zurück; bei Fehlern wird weiterhin abgebrochen statt Nullvektoren zu speichern.
