@@ -135,7 +135,7 @@ Ein passendes GGUF-Modell besorgen: Auf **Hugging Face** nach `gguf textgen` suc
 
 ### Empfohlen: `start.sh`
 
-Das Skript startet `llama-server` + MCP-Server + Web-UI in einem Schritt:
+Das Skript startet Ollama (Embeddings) + Web-UI. Der MCP-Server und das Modell werden bei Bedarf im UI gestartet (MCP-Tab bzw. Setup-Tab):
 
 ```bash
 ./start.sh          # Qwen 3.5 9B (Standard)
@@ -832,6 +832,9 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 ## 📜 Changelog
 
 ### November 2026
+
+**🔌 MCP nur auf Wunsch**
+- `start.sh` (und damit der Desktop-Starter) startet den MCP-Server nicht mehr automatisch. Er wird im Jarvis-UI gestartet, wenn man ihn für die llama.cpp WebUI braucht.
 
 **🖥️ Desktop-App & Icon**
 - Neues App-Icon (`static/`, erzeugt von `tools/make_icon.py`), Favicon, Apple-Touch-Icon und `manifest.json` ("Zum Startbildschirm hinzufügen" am Handy).
