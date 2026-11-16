@@ -611,6 +611,36 @@ async def get_models(folder: str = None):
     
     return {"models": sorted(models, key=lambda x: x["name"]), "folder": folder}
 
+@app.get("/api/browse-dirs")
+async def browse_dirs(path: str = ""):
+    """Ordner-Browser fuer die Modell-Ordner: listet nur Unterordner (keine Dateien, keine versteckten)."""
+    start = (path or "").strip() or load_config().get("model_dir") or os.path.expanduser("~")
+    cur = os.path.realpath(os.path.expanduser(start))
+    while cur and not os.path.isdir(cur):      # nicht vorhandener Pfad: naechsten vorhandenen Elternordner nehmen
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    if not os.path.isdir(cur):
+        cur = os.path.expanduser("~")
+    dirs, error, gguf = [], None, 0
+    try:
+        for name in sorted(os.listdir(cur), key=str.lower):
+            if name.startswith("."):
+                continue
+            full = os.path.join(cur, name)
+            if os.path.isdir(full):
+                dirs.append(name)
+            elif name.lower().endswith(".gguf"):
+                gguf += 1
+    except PermissionError:
+        error = "Keine Berechtigung fuer diesen Ordner"
+    except OSError as e:
+        error = str(e)
+    parent = os.path.dirname(cur)
+    return {"path": cur, "parent": parent if parent != cur else None,
+            "dirs": dirs, "gguf_count": gguf, "error": error}
+
 @app.post("/api/launch-server")
 async def launch_server(
     model: str = Form(),

@@ -412,6 +412,9 @@
                                     <div class="flex space-x-2">
                                         <input type="text" id="model-folder" value="" placeholder="z.B. /pfad/zu/deinen/Modellen"
                                             class="flex-1 px-3 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-blue-500 text-base md:text-sm">
+                                        <button type="button" onclick="openFolderBrowser('model-folder', scanModels)" title="Ordner auswählen" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded">
+                                            <i class="fas fa-folder-open"></i>
+                                        </button>
                                         <button onclick="scanModels()" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded">
                                             <i class="fas fa-search"></i>
                                         </button>
@@ -588,6 +591,9 @@
                                         <div class="flex space-x-2 mb-2">
                                             <input type="text" id="mtp-draft-model-folder" value="" placeholder="z.B. /pfad/zu/mtp-head-dateien"
                                                 class="flex-1 px-3 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-cyan-500 text-base md:text-sm">
+                                            <button type="button" onclick="openFolderBrowser('mtp-draft-model-folder', scanMtpDraftModels)" title="Ordner auswählen" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded">
+                                                <i class="fas fa-folder-open"></i>
+                                            </button>
                                             <button onclick="scanMtpDraftModels()" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded">
                                                 <i class="fas fa-search"></i>
                                             </button>
@@ -623,6 +629,9 @@
                                         <div class="flex space-x-2">
                                             <input type="text" id="draft-model-folder" value="" placeholder="z.B. /pfad/zu/kleinen/Modellen"
                                                 class="flex-1 px-3 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-orange-500 text-base md:text-sm">
+                                            <button type="button" onclick="openFolderBrowser('draft-model-folder', scanDraftModels)" title="Ordner auswählen" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded">
+                                                <i class="fas fa-folder-open"></i>
+                                            </button>
                                             <button onclick="scanDraftModels()" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded">
                                                 <i class="fas fa-search"></i>
                                             </button>
@@ -3233,6 +3242,65 @@ loadTools();
             updateOpenLlamaUi();
             setTimeout(updateOpenLlamaUi, 1500); // nach dem Laden der gespeicherten Config
         });
+    })();
+</script>
+<div id="folder-browser" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+    <div class="bg-gray-800 border border-gray-600 rounded-xl w-full max-w-lg flex flex-col" style="max-height:80vh">
+        <div class="px-4 py-3 border-b border-gray-700 flex items-center justify-between">
+            <span class="font-semibold"><i class="fas fa-folder-open mr-2 text-yellow-400"></i>Ordner auswählen</span>
+            <button type="button" onclick="closeFolderBrowser()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <div id="fb-path" class="px-4 py-2 text-xs text-gray-300 font-mono break-all border-b border-gray-700"></div>
+        <div id="fb-list" class="flex-1 overflow-y-auto px-2 py-2 text-sm"></div>
+        <div class="px-4 py-3 border-t border-gray-700 flex items-center justify-between gap-3">
+            <span id="fb-info" class="text-xs text-gray-400"></span>
+            <div class="flex gap-2">
+                <button type="button" onclick="closeFolderBrowser()" class="px-3 py-2 bg-gray-600 hover:bg-gray-500 rounded">Abbrechen</button>
+                <button type="button" onclick="selectBrowsedFolder()" class="px-3 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">Diesen Ordner wählen</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    // Ordner-Browser für die Modell-Ordner-Felder (listet nur Unterordner über /api/browse-dirs)
+    (function () {
+        let target = null, onPick = null, current = '';
+        async function load(path) {
+            const list = document.getElementById('fb-list');
+            try {
+                const res = await fetch('/api/browse-dirs?path=' + encodeURIComponent(path || ''));
+                const d = await res.json();
+                current = d.path;
+                document.getElementById('fb-path').textContent = d.path;
+                document.getElementById('fb-info').textContent = d.error ? d.error : (d.gguf_count + ' Modell(e) (.gguf) in diesem Ordner');
+                list.textContent = '';
+                const add = (label, icon, p) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'w-full text-left px-3 py-2 rounded hover:bg-gray-700 flex items-center';
+                    const i = document.createElement('i'); i.className = 'fas ' + icon + ' mr-3 text-yellow-400 w-4';
+                    const t = document.createElement('span'); t.textContent = label;
+                    b.append(i, t); b.onclick = () => load(p); list.appendChild(b);
+                };
+                if (d.parent) add('.. (eine Ebene hoch)', 'fa-level-up-alt', d.parent);
+                const sep = d.path.endsWith('/') ? '' : '/';
+                d.dirs.forEach(n => add(n, 'fa-folder', d.path + sep + n));
+                if (!d.dirs.length) { const e = document.createElement('div'); e.className = 'px-3 py-2 text-gray-500'; e.textContent = 'Keine Unterordner'; list.appendChild(e); }
+            } catch (e) {
+                list.textContent = 'Fehler beim Laden: ' + e;
+            }
+        }
+        window.openFolderBrowser = function (inputId, scanFn) {
+            target = document.getElementById(inputId); onPick = scanFn;
+            document.getElementById('folder-browser').classList.remove('hidden');
+            load(target ? target.value : '');
+        };
+        window.closeFolderBrowser = function () { document.getElementById('folder-browser').classList.add('hidden'); };
+        window.selectBrowsedFolder = function () {
+            if (target) { target.value = current; target.dispatchEvent(new Event('change')); }
+            window.closeFolderBrowser();
+            if (typeof onPick === 'function') onPick();
+        };
     })();
 </script>
 </body>
