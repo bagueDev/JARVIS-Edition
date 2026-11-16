@@ -28,6 +28,8 @@ from backend import LLMBackend, KOKORO_VOICES, KOKORO_DEFAULT_VOICE
 
 # Initialize backend
 backend = LLMBackend()
+backend._init_chroma()
+backend._init_memory()
 
 # ============== MCP SERVER MANAGEMENT ==============
 
