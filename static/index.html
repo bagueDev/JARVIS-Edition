@@ -709,9 +709,6 @@
                                 <h3 class="text-lg font-semibold flex items-center">
                                     <i class="fas fa-folder-open mr-2 text-yellow-400"></i>Geladene Dokumente
                                 </h3>
-                                <button onclick="clearRag()" class="px-3 py-1 bg-red-600 hover:bg-red-700 rounded text-sm">
-                                    <i class="fas fa-trash mr-1"></i>Alle löschen
-                                </button>
                             </div>
                             <div id="rag-documents" class="space-y-2">
                                 <p class="text-gray-500 text-sm">Keine Dokumente geladen</p>
@@ -2220,17 +2217,65 @@ loadTools();
         }
         
         async function loadRagDocuments() {
-            const res = await fetch('/api/rag/documents');
-            const data = await res.json();
-            
             const container = document.getElementById('rag-documents');
-            if (data.success && data.documents) {
-                container.innerHTML = data.documents;
-            } else {
-                container.innerHTML = '<p class="text-gray-500 text-sm">Keine Dokumente geladen</p>';
+            try {
+                const res = await fetch('/api/rag/sources');
+                const data = await res.json();
+                const sources = (data.success && data.sources) ? data.sources : [];
+                if (sources.length === 0) {
+                    container.innerHTML = '<p class="text-gray-500 text-sm">Keine Dokumente geladen</p>';
+                    return;
+                }
+                const rowHtml = s => `
+                    <div class="flex items-center gap-2 p-2 bg-gray-700/50 rounded text-sm">
+                        <span class="flex-1 truncate" title="${escapeHtml(s.source)}">${escapeHtml(s.source)}</span>
+                        <span class="text-xs text-gray-500 whitespace-nowrap">${s.chunks} Chunks</span>
+                        <button data-source="${escapeHtml(s.source)}" onclick="deleteRagSource(this.dataset.source)" title="Quelle löschen"
+                            class="text-gray-400 hover:text-red-400 px-1"><i class="fas fa-trash"></i></button>
+                    </div>`;
+                const docs = sources.filter(s => s.type !== 'chat_import');
+                const chats = sources.filter(s => s.type === 'chat_import');
+                let html = docs.map(rowHtml).join('');
+                if (chats.length) {
+                    const chunkSum = chats.reduce((n, s) => n + s.chunks, 0);
+                    const MAXSHOWN = 200;
+                    html += `
+                        <details class="bg-gray-700/30 rounded">
+                            <summary class="flex items-center gap-2 p-2 cursor-pointer text-sm list-none">
+                                <i class="fas fa-comments text-green-400"></i>
+                                <span class="flex-1">Importierte Chats (${chats.length} Gespräche)</span>
+                                <span class="text-xs text-gray-500">${chunkSum} Chunks</span>
+                                <button onclick="event.preventDefault(); deleteRagChatImports(${chats.length})" title="Alle importierten Chats löschen"
+                                    class="px-2 py-0.5 text-xs bg-red-600 hover:bg-red-700 rounded">Alle entfernen</button>
+                            </summary>
+                            <div class="space-y-1 p-2 max-h-72 overflow-y-auto">
+                                ${chats.slice(0, MAXSHOWN).map(rowHtml).join('')}
+                                ${chats.length > MAXSHOWN ? `<p class="text-xs text-gray-500 text-center py-1">… und ${chats.length - MAXSHOWN} weitere (über "Alle entfernen" löschbar)</p>` : ''}
+                            </div>
+                        </details>`;
+                }
+                container.innerHTML = html;
+            } catch (e) {
+                container.innerHTML = '<p class="text-red-400 text-sm">Fehler beim Laden: ' + escapeHtml(String(e)) + '</p>';
             }
         }
-        
+
+        async function deleteRagSource(source) {
+            if (!confirm('Quelle "' + source + '" mit allen Chunks aus dem RAG löschen?')) return;
+            const formData = new FormData();
+            formData.append('source', source);
+            const data = await (await fetch('/api/rag/delete-source', { method: 'POST', body: formData })).json();
+            if (!data.success) alert('✗ ' + data.error);
+            loadRagDocuments();
+        }
+
+        async function deleteRagChatImports(count) {
+            if (!confirm('Alle ' + count + ' importierten Gespräche aus dem RAG löschen? (Dokumente und Projekt-RAG bleiben erhalten.)')) return;
+            const data = await (await fetch('/api/rag/delete-chat-imports', { method: 'POST' })).json();
+            alert(data.success ? '✓ ' + data.message : '✗ ' + data.error);
+            loadRagDocuments();
+        }
+
         // ============== LOGS ==============
         async function refreshLogs() {
             try {
@@ -2261,15 +2306,6 @@ loadTools();
                 }
             }
         }, 3000);
-        
-        async function clearRag() {
-            if (!confirm('Alle RAG-Dokumente wirklich löschen?')) return;
-            
-            const res = await fetch('/api/rag/clear', { method: 'POST' });
-            const data = await res.json();
-            alert(data.success ? '✓ ' + data.message : '✗ ' + data.error);
-            loadRagDocuments();
-        }
         
         async function loadRagStats() {
             const res = await fetch('/api/rag/stats');

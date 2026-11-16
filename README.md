@@ -559,7 +559,9 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | `/api/rag/import-chats/status` | GET | Fortschritt des Chat-Imports |
 | `/api/rag/documents` | GET | Geladene Dokumente |
 | `/api/rag/stats` | GET | RAG-Statistiken |
-| `/api/rag/clear` | POST | Alle Dokumente löschen |
+| `/api/rag/sources` | GET | RAG-Quellen mit Chunk-Zahl und Typ |
+| `/api/rag/delete-source` | POST | Alle Chunks einer Quelle löschen |
+| `/api/rag/delete-chat-imports` | POST | Alle importierten ChatGPT-/Claude-Gespräche löschen |
 
 ### Memory
 

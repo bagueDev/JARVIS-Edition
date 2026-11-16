@@ -1100,21 +1100,36 @@ async def rag_documents():
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-@app.delete("/api/rag/document/{name}")
-async def rag_delete_document(name: str):
-    """Delete RAG document"""
-    return {"success": True, "message": f"Dokument '{name}' wäre zu löschen (ChromaDB reset erforderlich)"}
-
-@app.post("/api/rag/clear")
-async def rag_clear():
-    """Clear all RAG data"""
+@app.get("/api/rag/sources")
+async def rag_sources():
+    """Strukturierte Liste der RAG-Quellen (Name, Chunks, Typ)"""
     try:
-        backend.use_rag = False
-        backend.current_knowledge = None
-        backend.current_knowledge_file = None
-        return {"success": True, "message": "RAG geleert"}
+        return {"success": True, "sources": await asyncio.to_thread(backend.list_rag_sources)}
     except Exception as e:
         return {"success": False, "error": str(e)}
+
+@app.post("/api/rag/delete-source")
+async def rag_delete_source(source: str = Form()):
+    """Alle Chunks einer Quelle löschen (Quellenname im Body, da er Sonderzeichen enthalten kann)"""
+    try:
+        n = await asyncio.to_thread(backend.delete_rag_source, source)
+        return {"success": True, "deleted": n, "message": f"{n} Chunks von '{source}' gelöscht"}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+@app.post("/api/rag/delete-chat-imports")
+async def rag_delete_chat_imports():
+    """Alle importierten ChatGPT-/Claude-Gespräche aus dem RAG entfernen"""
+    try:
+        n = await asyncio.to_thread(backend.delete_rag_chat_imports)
+        return {"success": True, "deleted": n, "message": f"{n} Chunks importierter Chats gelöscht"}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+@app.delete("/api/rag/document/{name}")
+async def rag_delete_document(name: str):
+    """RAG-Dokument (Quelle) löschen"""
+    return await rag_delete_source(name)
 
 @app.get("/api/rag/stats")
 async def rag_stats():

@@ -2812,6 +2812,46 @@ class LLMBackend:
     def chat_import_status(self) -> dict:
         return dict(getattr(self, "_chat_import_status", None) or {"running": False, "finished": False})
 
+    # ============== RAG: Quellen auflisten / gezielt loeschen ==============
+    def list_rag_sources(self) -> list:
+        """Alle Quellen im RAG: [{source, chunks, type, date}] (type z.B. 'chat_import' oder '')."""
+        collection = self._init_chroma()
+        if collection is None:
+            return []
+        metas = collection.get(include=["metadatas"]).get("metadatas") or []
+        sources = {}
+        for m in metas:
+            m = m or {}
+            src = m.get("source", "unknown")
+            e = sources.setdefault(src, {"source": src, "chunks": 0, "type": m.get("type", ""), "date": m.get("date", "")})
+            e["chunks"] += 1
+        return sorted(sources.values(), key=lambda e: (e["type"] == "chat_import", e["source"].lower()))
+
+    def delete_rag_source(self, source: str) -> int:
+        """Loescht alle Chunks einer Quelle. Rueckgabe: Anzahl geloeschter Chunks."""
+        if not source:
+            raise ValueError("Keine Quelle angegeben.")
+        collection = self._init_chroma()
+        if collection is None:
+            raise RuntimeError("ChromaDB nicht verfuegbar.")
+        ids = collection.get(where={"source": source}, include=[]).get("ids") or []
+        if ids:
+            collection.delete(ids=ids)
+        return len(ids)
+
+    def delete_rag_chat_imports(self) -> int:
+        """Loescht alle importierten ChatGPT-/Claude-Gespraeche. Rueckgabe: Anzahl Chunks."""
+        st = getattr(self, "_chat_import_status", None)
+        if st and st.get("running"):
+            raise RuntimeError("Es laeuft gerade ein Chat-Import.")
+        collection = self._init_chroma()
+        if collection is None:
+            raise RuntimeError("ChromaDB nicht verfuegbar.")
+        ids = collection.get(where={"type": "chat_import"}, include=[]).get("ids") or []
+        for i in range(0, len(ids), 500):
+            collection.delete(ids=ids[i:i + 500])
+        return len(ids)
+
     def get_presets(self): return list(SYSTEM_PRESETS.keys())
     def get_preset_text(self, name): return SYSTEM_PRESETS.get(name, "")
 
