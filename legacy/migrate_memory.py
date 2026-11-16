@@ -6,14 +6,14 @@ und .chroma/jarvis_memory (MCP) in die gemeinsame Collection chroma_db/memory_v2
 - Die alten Collections bleiben unverändert (Backup).
 - Jarvis-Server vorher stoppen (ChromaDB ist nicht für mehrere Prozesse gedacht). Ollama muss laufen.
 
-Aufruf:  .venv/bin/python migrate_memory.py [--dry-run] [--base ORDNER]
+Aufruf:  .venv/bin/python legacy/migrate_memory.py [--dry-run] [--base ORDNER]
 """
 import argparse, os, sys, datetime
 import chromadb, requests
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--dry-run", action="store_true")
-ap.add_argument("--base", default=os.path.dirname(os.path.abspath(__file__)))
+ap.add_argument("--base", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # Projektordner (Skript liegt in legacy/)
 ap.add_argument("--model", default="nomic-embed-text")
 a = ap.parse_args()
 
