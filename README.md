@@ -796,6 +796,9 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 - Fixes: „Chat speichern" warf einen Fehler (vertauschte Argumente), die Liste in der Chat-Verwaltung wurde nie gerendert, und die Enter-Taste in der Verlauf-Suche funktionierte nicht.
 - **Chat-Import (RAG):** ChatGPT- und Claude-Exporte (`conversations.json` oder Export-ZIP) lassen sich im RAG-Tab importieren. Die Gespräche werden eingebettet (nicht in den Verlauf übernommen); erneuter Import überspringt vorhandene Gespräche. Benötigt Ollama mit `nomic-embed-text`.
 
+**⚙️ Setup-Tab**
+- Neues Feld **Zusätzliche Flags** (optional): frei eingegebene `llama-server`-Flags (z. B. `--no-mmap --threads-batch 8`) werden beim Start ans Ende der Kommandozeile angehängt und in `config.json` (`extra_flags`) gemerkt.
+
 ### 3.0 (September 2026)
 
 **🧠 Gemeinsames Gedächtnis & Embeddings**

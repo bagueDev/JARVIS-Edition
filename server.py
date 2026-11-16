@@ -12,6 +12,7 @@ import subprocess
 import signal
 import atexit
 import shutil
+import shlex
 from config_schema import validate_config
 import psutil
 from datetime import datetime
@@ -576,7 +577,8 @@ async def server_status():
         "batch_size": config.get("batch_size", 512),
         "ubatch_size": config.get("ubatch_size", 64),
         "cpu_moe": config.get("cpu_moe", False),
-        "n_cpu_moe": config.get("n_cpu_moe", 15)
+        "n_cpu_moe": config.get("n_cpu_moe", 15),
+        "extra_flags": config.get("extra_flags", "")
     }
 
 @app.post("/api/reasoning-toggle")
@@ -636,7 +638,8 @@ async def launch_server(
     chat_template: str = Form(""),
     compact_pct: str = Form("70"),
     cpu_moe: bool = Form(False),
-    n_cpu_moe: int = Form(15)
+    n_cpu_moe: int = Form(15),
+    extra_flags: str = Form("")
 ):
     """Launch llama-server with specified model"""
     global llama_server_process
@@ -826,6 +829,15 @@ async def launch_server(
                           "Appending load-mode mmap+mlock anyway (may fail at runtime).")
                     cmd += ["--load-mode", "mmap+mlock"]
         
+        # Zusaetzliche Flags (frei eingegeben, werden unveraendert angehaengt; kein Shell-Aufruf)
+        extra_flags = (extra_flags or "").strip()
+        save_config({"extra_flags": extra_flags})
+        if extra_flags:
+            try:
+                cmd += shlex.split(extra_flags)
+            except ValueError as e:
+                return {"success": False, "error": f"Zusätzliche Flags ungültig (Anführungszeichen?): {e}"}
+
         print(f"[Server] Launching: {' '.join(cmd)}")
         
         # Log-Datei für den llama-server öffnen

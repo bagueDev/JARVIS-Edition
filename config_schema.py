@@ -36,6 +36,7 @@ class JarvisConfig(BaseModel):
     confirm_tools: bool = False
     cpu_moe: bool = False
     n_cpu_moe: int = Field(15, ge=0, le=1000)
+    extra_flags: str = ""
 
     mcp_port: int = Field(8000, ge=1, le=65535)
     kokoro_url: str = "http://127.0.0.1:7865"

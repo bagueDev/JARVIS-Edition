@@ -465,6 +465,13 @@
                                     <p class="text-[10px] text-gray-500 mt-1">MoE-Experten der ersten N Layer ins RAM (nur MoE-Modelle; dichte Modelle ignorieren es). Aus = alles auf GPU.</p>
 
                                     <div>
+                                        <label class="block text-sm text-gray-400 mb-1">Zusätzliche Flags <span class="text-gray-600">(optional)</span></label>
+                                        <input type="text" id="extra-flags" placeholder="z.B. --no-mmap --threads-batch 8" spellcheck="false" autocomplete="off"
+                                            class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500 font-mono text-sm">
+                                        <p class="text-[10px] text-gray-500 mt-1">Wird beim Start unverändert an <code>llama-server</code> angehängt (hinter den Feldern oben, Leerzeichen-getrennt, Anführungszeichen erlaubt). Gleiche Flags wie oben können diese überschreiben oder zu einem Startfehler führen.</p>
+                                    </div>
+
+                                    <div>
                                         <label class="block text-sm text-gray-400 mb-2">Chat-Template</label>
                                         <div class="flex items-center space-x-4">
                                             <label class="flex items-center cursor-pointer">
@@ -1956,6 +1963,8 @@ loadTools();
                 const nMoeInput = document.getElementById('n-cpu-moe');
                 if (nMoeInput) nMoeInput.value = status.n_cpu_moe;
             }
+            const extraInput = document.getElementById('extra-flags');
+            if (extraInput && status.extra_flags !== undefined && !extraInput.dataset.loaded) { extraInput.value = status.extra_flags; extraInput.dataset.loaded = '1'; }
         }
         
         async function connectServer() {
@@ -2094,6 +2103,7 @@ loadTools();
             formData.append('compact_pct', compactPct);
             formData.append('cpu_moe', cpuMoe);
             formData.append('n_cpu_moe', nCpuMoe);
+            formData.append('extra_flags', document.getElementById('extra-flags').value);
             
             try {
                 const res = await fetch('/api/launch-server', { method: 'POST', body: formData });
