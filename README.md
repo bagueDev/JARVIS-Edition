@@ -252,7 +252,9 @@ Statt Kommandozeilen-Flags merken zu müssen, werden die wichtigsten `llama-serv
 | CPU-Threads | `-t` | Anzahl der CPU-Threads |
 | KV-Cache-Typ | `-ctk` / `-ctv` | KV-Cache-Komprimierung (q4_0 = ~72% VRAM-Ersparnis) |
 | Batch / Ubatch | `-b` / `-ub` | Batch-Größen für die Generierung (MTP) |
-| MTP Turbo | - | Multi-Token-Prediction für kompatible Modelle |
+| MTP Turbo | `--spec-type draft-mtp`, `--spec-draft-n-max` | Multi-Token-Prediction für kompatible Modelle, Draft Tokens = Token pro Runde |
+| MTP-Draft-Modell (optional) | `--model-draft` | Separate MTP-Head-Datei statt selbstständigem MTP-GGUF |
+| HugePages (mlock) | `--load-mode mmap+mlock` | Modell im RAM festhalten, kein Auslagern (braucht `CAP_IPC_LOCK` bzw. passende Limits) |
 | Flash Attention | `-fa` | Flash Attention (⚠️ nicht mit AMD Vulkan; mit CUDA unterstützt) |
 | Draft-Modell (Speculative Decoding) | `--model-draft`, `--spec-type draft-simple` | Kleines Modell derselben Familie schlägt Token vor, das Hauptmodell prüft sie |
 | Draft GPU Layers | `--n-gpu-layers-draft` | GPU-Layer des Draft-Modells |
@@ -261,6 +263,12 @@ Statt Kommandozeilen-Flags merken zu müssen, werden die wichtigsten `llama-serv
 | Prompt-Cache | `--cache-ram 0` | Deaktiviert gegen OOM auf 8GB-Karten |
 
 Die Werte werden in `config.json` gespeichert und beim Server-Start automatisch als Flags an `llama-server` übergeben. Ein Live-Log zeigt zusätzlich die echten Server-Ausgaben in Echtzeit.
+
+**Speicher-Optimierung:** K- und V-Cache lassen sich getrennt quantisieren (f16, q8_0, q4_0 …); quantisierter V-Cache braucht Flash Attention, das sonst automatisch (`-fa auto`) aktiviert wird. HugePages/mlock hält das Modell fest im RAM; ohne ausreichende Rechte (`CAP_IPC_LOCK`) lädt der Server normal, bei zu niedrigen Limits kann der Start fehlschlagen.
+
+**MTP (Multi-Token-Prediction):** Das Modell sagt mehrere Token auf einmal voraus. Braucht ein kompatibles GGUF (z. B. Qwen 3.5 MTP) oder eine separate MTP-Head-Datei als Draft-Modell und etwas mehr VRAM. Batch- und Ubatch-Größe stehen in derselben Karte.
+
+<img width="720" alt="Speicher-Optimierung und MTP im Setup-Tab" src="screenshots/mtp_speicher.png" />
 
 **Speculative Decoding:** Ein zweites, kleineres Modell mit gleichem Vokabular (z. B. aus derselben Modellfamilie) schlägt mehrere Token vor, das Hauptmodell bestätigt sie in einem Durchgang. Das beschleunigt die Ausgabe, kostet aber zusätzlichen VRAM. Mehr Draft-Tokens bringen mehr Speedup-Potenzial, aber auch mehr verworfene Token. Nicht gleichzeitig mit MTP nutzbar.
 
