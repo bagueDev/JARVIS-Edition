@@ -466,6 +466,7 @@
                                     </button>
                                 </div>
                                 <div id="launch-status" class="mt-3 text-sm min-h-[1.25rem]"></div>
+                                <div id="fit-box" class="hidden mt-3 text-sm rounded-lg border p-3"></div>
                             </div>
 
                             <!-- Core Parameters -->
@@ -1554,6 +1555,7 @@ loadTools();
             checkServerStatus();
             scanModels();
             startResourcePolling();
+            initFitCheck();
             
             // Setup drag & drop
             const dropZone = document.getElementById('drop-zone');
@@ -1583,6 +1585,9 @@ loadTools();
             }
             if (tab === 'mcp') {
                 loadTools();
+            }
+            if (tab === 'setup') {
+                scheduleFitCheck(0);
             }
         }
         
@@ -2054,6 +2059,158 @@ loadTools();
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') refreshResources();
             });
+        }
+
+        // ============== SPEICHER-PROGNOSE (llama-fit-params) ==============
+        // Rechnet vor dem Laden aus, ob Modell + KV-Cache + Puffer in VRAM/RAM passen.
+        const FIT_INPUTS = ['model-select', 'model-folder', 'context-size', 'gpu-layers', 'kv-cache-k', 'kv-cache-v',
+            'flash-attn', 'batch-size', 'ubatch-size', 'cpu-moe', 'n-cpu-moe', 'use-mtp', 'mtp-draft-model-select',
+            'use-speculative', 'draft-model-select', 'draft-gpu-layers', 'extra-flags'];
+        let fitTimer = null, fitSeq = 0;
+
+        function scheduleFitCheck(delay = 700) {
+            clearTimeout(fitTimer);
+            fitTimer = setTimeout(runFitCheck, delay);
+        }
+
+        function fitFormData() {
+            const v = id => document.getElementById(id)?.value ?? '';
+            const c = id => !!document.getElementById(id)?.checked;
+            const fd = new FormData();
+            fd.append('model', v('model-select'));
+            fd.append('folder', v('model-folder'));
+            fd.append('context', v('context-size'));
+            fd.append('gpu_layers', v('gpu-layers'));
+            fd.append('kv_cache_k', v('kv-cache-k'));
+            fd.append('kv_cache_v', v('kv-cache-v'));
+            fd.append('flash_attn', c('flash-attn'));
+            fd.append('batch_size', v('batch-size'));
+            fd.append('ubatch_size', v('ubatch-size'));
+            fd.append('cpu_moe', c('cpu-moe'));
+            fd.append('n_cpu_moe', v('n-cpu-moe'));
+            fd.append('use_mtp', c('use-mtp'));
+            fd.append('mtp_draft_folder', v('mtp-draft-model-folder'));
+            fd.append('mtp_draft_model', v('mtp-draft-model-select'));
+            fd.append('use_speculative', c('use-speculative'));
+            fd.append('draft_folder', v('draft-model-folder'));
+            fd.append('draft_model', v('draft-model-select'));
+            fd.append('draft_gpu_layers', v('draft-gpu-layers'));
+            fd.append('extra_flags', v('extra-flags'));
+            return fd;
+        }
+
+        async function runFitCheck() {
+            const box = document.getElementById('fit-box');
+            if (!box || document.getElementById('tab-setup')?.classList.contains('hidden')) return;
+            if (!document.getElementById('model-select').value) { box.classList.add('hidden'); return; }
+            const seq = ++fitSeq;
+            box.classList.remove('hidden');
+            if (!box.innerHTML) box.className = 'mt-3 text-sm rounded-lg border p-3 border-gray-700 bg-gray-900/40';
+            box.style.opacity = '0.6';
+            const spin = document.getElementById('fit-spin');
+            if (spin) spin.classList.add('fa-spin');
+            else box.innerHTML = '<span class="text-gray-400"><i class="fas fa-rotate fa-spin mr-2"></i>Berechne Speicher-Prognose …</span>';
+            let data = null;
+            try {
+                const res = await fetch('/api/fit-check', { method: 'POST', body: fitFormData() });
+                data = await res.json();
+            } catch (e) { data = { available: true, status: 'unknown', error: 'Server nicht erreichbar' }; }
+            if (seq !== fitSeq) return;      // inzwischen neue Eingabe -> veraltetes Ergebnis verwerfen
+            box.style.opacity = '';
+            renderFit(data);
+        }
+
+        function applyFitSuggestion(kind, value) {
+            if (kind === 'moe') {
+                document.getElementById('cpu-moe').checked = true;
+                document.getElementById('n-cpu-moe').value = value;
+                document.getElementById('gpu-layers').value = 99;
+            } else if (kind === 'ngl') {
+                document.getElementById('gpu-layers').value = value;
+            } else if (kind === 'kv') {
+                document.getElementById('kv-cache-k').value = value;
+                document.getElementById('kv-cache-v').value = value;
+                document.getElementById('flash-attn').checked = true;   // quantisierter V-Cache braucht FA
+            }
+            scheduleFitCheck(0);
+        }
+
+        function renderFit(d) {
+            const box = document.getElementById('fit-box');
+            const head = (icon, cls, text) => `<div class="flex items-center justify-between gap-2 mb-1">
+                <span class="font-semibold ${cls}"><i class="fas ${icon} mr-2"></i>${text}</span>
+                <button onclick="scheduleFitCheck(0)" title="Neu berechnen" class="text-gray-400 hover:text-white">
+                    <i id="fit-spin" class="fas fa-rotate"></i></button></div>`;
+            if (!d || !d.available) {
+                box.className = 'mt-3 text-xs rounded-lg border p-2 border-gray-700 text-gray-500';
+                box.innerHTML = `<i class="fas fa-circle-info mr-1"></i>Speicher-Prognose nicht verfügbar: ${gpuEsc(d?.reason || 'unbekannt')}`;
+                return;
+            }
+            if (d.status === 'unknown') {
+                box.className = 'mt-3 text-sm rounded-lg border p-3 border-gray-700 bg-gray-900/40';
+                box.innerHTML = head('fa-circle-question', 'text-gray-300', 'Prognose nicht möglich') +
+                    `<div class="text-xs text-gray-400">${gpuEsc(d.error || '')}</div>`;
+                return;
+            }
+            const st = {
+                ok:   ['fa-circle-check', 'text-green-400', 'Passt', 'border-green-700/60 bg-green-900/10'],
+                warn: ['fa-triangle-exclamation', 'text-yellow-400', 'Wird knapp', 'border-yellow-700/60 bg-yellow-900/10'],
+                fail: ['fa-circle-xmark', 'text-red-400', 'Passt nicht', 'border-red-700/60 bg-red-900/10'],
+            }[d.status] || ['fa-circle-question', 'text-gray-300', '?', 'border-gray-700'];
+            box.className = `mt-3 text-sm rounded-lg border p-3 ${st[3]}`;
+            let html = head(st[0], st[1], st[2]);
+            const v = d.vram, r = d.ram;
+            if (v) {
+                const over = v.need_mb > v.free_mb;
+                const sz = mb => mb < 1024 ? `${mb} MB` : `${fmtGb(mb)} GB`;
+                const parts = [`Modell ${sz(v.model_mb)}`, `KV-Cache ${sz(v.context_mb)}`, `Puffer ${sz(v.compute_mb)}`];
+                if (v.draft_mb) parts.push(`Draft ~${sz(v.draft_mb)}`);
+                html += `<div class="text-gray-300"><span class="text-gray-400 w-12 inline-block">VRAM</span>
+                    <b class="${over ? 'text-red-400' : ''}">${fmtGb(v.need_mb)} GB</b> von ${fmtGb(v.free_mb)} GB frei
+                    <span class="text-gray-500 text-xs block sm:inline sm:ml-1">(${parts.join(' · ')})</span></div>`;
+            }
+            if (r) {
+                const over = r.need_mb > r.free_mb;
+                html += `<div class="text-gray-300"><span class="text-gray-400 w-12 inline-block">RAM</span>
+                    <b class="${over ? 'text-red-400' : ''}">${fmtGb(r.need_mb)} GB</b> von ${fmtGb(r.free_mb)} GB frei
+                    ${r.model_mb >= 1024 ? '<span class="text-gray-500 text-xs block sm:inline sm:ml-1">(Gewichte/Experten im RAM)</span>' : ''}</div>`;
+            }
+            // Vorschlaege
+            const tips = [];
+            const btn = (kind, val) => `<button onclick="applyFitSuggestion('${kind}', '${val}')"
+                class="ml-2 px-2 py-0.5 text-xs rounded bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 border border-blue-500/30">Übernehmen</button>`;
+            const s = d.suggestion;
+            const curNgl = parseInt(document.getElementById('gpu-layers').value) || 0;
+            if (s && s.n_cpu_moe) {
+                tips.push(`Experten von <b>${s.n_cpu_moe}</b> Schichten in den RAM (CPU-MoE ${s.n_cpu_moe})${s.fits ? '' : ' – trotzdem knapp'}${btn('moe', s.n_cpu_moe)}`);
+            } else if (s && s.ngl < curNgl) {
+                tips.push(`GPU-Layers auf <b>${s.ngl}</b> senken (Rest läuft auf der CPU, langsamer)${btn('ngl', s.ngl)}`);
+            }
+            const kvK = document.getElementById('kv-cache-k').value;
+            if (d.status !== 'ok' && v && v.context_mb > 512 && kvK === 'f16') {
+                tips.push(`KV-Cache q8_0 spart ca. ${fmtGb(v.context_mb / 2)} GB${btn('kv', 'q8_0')}`);
+            } else if (d.status !== 'ok' && v && v.context_mb > 512 && kvK === 'q8_0') {
+                tips.push(`KV-Cache q4_0 spart ca. ${fmtGb(v.context_mb / 2)} GB (etwas ungenauer)${btn('kv', 'q4_0')}`);
+            }
+            if (d.status !== 'ok' && v && v.context_mb > v.model_mb / 2) tips.push('oder kleineren Kontext wählen');
+            if (tips.length) html += `<div class="mt-2 text-xs text-gray-300"><i class="fas fa-lightbulb text-yellow-400 mr-1"></i>Vorschlag:
+                <ul class="mt-1 ml-5 list-disc space-y-1">${tips.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
+            const notes = [];
+            if (d.llama_running) notes.push('Der laufende llama-server wird beim Start beendet, sein Speicher ist als frei gerechnet.');
+            if (d.draft_estimated) notes.push('Draft-Modell aus der Dateigröße geschätzt.');
+            if (d.extra_flags_ignored) notes.push('Zusätzliche Flags sind nicht berücksichtigt.');
+            if (notes.length) html += `<div class="mt-2 text-xs text-gray-500">${notes.join(' ')}</div>`;
+            box.innerHTML = html;
+        }
+
+        function initFitCheck() {
+            FIT_INPUTS.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('change', () => scheduleFitCheck());
+                if (el.type === 'number' || el.type === 'text') el.addEventListener('input', () => scheduleFitCheck(1200));
+            });
+            scheduleFitCheck(1500);    // nach dem Laden von Modell-Liste und Einstellungen
         }
 
         // ============== SERVER ==============

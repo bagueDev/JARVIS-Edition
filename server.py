@@ -23,6 +23,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, F
 from access_guard import AccessGuard
 from gpu_info import get_gpu_info
 from ram_info import get_ram_info
+import fit_check
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -212,6 +213,18 @@ def llama_server_supports(flag: str) -> bool:
     if not os.path.exists(path):
         return False
     return _supports_cached(path, flag)
+
+def resolve_llama_server_path() -> str:
+    """Priority: env var -> config.json -> Binary im Projektordner -> PATH (z.B. systemweite Installation)."""
+    jarvis_dir = os.path.dirname(os.path.abspath(__file__))
+    path = os.environ.get("LLAMA_SERVER_PATH") or load_config().get("llama_server")
+    if not path or not os.path.exists(path):
+        path = os.path.join(jarvis_dir, "llama-server-mcp")
+    if not os.path.exists(path):
+        path = os.path.join(jarvis_dir, "llama.cpp_new", "build", "bin", "llama-server")
+    if not os.path.exists(path):
+        path = shutil.which("llama-server") or path
+    return path
 
 # Auto-detect if llama-server is already running
 def auto_detect_llama_server():
@@ -752,16 +765,7 @@ async def launch_server(
     try:
         # Start llama-server with new model
         # Priority: env var -> config.json -> Binary im Projektordner -> PATH (z.B. systemweite Installation)
-        jarvis_dir = os.path.dirname(os.path.abspath(__file__))
-        llama_server_path = os.environ.get("LLAMA_SERVER_PATH")
-        if not llama_server_path:
-            llama_server_path = load_config().get("llama_server")
-        if not llama_server_path or not os.path.exists(llama_server_path):
-            llama_server_path = os.path.join(jarvis_dir, "llama-server-mcp")
-        if not os.path.exists(llama_server_path):
-            llama_server_path = os.path.join(jarvis_dir, "llama.cpp_new", "build", "bin", "llama-server")
-        if not os.path.exists(llama_server_path):
-            llama_server_path = shutil.which("llama-server") or llama_server_path
+        llama_server_path = resolve_llama_server_path()
         if not os.path.exists(llama_server_path):
             return {"success": False, "error": f"llama-server Binary nicht gefunden (auch config 'llama_server' ungültig: {load_config().get('llama_server')})"}
         
@@ -1635,6 +1639,68 @@ async def gpu_status():
 async def ram_status():
     """RAM-/Swap-Auslastung inkl. Belegung durch llama-server/Ollama und aktueller Swap-Aktivitaet."""
     return await asyncio.to_thread(get_ram_info)
+
+@app.post("/api/fit-check")
+async def fit_check_endpoint(
+    model: str = Form(...),
+    folder: str = Form(None),
+    context: int = Form(32768),
+    gpu_layers: int = Form(99),
+    kv_cache_k: str = Form("f16"),
+    kv_cache_v: str = Form("f16"),
+    flash_attn: bool = Form(False),
+    batch_size: int = Form(None),
+    ubatch_size: int = Form(None),
+    cpu_moe: bool = Form(False),
+    n_cpu_moe: int = Form(15),
+    use_mtp: bool = Form(False),
+    mtp_draft_folder: str = Form(None),
+    mtp_draft_model: str = Form(None),
+    use_speculative: bool = Form(False),
+    draft_folder: str = Form(None),
+    draft_model: str = Form(None),
+    draft_gpu_layers: int = Form(99),
+    extra_flags: str = Form(""),
+):
+    """Speicher-Prognose vor dem Laden (llama-fit-params-Trockenlauf + freier VRAM/RAM)."""
+    config = load_config()
+    model_path = os.path.join(folder or config.get("model_dir", backend.default_model_dir), model)
+    if not os.path.isfile(model_path):
+        return {"available": False, "reason": "Modell nicht gefunden"}
+    draft_path, draft_on_gpu = None, True
+    if use_speculative and draft_model:
+        draft_path = os.path.join(draft_folder or config.get("draft_model_dir", ""), draft_model)
+        draft_on_gpu = draft_gpu_layers > 0
+    elif use_mtp and mtp_draft_model:
+        draft_path = os.path.join(mtp_draft_folder or config.get("mtp_draft_model_dir", ""), mtp_draft_model)
+    kv_types = {"f32", "f16", "bf16", "q8_0", "q4_0", "q4_1", "iq4_nl", "q5_0", "q5_1"}
+    params = {
+        "model_path": model_path, "context": max(0, context), "gpu_layers": max(0, gpu_layers),
+        "kv_cache_k": kv_cache_k if kv_cache_k in kv_types else "f16",
+        "kv_cache_v": kv_cache_v if kv_cache_v in kv_types else "f16",
+        "flash_attn": flash_attn,
+        "batch_size": batch_size or config.get("batch_size", 512),
+        "ubatch_size": ubatch_size or config.get("ubatch_size", 64),
+        "cpu_moe": cpu_moe, "n_cpu_moe": max(0, n_cpu_moe),
+        "draft_path": draft_path if draft_path and os.path.isfile(draft_path) else None,
+        "draft_on_gpu": draft_on_gpu,
+    }
+
+    def run():
+        gpu = get_gpu_info()
+        ram = get_ram_info()
+        llama_vram = sum(p["used_mb"] for p in gpu.get("processes", []) if p["name"] == "llama-server")
+        llama_ram = sum(p["used_mb"] for p in ram["processes"] if p["name"] == "llama-server")
+        res = fit_check.check(
+            params, binary=fit_check.find_fit_binary(resolve_llama_server_path()),
+            llama_vram_mb=llama_vram, ram_available_mb=ram["total_mb"] - ram["used_mb"],
+            llama_ram_mb=llama_ram)
+        res["llama_running"] = bool(llama_vram or llama_ram)
+        res["extra_flags_ignored"] = bool((extra_flags or "").strip())
+        res["draft_estimated"] = bool(params["draft_path"])
+        return res
+
+    return await asyncio.to_thread(run)
 
 @app.get("/api/server-logs")
 async def get_server_logs():
