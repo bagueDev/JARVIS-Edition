@@ -10,7 +10,7 @@
     <link rel="manifest" href="/static/manifest.json">
     <meta name="theme-color" content="#0a1220">
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@12.3.0/dist/mermaid.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         /* Auswahlfelder: explizit dunkel. Kein `color-scheme: dark` setzen - WebKitGTK (App-Fenster)
@@ -3659,29 +3659,124 @@ loadTools();
                 const container = document.getElementById('chat-messages');
                 container.scrollTop = container.scrollHeight;
                 
-                if (window.mermaid) {
-                    container.querySelectorAll('.mermaid').forEach(async (el) => {
-                        const code = (el.textContent || '').trim();
-                        if (!code) {
-                            el.innerHTML = '<div class="text-gray-500 italic">(leeres Diagramm)</div>';
-                            return;
-                        }
-                        try {
-                            const id = 'mmd' + Math.random().toString(36).slice(2, 10);
-                            const { svg } = await mermaid.render(id, code);
-                            el.innerHTML = svg;
-                        } catch (mErr) {
-                            console.error('Mermaid error:', mErr);
-                            const esc = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                            el.innerHTML = `<details class="text-left"><summary class="text-red-400 cursor-pointer">⚠️ Diagramm-Fehler (klicken für rohen Code)</summary><pre class="text-xs text-gray-300 whitespace-pre-wrap break-all bg-gray-800 p-2 rounded mt-1">${esc}</pre></details>`;
-                        }
-                    });
-                }
+                if (window.mermaid) renderMermaidIn(container);
             } catch (err) {
                 console.error('Render error:', err);
             }
         }
         
+        // --- Mermaid ---------------------------------------------------------------------------
+        // Ergebnisse je Code merken: Der Chat wird beim Streamen und danach mehrfach neu gezeichnet,
+        // ohne Cache würde jedes Diagramm jedes Mal neu (und kurz verzerrt) gerendert.
+        const mermaidCache = new Map();          // code -> {svg} | {error}
+        let mermaidRun = 0;
+
+        function mermaidErrorHtml(code, msg) {
+            const short = String(msg || '').split('\n').slice(0, 3).join(' ').slice(0, 300);
+            return `<details class="text-left"><summary class="text-red-400 cursor-pointer">⚠️ Diagramm-Fehler (klicken für Details und rohen Code)</summary>`
+                 + `<div class="text-xs text-red-300 mt-1">${escapeHtml(short)}</div>`
+                 + `<pre class="text-xs text-gray-300 whitespace-pre-wrap break-all bg-gray-800 p-2 rounded mt-1">${escapeHtml(code)}</pre></details>`;
+        }
+
+        function cleanupMermaidLeftovers(id) {
+            // mermaid.render legt Hilfselemente direkt in <body> an und lässt sie bei Fehlern stehen
+            // (die "Syntax error"-Bombe außerhalb des Chats). Gezielt und zusätzlich allgemein entfernen.
+            [id, 'd' + id, 'i' + id].forEach(x => { const n = document.getElementById(x); if (n) n.remove(); });
+            document.querySelectorAll('body > [id^="dmmd"], body > svg[id^="mmd"], body > div[id^="dmermaid"]').forEach(n => n.remove());
+        }
+
+        // Typische Modellfehler in Mermaid-Code reparieren. Wird nur benutzt, wenn der Originalcode
+        // nicht parst; jede Regel ändert nur, was sonst sicher ein Syntaxfehler wäre.
+        const MERMAID_TYPES = /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(-v2)?|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|mindmap|timeline|sankey(-beta)?|xychart(-beta)?|block(-beta)?|packet(-beta)?|kanban|architecture(-beta)?|radar(-beta)?|treemap(-beta)?|C4\w*|zenuml|%%\{)/;
+
+        function fixMermaidReserved(code) {
+            const reserved = ['end', 'graph', 'subgraph', 'class', 'classDef', 'style', 'click', 'flowchart'];
+            let out = code;
+            for (const w of reserved) {
+                if (!new RegExp(`(classDef\\s+)${w}(\\s)`).test(out)) continue;
+                const nw = w + 'Cls';
+                out = out.replace(new RegExp(`(classDef\\s+)${w}(\\s)`, 'g'), `$1${nw}$2`)
+                         .replace(new RegExp(`:::${w}\\b`, 'g'), `:::${nw}`)
+                         .replace(new RegExp(`^(\\s*class\\s+[^\\n]+\\s)${w}\\s*;?\\s*$`, 'gm'), `$1${nw}`);
+            }
+            return out;
+        }
+
+        function repairMermaid(code) {
+            let lines = code.replace(/\r/g, '').split('\n');
+            // 1) Vorgeplänkel/Denktext vor der eigentlichen Diagrammzeile entfernen
+            const first = lines.findIndex(l => MERMAID_TYPES.test(l.trim()));
+            if (first > 0) lines = lines.slice(first);
+            let head = (lines[0] || '').trim();
+            // 2) "bar title X" + "name : wert" ist kein Mermaid-Typ -> Tortendiagramm
+            if (/^bar\b/i.test(head)) {
+                const title = head.replace(/^bar\s*/i, '').replace(/^title\s*/i, '').trim();
+                lines = ['pie' + (title ? ' title ' + title.replace(/^"|"$/g, '') : '')].concat(
+                    lines.slice(1).map(l => {
+                        const m = l.match(/^\s*"?([^":]+?)"?\s*:\s*([\d.]+)\s*$/);
+                        return m ? `    "${m[1].trim()}" : ${m[2]}` : null;   // erfundene Zeilen weglassen
+                    }).filter(l => l !== null));
+                head = lines[0];
+            }
+            // 3) Kopfzeile fehlt (beginnt direkt mit subgraph oder Knoten/Kanten)
+            if (!MERMAID_TYPES.test(head)) lines.unshift('flowchart TD');
+            let out = lines.join('\n');
+            if (/^(flowchart|graph)\b/.test(lines[0].trim())) {
+                let n = 0;
+                // 4a) "subgraph id [Titel]" -> Leerzeichen vor [ stört
+                out = out.replace(/^(\s*subgraph\s+[\w-]+)\s+\[/gm, '$1[');
+                // 4) subgraph-Titel mit Leer-/Sonderzeichen ohne Anführungszeichen
+                out = out.replace(/^(\s*subgraph\s+)([^\n\["]*?[^\w\s\-\["][^\n\["]*?|[^\n\["]*\s[^\n\["]*?)\s*$/gm,
+                    (m, pre, title) => `${pre}sg${++n}["${title.trim()}"]`);
+                // 4b) Kantentexte mit Sonderzeichen oder "1. ..." (sonst Markdown-Liste) in Anführungszeichen
+                const qe = t => /^".*"$/.test(t.trim()) || !/[()\[\]{}"'<>;:#&@=]|^\s*\d+\.\s/.test(t) ? t : '"' + t.trim().replace(/"/g, '#quot;') + '"';
+                out = out.replace(/(\s--)\s+([^->"\n][^\n]*?)\s+(-->|---|-\.->)/g, (m, a, t, b) => `${a} ${qe(t)} ${b}`);
+                out = out.replace(/(-->|---|==>|-\.->)\|([^|\n]+)\|/g, (m, a, t) => `${a}|${qe(t)}|`);
+                // 5) Knotentexte mit ( ) " usw. in [..] / {..} in Anführungszeichen setzen
+                const q = t => '"' + t.trim().replace(/"/g, '#quot;') + '"';
+                out = out.replace(/([\w-]+)\[(?![\[(\/\\])([^\]\n]*)\](?!\))/g, (m, id, t) =>
+                    (/^".*"$/.test(t.trim()) || !/[()"'{}<>|;:#&@=]/.test(t)) ? m : `${id}[${q(t)}]`);
+                out = out.replace(/([\w-]+)\{(?!\{)([^{}\n]*)\}(?!\})/g, (m, id, t) =>
+                    (/^".*"$/.test(t.trim()) || !/[()"'\[\]<>|;:#&@=]/.test(t)) ? m : `${id}{${q(t)}}`);
+            }
+            return fixMermaidReserved(out);
+        }
+
+        async function renderMermaidIn(container) {
+            const run = ++mermaidRun;
+            for (const el of container.querySelectorAll('.mermaid')) {
+                if (run !== mermaidRun) return;              // neueres Neuzeichnen läuft schon
+                const code = (el.textContent || '').trim();
+                if (!code) { el.innerHTML = '<div class="text-gray-500 italic">(leeres Diagramm)</div>'; continue; }
+                let res = mermaidCache.get(code);
+                if (!res) {
+                    const id = 'mmd' + Math.random().toString(36).slice(2, 10);
+                    try {
+                        let src = code;
+                        try { await mermaid.parse(src); }
+                        catch (pErr) {
+                            // Typische Modellfehler (fehlende Kopfzeile, Klammern im Knotentext, end als Klassenname ...)
+                            const fixed = repairMermaid(src);
+                            if (fixed === src) throw pErr;
+                            await mermaid.parse(fixed);
+                            src = fixed;
+                        }
+                        res = { svg: (await mermaid.render(id, src)).svg };
+                    } catch (mErr) {
+                        console.warn('Mermaid error:', mErr);
+                        res = { error: (mErr && (mErr.message || mErr.str)) || String(mErr) };
+                    } finally {
+                        cleanupMermaidLeftovers(id);
+                    }
+                    if (mermaidCache.size > 200) mermaidCache.clear();
+                    mermaidCache.set(code, res);
+                }
+                if (!el.isConnected) continue;
+                el.innerHTML = res.svg || mermaidErrorHtml(code, res.error);
+                el.classList.add('mermaid-done');
+            }
+        }
+
         // HTML aus Modell-/Tool-Text neutralisieren: <style>, <script>, Event-Handler usw.
         // dürfen nie als Markup in die Seite gelangen (sonst ändert sich das Design des ganzen Chats).
         function escapeHtml(str) {
@@ -4255,6 +4350,6 @@ loadTools();
 </script>
 </body>
 <script>
-    mermaid.initialize({ startOnLoad: false, securityLevel: 'loose' });
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'loose', suppressErrorRendering: true });
 </script>
 </html>
