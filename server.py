@@ -24,6 +24,7 @@ from access_guard import AccessGuard
 from gpu_info import get_gpu_info
 from ram_info import get_ram_info
 import fit_check
+import llama_import
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -1380,6 +1381,28 @@ async def suggest_chat_tags(filename: str = Form()):
     except Exception as e:
         return {"success": False, "error": f"Kein Vorschlag möglich (läuft ein Modell?): {str(e)[:150]}"}
     return {"success": True, "tags": tags, "known": [t for t in tags if t in known]}
+
+
+@app.post("/api/chats/import-llama")
+async def import_llama_chats(files: List[UploadFile] = File(...)):
+    """Unterhaltungen aus der llama.cpp-Web-UI importieren (Export-ZIP oder einzelne .jsonl/.json-Dateien)."""
+    uploads, total = [], 0
+    for file in files[:llama_import.MAX_FILES]:
+        name = _safe_upload_name(file.filename)
+        if not name.lower().endswith((".zip", ".jsonl", ".json")):
+            return {"success": False, "error": f"{name}: bitte das Export-ZIP oder .jsonl-Dateien wählen"}
+        blob = await file.read(llama_import.MAX_TOTAL_BYTES + 1)
+        total += len(blob)
+        if total > llama_import.MAX_TOTAL_BYTES:
+            return {"success": False, "error": "Upload zu groß (max. 300 MB)"}
+        uploads.append((name, blob))
+    if not uploads:
+        return {"success": False, "error": "Keine Datei ausgewählt"}
+    try:
+        report = await asyncio.to_thread(backend.import_llama_chats, uploads)
+    except Exception as e:
+        return {"success": False, "error": f"Import fehlgeschlagen: {str(e)[:200]}"}
+    return {"success": True, **report}
 
 
 @app.post("/api/chat/save")

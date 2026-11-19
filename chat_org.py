@@ -83,8 +83,8 @@ def apply_changes(meta, changes):
 
 
 def preserved(old_meta):
-    """Felder, die beim erneuten Speichern eines Chats erhalten bleiben muessen."""
-    return {k: v for k, v in (old_meta or {}).items() if k in ORG_KEYS}
+    """Felder, die beim erneuten Speichern eines Chats erhalten bleiben muessen (inkl. Import-Herkunft)."""
+    return {k: v for k, v in (old_meta or {}).items() if k in ORG_KEYS + ("source",)}
 
 
 # --- Tag-Vorschlaege -------------------------------------------------------------------------

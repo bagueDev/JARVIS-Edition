@@ -212,6 +212,7 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 - **Tags:** eigene Tags je Chat, Vorschläge aus vorhandenen Tags; „KI“ lässt das geladene Modell passende Tags vorschlagen
 - **Filter:** Priorität, Tags und Archiv kombinierbar; die Suche findet Inhalt, Titel und Tags (`#tag` sucht nur in Tags)
 - **Mehrfachauswahl:** Priorität, Tags, Anheften und Archivieren für alle markierten Chats
+- **Import aus der llama.cpp-Web-UI:** „Importieren“ nimmt das Export-ZIP (oder einzelne `.jsonl`-Dateien). Übernommen wird der zuletzt aktive Zweig jeder Unterhaltung mit Titel und Datum; Tool-Aufrufe, Denkprozess und Text-Anhänge erscheinen wie bei Jarvis als aufklappbare Blöcke. Importierte Chats bekommen den Tag `#llama-ui`. Ein erneuter Import legt keine Duplikate an, aktualisiert aber Unterhaltungen, die in der llama.cpp-UI weitergingen – außer sie wurden inzwischen in Jarvis weitergeführt.
 
 Priorität, Tags, Anheften und Archiv stehen im `meta`-Block der jeweiligen Chat-Datei und bleiben beim Weiterchatten erhalten.
 
@@ -677,6 +678,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | `/api/chats/search` | POST | Chat-Verlauf durchsuchen: Inhalt, Titel und Tags (`#tag` nur Tags) |
 | `/api/chats/organize` | POST | Priorität, Tags (setzen/hinzufügen/entfernen), Anheften, Archivieren für einen oder mehrere Chats (JSON) |
 | `/api/chats/suggest-tags` | POST | Tag-Vorschläge vom geladenen Modell (bevorzugt vorhandene Tags) |
+| `/api/chats/import-llama` | POST | Export der llama.cpp-Web-UI importieren (ZIP, `.jsonl` oder älteres `.json`, mehrere Dateien möglich) |
 | `/api/chat/{name}` | GET/DELETE/POST | Chat laden/löschen; `POST /api/chat/save` speichert den aktuellen Chat |
 | `/api/chat/rename/{name}` | POST | Chat umbenennen (Form-Feld `title`) |
 | `/api/chat/preview/{name}` | GET | Chat-Vorschau |

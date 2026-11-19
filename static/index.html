@@ -946,6 +946,11 @@
                             <button onclick="toggleChatSelectMode('verlauf')" class="px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded text-sm">
                                 <i class="fas fa-check-square mr-2"></i>Mehrfachauswahl
                             </button>
+                            <button id="llama-import-btn" onclick="document.getElementById('llama-import-input').click()" class="px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded text-sm"
+                                    title="Export der llama.cpp-Web-UI importieren (ZIP oder .jsonl-Dateien)">
+                                <i class="fas fa-file-import mr-2"></i>Importieren
+                            </button>
+                            <input type="file" id="llama-import-input" class="hidden" accept=".zip,.jsonl,.json" multiple onchange="importLlamaChats(this)">
                             <div class="ml-auto inline-flex rounded-lg bg-gray-800 p-1 text-sm" role="group" aria-label="Ansicht">
                                 <button id="verlauf-view-kanban" onclick="setVerlaufView('kanban')" class="px-3 py-1.5 rounded">
                                     <i class="fas fa-table-columns mr-1.5"></i>Monate
@@ -1923,6 +1928,61 @@ loadTools();
         }
         function resetVerlaufFilters() {
             verlaufPrioFilter.clear(); verlaufTagFilter.clear(); verlaufArchive = false;
+            renderVerlauf();
+        }
+
+        // ---- Import aus der llama.cpp-Web-UI ----
+        async function importLlamaChats(input) {
+            const files = [...(input.files || [])];
+            input.value = '';
+            if (!files.length) return;
+            const btn = document.getElementById('llama-import-btn');
+            const label = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Importiere…';
+            try {
+                const fd = new FormData();
+                files.forEach(f => fd.append('files', f));
+                const d = await (await fetch('/api/chats/import-llama', { method: 'POST', body: fd })).json();
+                if (!d.success) { showToast(d.error || 'Import fehlgeschlagen', 'error'); return; }
+                showImportResult(d);
+                await loadVerlauf();
+            } catch (e) {
+                showToast('Import fehlgeschlagen: ' + e.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = label;
+            }
+        }
+
+        function showImportResult(d) {
+            const parts = [[d.imported, 'neu importiert'], [d.updated, 'aktualisiert'], [d.skipped, 'übersprungen'], [d.failed, 'fehlerhaft']]
+                .filter(([n]) => n).map(([n, t]) => `<b>${n}</b> ${t}`);
+            document.getElementById('import-summary').innerHTML = parts.join(' · ') || 'Nichts gefunden.';
+            const icon = { imported: 'fa-check text-green-400', updated: 'fa-rotate text-blue-400',
+                           skipped: 'fa-minus text-gray-400', failed: 'fa-triangle-exclamation text-red-400' };
+            document.getElementById('import-items').innerHTML = (d.items || []).map(it => `
+                <li class="flex items-start gap-2 bg-gray-900/50 rounded px-2 py-1.5">
+                    <i class="fas ${icon[it.status] || 'fa-circle'} mt-1 w-4 text-center shrink-0"></i>
+                    <div class="min-w-0">
+                        <div class="truncate">${escapeHtml(it.title || it.file)}</div>
+                        <div class="text-xs text-gray-400">${escapeHtml(it.message || '')}</div>
+                    </div>
+                </li>`).join('');
+            document.getElementById('import-show-btn').classList.toggle('hidden', !(d.imported || d.updated));
+            const m = document.getElementById('import-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        function closeImportModal() {
+            const m = document.getElementById('import-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+
+        function showImportedChats() {
+            closeImportModal();
+            verlaufPrioFilter.clear(); verlaufArchive = false;
+            verlaufTagFilter = new Set(['llama-ui']);
             renderVerlauf();
         }
 
@@ -4035,6 +4095,21 @@ loadTools();
      
     <!-- Tool Status Modal -->
     <!-- Tag-Editor (Verlauf) -->
+    <div id="import-modal" class="fixed inset-0 bg-black bg-opacity-60 hidden items-center justify-center z-50 p-4" onclick="if (event.target === this) closeImportModal()">
+        <div class="bg-gray-800 rounded-lg shadow-xl w-full max-w-lg p-5 space-y-4 max-h-[85vh] flex flex-col">
+            <div class="flex items-start justify-between gap-3">
+                <h3 class="text-lg font-bold"><i class="fas fa-file-import mr-2 text-blue-400"></i>Import aus llama.cpp-UI</h3>
+                <button onclick="closeImportModal()" class="text-gray-400 hover:text-white" aria-label="Schließen"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="import-summary" class="text-sm text-gray-300"></div>
+            <ul id="import-items" class="text-sm space-y-1 overflow-y-auto min-h-0"></ul>
+            <div class="flex justify-end gap-2">
+                <button id="import-show-btn" onclick="showImportedChats()" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded hidden">#llama-ui anzeigen</button>
+                <button onclick="closeImportModal()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded">OK</button>
+            </div>
+        </div>
+    </div>
+
     <div id="tag-modal" class="fixed inset-0 bg-black bg-opacity-60 hidden items-center justify-center z-50 p-4" onclick="if (event.target === this) closeTagEditor()">
         <div class="bg-gray-800 rounded-lg w-full max-w-md p-5 space-y-4 border border-gray-700">
             <div class="flex items-start gap-3">

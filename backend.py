@@ -16,6 +16,7 @@ import shutil      # Für Backup-Operationen
 import sys         # Für Logging
 import secrets     # Für Confirm-IDs (Prio 1/P3)
 import chat_org     # Prioritaet/Tags/Pin/Archiv im Chat-Meta
+import llama_import  # Import aus der llama.cpp-Web-UI
 
 # Logging für Debugging
 def log_debug(msg):
@@ -4519,6 +4520,85 @@ class LLMBackend:
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
         return chat_org.org_fields(data["meta"])
+
+    def import_llama_chats(self, uploads):
+        """Unterhaltungen aus der llama.cpp-Web-UI importieren. uploads: [(dateiname, bytes)].
+
+        Bereits importierte Unterhaltungen (gleiche conv_id) werden übersprungen oder, wenn sie in der
+        llama.cpp-UI weitergeführt wurden, aktualisiert - außer der Chat wurde inzwischen in Jarvis
+        weitergeführt. Titel, Priorität, Tags, Pin und Archiv bleiben beim Aktualisieren erhalten.
+        """
+        os.makedirs(CHAT_DIR, exist_ok=True)
+        known = {}
+        for path in glob.glob(os.path.join(CHAT_DIR, "*.json")):
+            try:
+                with open(path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                src = data.get("meta", {}).get("source") or {}
+                if src.get("app") == llama_import.SOURCE_APP and src.get("conv_id"):
+                    known[src["conv_id"]] = (path, data)
+            except Exception:
+                continue
+
+        report = {"imported": 0, "updated": 0, "skipped": 0, "failed": 0, "items": []}
+
+        def note(kind, name, title, msg="", fn=None):
+            report[kind] += 1
+            report["items"].append({"status": kind, "file": name, "title": title, "message": msg, "filename": fn})
+
+        for upload_name, blob in uploads:
+            for name, session, messages in llama_import.read_conversations(upload_name, blob):
+                if session is None:
+                    note("failed", name, "", messages)
+                    continue
+                try:
+                    chat, created = llama_import.convert(session, messages)
+                except Exception as e:
+                    note("failed", name, "", f"Nicht lesbar: {e}")
+                    continue
+                meta, src = chat["meta"], chat["meta"]["source"]
+                title = meta.get("title") or self._generate_chat_title(chat["messages"])
+                if not chat["messages"]:
+                    note("skipped", name, title, "Leere Unterhaltung")
+                    continue
+                mtime = (src["last_modified"] or 0) / 1000 or None
+                if src["conv_id"] in known:
+                    path, old = known[src["conv_id"]]
+                    old_meta, old_src = old.get("meta", {}), old.get("meta", {}).get("source", {})
+                    fn = os.path.basename(path)
+                    if (src["last_modified"] or 0) <= (old_src.get("last_modified") or 0):
+                        note("skipped", name, old_meta.get("title") or title, "Schon importiert", fn)
+                        continue
+                    if len(old.get("messages", [])) != old_src.get("count"):
+                        note("skipped", name, old_meta.get("title") or title,
+                             "In Jarvis weitergeführt, nicht überschrieben", fn)
+                        continue
+                    new_meta = {**meta, **chat_org.preserved(old_meta), "source": src}
+                    new_meta["title"] = old_meta.get("title") or title
+                    self._write_imported_chat(path, {"meta": new_meta, "messages": chat["messages"]}, mtime)
+                    note("updated", name, new_meta["title"], "Aktualisiert", fn)
+                    continue
+                fn = llama_import.filename_for(created)
+                while os.path.exists(os.path.join(CHAT_DIR, fn)):
+                    created += datetime.timedelta(seconds=1)
+                    fn = llama_import.filename_for(created)
+                meta["title"] = title
+                meta = chat_org.apply_changes(meta, {"add_tags": [llama_import.IMPORT_TAG]})
+                path = os.path.join(CHAT_DIR, fn)
+                self._write_imported_chat(path, {"meta": meta, "messages": chat["messages"]}, mtime)
+                known[src["conv_id"]] = (path, {"meta": meta, "messages": chat["messages"]})
+                note("imported", name, title, f"{len(chat['messages'])} Nachrichten", fn)
+        return report
+
+    @staticmethod
+    def _write_imported_chat(path, data, mtime):
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        if mtime:
+            try:
+                os.utime(path, (mtime, mtime))   # Sortierung im Verlauf nach letzter Änderung in der llama.cpp-UI
+            except OSError:
+                pass
 
     def suggest_chat_tags(self, fn, existing_tags):
         """Tags per laufendem llama-server vorschlagen. Wirft bei fehlendem Chat/Server."""

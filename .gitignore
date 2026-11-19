@@ -57,3 +57,6 @@ mobilstoerung_flowchart*.md
 jarvis_konzept_klein
 pitch.md
 startup.out
+
+# Exporte mit privaten Unterhaltungen (z. B. aus der llama.cpp-Web-UI)
+*_conversations.zip
