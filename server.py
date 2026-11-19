@@ -411,6 +411,7 @@ flowchart TD
             # Get speak_active from frontend (default False)
             speak_active = data.get("speak_active", False)
             web_search = data.get("web_search", False)
+            rag_search = bool(data.get("rag_search", False))
             
             # --- DIREKTE TOOL-KOMMANDOS (ohne LLM) ---
             direct_cmd = backend.detect_tool_command(message)
@@ -452,7 +453,7 @@ flowchart TD
                 gen = backend.generate_chat(
                     history, system_prompt, temperature, max_tokens,
                     repeat_penalty, top_p, top_k, None, image_base64, speak_active, web_search,
-                    compact_pct, context_size
+                    compact_pct, context_size, rag_search
                 )
                 
                 # Streamen der Ergebnisse

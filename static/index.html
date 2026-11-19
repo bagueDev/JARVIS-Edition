@@ -278,6 +278,10 @@
                             </button>
                         </div>
                         <div class="flex items-center gap-6 text-gray-400">
+                            <label class="flex items-center gap-1 cursor-pointer hover:text-gray-300" title="RAG durchsuchen: Dokumente und importierte Chats als Kontext mitschicken (kostet Context)">
+                                <input type="checkbox" id="rag-toggle" class="w-4 h-4" onchange="saveRagToggle(this)">
+                                <i class="fas fa-database"></i><span class="hidden sm:inline">RAG</span>
+                            </label>
                             <label class="flex items-center gap-1 cursor-pointer hover:text-gray-300">
                                 <input type="checkbox" id="tts-toggle" class="w-4 h-4">
                                 <i class="fas fa-volume-up"></i>
@@ -3510,7 +3514,8 @@ loadTools();
                     history: chatHistory,  // Send complete history
                     image_base64: imageBase64,
                     speak_active: speakActive,
-                    web_search: webSearch
+                    web_search: webSearch,
+                    rag_search: document.getElementById('rag-toggle').checked
                 }));
                 
                 // Show TTS stop button if TTS is enabled
@@ -3524,6 +3529,17 @@ loadTools();
             ws.onclose = () => stopChat();
         }
         
+        // RAG-Schalter im Chat merken (nur in diesem Browser)
+        function saveRagToggle(el) {
+            try { localStorage.setItem('jarvis-rag-search', el.checked ? '1' : '0'); } catch (e) {}
+        }
+        (function restoreRagToggle() {
+            try {
+                const el = document.getElementById('rag-toggle');
+                if (el) el.checked = localStorage.getItem('jarvis-rag-search') === '1';
+            } catch (e) {}
+        })();
+
         function toBase64(file) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();

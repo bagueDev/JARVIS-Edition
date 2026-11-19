@@ -2691,31 +2691,44 @@ class LLMBackend:
             print(f"RAG add error: {e}")
             return f"❌ Fehler beim Hinzufügen der Dokumente: {str(e)}"
 
-    def query_rag(self, question: str, n_results: int = 10) -> str:
-        """Query the RAG system for relevant context."""
+    # Treffer, die deutlich schlechter als der beste sind, fallen weg. Ein fester Schwellwert taugt nicht:
+    # Bei nomic-embed-text liegen passende und unpassende Fragen oft gleich nah (gemessen ~0.30-0.40).
+    RAG_RELATIVE_MARGIN = 0.06
+    RAG_MAX_DISTANCE = 0.6
+
+    def query_rag(self, question: str, n_results: int = 10, max_chars: int = 32000) -> str:
+        """Relevante RAG-Stücke als Kontext, höchstens max_chars Zeichen."""
         try:
             if not self.use_rag or self.collection is None:
                 return ""
-            # Get embedding for question
             q_embedding = self._get_embedding_strict(question)
-            # Query ChromaDB
             results = self.collection.query(
                 query_embeddings=[q_embedding],
                 n_results=n_results,
-                include=["documents", "metadatas"]
+                include=["documents", "metadatas", "distances"]
             )
             if not results or not results['documents'] or not results['documents'][0]:
                 return ""
-            # Concatenate the retrieved documents
-            context_parts = []
-            for doc, meta in zip(results['documents'][0], results['metadatas'][0]):
-                source = meta.get('source', 'Unknown')
-                context_parts.append(f"[Quelle: {source}]\n{doc}")
-            context = "\n\n---\n\n".join(context_parts)
-            return context
+            dists = (results.get('distances') or [[]])[0] or [0.0] * len(results['documents'][0])
+            cutoff = min(self.RAG_MAX_DISTANCE, dists[0] + self.RAG_RELATIVE_MARGIN)
+            context_parts, used = [], 0
+            for doc, meta, dist in zip(results['documents'][0], results['metadatas'][0], dists):
+                if dist > cutoff:
+                    break
+                part = f"[Quelle: {(meta or {}).get('source', 'Unknown')}]\n{doc}"
+                if context_parts and used + len(part) > max_chars:
+                    break
+                context_parts.append(part[:max_chars])
+                used += len(part) + 7
+            return "\n\n---\n\n".join(context_parts)
         except Exception as e:
             print(f"RAG query error: {e}")
             return ""
+
+    def rag_char_budget(self, context_size) -> int:
+        """Zeichen für RAG-Kontext: etwa ein Viertel des Contexts (mit gelerntem Token-Faktor), 2.000-32.000."""
+        ctx = self._effective_ctx(context_size) or 8192
+        return max(2000, min(32000, int(ctx / 4 / self._token_ratio() * 3)))
 
     # ============== CHAT-IMPORT (ChatGPT / Claude Export -> RAG) ==============
     @staticmethod
@@ -3506,20 +3519,43 @@ class LLMBackend:
 
     def _post_chat(self, url, payload, messages, max_tok, stream=False, with_tools=True):
         """POST an /v1/chat/completions. Bei 'exceed_context_size' wird der Prompt anhand des vom Server
-        gemeldeten n_ctx gekürzt und einmal erneut gesendet."""
+        gemeldeten n_ctx gekürzt und erneut gesendet (höchstens 3 Versuche).
+
+        Die eigene Token-Schätzung (GPT-Tokenizer) liegt bei Code und deutschem Text oft deutlich unter
+        der echten Zahl des Modells. Der Server meldet n_prompt_tokens mit; daraus wird ein Faktor
+        berechnet und das Ziel entsprechend verkleinert, sonst ist der gekürzte Prompt immer noch zu groß."""
         resp = requests.post(url, json=payload, stream=stream, timeout=720)
-        if resp.status_code == 400 and "exceed_context_size" in (resp.text or ""):
+        for _ in range(3):
+            if not (resp.status_code == 400 and "exceed_context_size" in (resp.text or "")):
+                break
             try:
-                n_ctx = int(resp.json().get("error", {}).get("n_ctx") or 0)
+                err = resp.json().get("error", {})
+                n_ctx = int(err.get("n_ctx") or 0)
+                n_prompt = int(err.get("n_prompt_tokens") or 0)
             except Exception:
-                n_ctx = 0
-            if n_ctx:
-                print(f"--- CONTEXT-GUARD: Server meldet n_ctx={n_ctx}, kürze Prompt und sende erneut ---")
-                self._ctx_size = n_ctx
-                self._fit_messages(messages, int(n_ctx * 0.9), max_tok, with_tools=with_tools)
-                payload["messages"] = messages
-                resp = requests.post(url, json=payload, stream=stream, timeout=720)
+                n_ctx = n_prompt = 0
+            if not n_ctx:
+                break
+            estimate = sum(self._msg_tokens(m) for m in messages)
+            if with_tools and payload.get("tools"):
+                estimate += self._tools_tokens()
+            if n_prompt and estimate:
+                # Faktor merken (pro Modell): _fit_messages rechnet damit auch bei den folgenden Anfragen
+                ratio = min(4.0, max(self._token_ratio(), n_prompt / estimate * 1.05))
+                self._token_ratio_by_model = (self.llama_model_name, ratio)
+            print(f"--- CONTEXT-GUARD: Server meldet {n_prompt}/{n_ctx} Tokens "
+                  f"(Schätz-Faktor {self._token_ratio():.2f}), kürze Prompt und sende erneut ---")
+            self._ctx_size = n_ctx
+            if not self._fit_messages(messages, int(n_ctx * 0.9), max_tok, with_tools=with_tools):
+                break
+            payload["messages"] = messages
+            resp = requests.post(url, json=payload, stream=stream, timeout=720)
         return resp
+
+    def _token_ratio(self) -> float:
+        """Gelernter Faktor echte/geschätzte Tokens für das geladene Modell (1.0 = unbekannt)."""
+        model, ratio = getattr(self, "_token_ratio_by_model", (None, 1.0))
+        return ratio if model == self.llama_model_name else 1.0
 
     def _msg_tokens(self, m) -> int:
         t = self._count_tokens(m.get("content", "")) + 8  # Chat-Template-Overhead
@@ -3540,6 +3576,8 @@ class LLMBackend:
             ctx = 0
         if ctx <= 0 or not messages:
             return False
+        # eigene Schätzung zählt weniger Tokens als das Modell -> Ziel um den gelernten Faktor verkleinern
+        ctx = int(ctx / self._token_ratio())
         reserve = min(int(max_tok or 4096), ctx // 4) + 512
         limit = max(1024, ctx - reserve - (self._tools_tokens() if with_tools else 0))
         total = sum(self._msg_tokens(m) for m in messages)
@@ -3958,7 +3996,7 @@ class LLMBackend:
             history.append({"role": "assistant", "content": ""})
         return history
 
-    def generate_chat(self, history, system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, image_path=None, speak_active=False, search_active=False, compact_pct=0.0, context_size=0):
+    def generate_chat(self, history, system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, image_path=None, speak_active=False, search_active=False, compact_pct=0.0, context_size=0, rag_active=False):
         tool_loop_count = 0  # Track tool loop iterations        
         if self.current_model is None and not self.llama_server_url:
             history[-1]['content'] = "⚠️ Bitte lade zuerst ein Modell oder starte llama-server."
@@ -4020,11 +4058,10 @@ class LLMBackend:
         user_text_raw = self._clean_content(current_user_dict.get("content", "")) if current_user_dict else ""
 
         # --- RAG CONTEXT ---
-        if self.use_rag:
-            rag_context = self.query_rag(user_text_raw)
+        # Nur wenn im Chat "RAG durchsuchen" an ist (use_rag = es gibt RAG-Daten)
+        if rag_active and self.use_rag and user_text_raw:
+            rag_context = self.query_rag(user_text_raw, max_chars=self.rag_char_budget(context_size))
             if rag_context:
-                if len(rag_context) > 32000:
-                    rag_context = rag_context[:32000] + "\n... [RAG context truncated]"
                 final_system_prompt += f"\n\n--- RELEVANT INFORMATION ---\n{self._mark_untrusted(rag_context, 'rag')}\n--- END OF RELEVANT INFORMATION ---\n"
                 messages[0]["content"] = final_system_prompt
 

@@ -317,6 +317,14 @@ Jarvis:
 3. Erstellt stable1.html automatisch ✓
 ```
 
+### RAG im Chat nur bei Bedarf
+
+Dokumente und importierte Chats im RAG werden **nur mitgeschickt, wenn im Chat der Schalter „RAG“** (Datenbank-Symbol neben dem Lautsprecher) an ist. Standardmäßig ist er aus, damit normale Anfragen wie „führe ls -la aus“ keinen Context verbrauchen. Der Browser merkt sich die Einstellung.
+
+- **Menge:** höchstens etwa ein Viertel des Contexts (2.000–32.000 Zeichen), statt fest 32.000 Zeichen
+- **Relevanz:** von den 10 besten Treffern bleiben nur die, die nicht deutlich schlechter als der beste sind
+- **Context-Guard:** Meldet llama-server, dass der Prompt zu groß ist, lernt Jarvis aus der echten Token-Zahl einen Faktor für das geladene Modell und kürzt entsprechend nach (die eigene Schätzung zählt bei Code und deutschem Text oft zu wenig)
+
 ### Chat-Historie RAG
 
 Für jedes Projekt wird eine separate Chat-Historie in ChromaDB gespeichert:
@@ -939,7 +947,7 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 - Chats haben lesbare Titel (aus der ersten Nachricht, per Stift-Symbol umbenennbar). Der Verlauf-Tab öffnet einen Chat per Klick direkt im Chat-Tab, gruppiert nach Heute/Gestern/Diese Woche/Monat, zeigt pro Gruppe die ersten 15 Einträge ("Weitere N anzeigen") und sucht live beim Tippen.
 - **Mehrfachauswahl** mit Massenlöschen; Verlauf-Tab und Chat-Verwaltung (Settings) nutzen dieselbe Liste.
 - Fixes: „Chat speichern" warf einen Fehler (vertauschte Argumente), die Liste in der Chat-Verwaltung wurde nie gerendert, und die Enter-Taste in der Verlauf-Suche funktionierte nicht.
-- **Chat-Import (RAG):** ChatGPT- und Claude-Exporte (`conversations.json` oder Export-ZIP) sowie Exporte der llama.cpp-Web-UI (ZIP oder `.jsonl`, nur Text ohne Tool-Ausgaben und Denkprozess) lassen sich im RAG-Tab importieren. Die Gespräche werden eingebettet (nicht in den Verlauf übernommen); erneuter Import überspringt vorhandene Gespräche. Benötigt Ollama mit `nomic-embed-text`.
+- **Chat-Import (RAG):** ChatGPT- und Claude-Exporte (`conversations.json` oder Export-ZIP) sowie Exporte der llama.cpp-Web-UI (ZIP oder `.jsonl`, nur Text ohne Tool-Ausgaben und Denkprozess) lassen sich im RAG-Tab importieren. Die Gespräche werden eingebettet (nicht in den Verlauf übernommen); erneuter Import überspringt vorhandene Gespräche. Benötigt Ollama mit `nomic-embed-text`. Befragen lassen sie sich im Chat mit eingeschaltetem „RAG“-Schalter.
 
 **⚙️ Setup-Tab**
 - **CPU-MoE** (`--n-cpu-moe N`): Experten-Gewichte der ersten N Layer von MoE-Modellen im RAM statt VRAM. **HugePages (mlock)** setzt `--load-mode mmap+mlock` (Modell im RAM gepinnt, kein Swapping; benötigt ausreichendes Memlock-Limit).

@@ -203,3 +203,77 @@ def test_rag_enabled_after_restart_when_collection_has_data(be):
     be._chroma_initialized, be.use_rag = False, False                       # "Neustart"
     be._init_chroma()
     assert be.use_rag is True
+
+
+def test_context_guard_learns_real_token_ratio(be, monkeypatch):
+    """Server zählt 2x so viele Tokens wie die eigene Schätzung: Kürzung muss das berücksichtigen."""
+    import backend
+    be.llama_model_name = "m"
+    monkeypatch.setattr(be, "_tools_tokens", lambda: 0)
+    sent = []
+
+    class Resp:
+        def __init__(self, n):
+            self.status_code = 400 if n > 8000 else 200
+            self.text = json.dumps({"error": {"type": "exceed_context_size_error",
+                                              "n_prompt_tokens": n, "n_ctx": 8000}}) if n > 8000 else "{}"
+
+        def json(self):
+            return json.loads(self.text)
+
+    def fake_post(url, json=None, stream=False, timeout=None):
+        n = 2 * sum(be._msg_tokens(m) for m in json["messages"])     # "echte" Zählung des Modells
+        sent.append(n)
+        return Resp(n)
+
+    monkeypatch.setattr(backend.requests, "post", fake_post)
+    msgs = [{"role": "system", "content": "sys"}] + \
+           [{"role": "user" if i % 2 == 0 else "assistant", "content": f"nachricht {i} " + "wort " * 60} for i in range(200)]
+    resp = be._post_chat("http://x/v1/chat/completions", {"messages": msgs}, msgs, 100)
+    assert resp.status_code == 200 and sent[0] > 8000 and sent[-1] <= 8000 and len(sent) == 2
+    assert be._token_ratio() >= 2.0
+    be.llama_model_name = "anderes"                                       # anderes Modell: Faktor gilt nicht
+    assert be._token_ratio() == 1.0
+
+
+def test_rag_only_when_toggle_on_and_filtered(be, monkeypatch):
+    """RAG-Kontext nur mit Schalter; schwache Treffer und Überlänge fallen weg."""
+    be._init_chroma()
+    vecs = {"nah": [1.0, 0.0, 0.0], "fast": [0.99, 0.14, 0.0], "fern": [0.0, 1.0, 0.0]}
+    be.collection.add(ids=list(vecs), embeddings=list(vecs.values()),
+                      documents=["three.js Kirche", "three.js Pferd " + "x" * 3000, "Wetter"],
+                      metadatas=[{"source": k} for k in vecs])
+    be.use_rag = True
+    monkeypatch.setattr(be, "_get_embedding_strict", lambda q: [1.0, 0.0, 0.0])
+    ctx = be.query_rag("three.js?")
+    assert "Quelle: nah" in ctx and "Quelle: fast" in ctx and "Wetter" not in ctx
+    assert "Quelle: fast" not in be.query_rag("three.js?", max_chars=500)       # Budget
+    monkeypatch.setattr(be, "_effective_ctx", lambda c: 33792)
+    assert be.rag_char_budget(0) == 25344
+    monkeypatch.setattr(be, "_effective_ctx", lambda c: 4096)
+    assert be.rag_char_budget(0) == 3072
+
+
+def test_ws_passes_rag_toggle(be, monkeypatch):
+    """Der Chat-WebSocket reicht 'rag_search' als rag_active an generate_chat weiter (Standard: aus)."""
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    import server
+    monkeypatch.setattr(server, "backend", be)
+    monkeypatch.setattr(be, "detect_tool_command", lambda m: None)
+    seen = []
+
+    def fake_generate(history, *args):
+        seen.append(args[-1])
+        history.append({"role": "assistant", "content": "ok"})
+        yield history, "Fertig", "chat_x.json", None
+    monkeypatch.setattr(be, "generate_chat", fake_generate)
+    client = TestClient(server.app, base_url="http://localhost", client=("127.0.0.1", 50000))
+    for flag in (None, True):
+        with client.websocket_connect("ws://localhost/ws/chat", headers={"origin": "http://localhost"}) as ws:
+            ws.send_json({"system_prompt": "s", "temperature": 0.7})
+            ws.send_json({"message": "hallo", "history": [], **({"rag_search": flag} if flag else {})})
+            for _ in range(10):
+                if ws.receive_json().get("type") == "done":
+                    break
+    assert seen == [False, True]
