@@ -215,6 +215,8 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 
 Priorität, Tags, Anheften und Archiv stehen im `meta`-Block der jeweiligen Chat-Datei und bleiben beim Weiterchatten erhalten.
 
+<img width="720" alt="Verlauf-Tab als Kanban nach Monaten" src="screenshots/verlauf_kanban.png" />
+
 ### GPU & RAM im Blick (Setup-Tab)
 
 Die Karte „GPU & RAM“ zeigt alle 5 Sekunden VRAM (mit Last und Temperatur), Arbeitsspeicher und Swap – jeweils mit Aufteilung nach llama-server, Ollama und Sonstigem. Beim Swap zählt nicht der Füllstand, sondern ob gerade aktiv ausgelagert wird; ein alter, ruhender Swap-Bestand ist harmlos. Kurzfassung als Badges im Header (VRAM, RAM), ein Klick darauf öffnet den Setup-Tab.
