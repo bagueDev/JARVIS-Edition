@@ -650,7 +650,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 |----------|---------|--------------|
 | `/api/rag/upload` | POST | Dokument hochladen |
 | `/api/rag/url` | POST | URL für RAG laden |
-| `/api/rag/import-chats` | POST | ChatGPT-/Claude-Export (`conversations.json` oder ZIP) in den RAG importieren (läuft im Hintergrund) |
+| `/api/rag/import-chats` | POST | ChatGPT-/Claude-Export (`conversations.json` oder ZIP) oder llama.cpp-UI-Export (ZIP/`.jsonl`) in den RAG importieren (läuft im Hintergrund) |
 | `/api/rag/import-chats/status` | GET | Fortschritt des Chat-Imports |
 | `/api/rag/documents` | GET | Geladene Dokumente |
 | `/api/rag/stats` | GET | RAG-Statistiken |
@@ -939,7 +939,7 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 - Chats haben lesbare Titel (aus der ersten Nachricht, per Stift-Symbol umbenennbar). Der Verlauf-Tab öffnet einen Chat per Klick direkt im Chat-Tab, gruppiert nach Heute/Gestern/Diese Woche/Monat, zeigt pro Gruppe die ersten 15 Einträge ("Weitere N anzeigen") und sucht live beim Tippen.
 - **Mehrfachauswahl** mit Massenlöschen; Verlauf-Tab und Chat-Verwaltung (Settings) nutzen dieselbe Liste.
 - Fixes: „Chat speichern" warf einen Fehler (vertauschte Argumente), die Liste in der Chat-Verwaltung wurde nie gerendert, und die Enter-Taste in der Verlauf-Suche funktionierte nicht.
-- **Chat-Import (RAG):** ChatGPT- und Claude-Exporte (`conversations.json` oder Export-ZIP) lassen sich im RAG-Tab importieren. Die Gespräche werden eingebettet (nicht in den Verlauf übernommen); erneuter Import überspringt vorhandene Gespräche. Benötigt Ollama mit `nomic-embed-text`.
+- **Chat-Import (RAG):** ChatGPT- und Claude-Exporte (`conversations.json` oder Export-ZIP) sowie Exporte der llama.cpp-Web-UI (ZIP oder `.jsonl`, nur Text ohne Tool-Ausgaben und Denkprozess) lassen sich im RAG-Tab importieren. Die Gespräche werden eingebettet (nicht in den Verlauf übernommen); erneuter Import überspringt vorhandene Gespräche. Benötigt Ollama mit `nomic-embed-text`.
 
 **⚙️ Setup-Tab**
 - **CPU-MoE** (`--n-cpu-moe N`): Experten-Gewichte der ersten N Layer von MoE-Modellen im RAM statt VRAM. **HugePages (mlock)** setzt `--load-mode mmap+mlock` (Modell im RAM gepinnt, kein Swapping; benötigt ausreichendes Memlock-Limit).

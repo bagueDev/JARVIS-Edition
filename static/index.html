@@ -759,10 +759,10 @@
                         <!-- Chat-Import -->
                         <div class="bg-gray-800 rounded-lg p-6">
                             <h3 class="text-lg font-semibold mb-2 flex items-center">
-                                <i class="fas fa-comments mr-2 text-green-400"></i>Chats importieren (ChatGPT / Claude)
+                                <i class="fas fa-comments mr-2 text-green-400"></i>Chats importieren (ChatGPT / Claude / llama.cpp)
                             </h3>
-                            <p class="text-gray-400 text-sm mb-3">Datenexport-ZIP oder <code>conversations.json</code> wählen. Die Gespräche werden in den RAG eingebettet (nicht in den Verlauf). Erneuter Import überspringt bereits vorhandene Gespräche.</p>
-                            <input type="file" id="chat-import-input" class="hidden" accept=".json,.zip" onchange="importChatsToRag(this)">
+                            <p class="text-gray-400 text-sm mb-3">Datenexport-ZIP oder <code>conversations.json</code> (ChatGPT, Claude) bzw. das Export-ZIP oder eine <code>.jsonl</code> der llama.cpp-Web-UI wählen. Die Gespräche werden in den RAG eingebettet (nicht in den Verlauf). Erneuter Import überspringt bereits vorhandene Gespräche.</p>
+                            <input type="file" id="chat-import-input" class="hidden" accept=".json,.jsonl,.zip" onchange="importChatsToRag(this)">
                             <button onclick="document.getElementById('chat-import-input').click()" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
                                 <i class="fas fa-file-import mr-2"></i>Export auswählen
                             </button>

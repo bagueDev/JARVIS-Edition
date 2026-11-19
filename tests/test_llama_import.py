@@ -141,3 +141,65 @@ def test_endpoint(be, monkeypatch):
     assert d["success"] and d["imported"] == 1 and d["items"][0]["title"] == "Kirche bauen"
     d = client.post("/api/chats/import-llama", files=[("files", ("bild.png", b"x"))]).json()
     assert d["success"] is False and "ZIP" in d["error"]
+
+
+def test_rag_conversations_text_only():
+    s, msgs = conversation()
+    convs, failed = llama_import.rag_conversations("a.jsonl", jsonl(s, msgs))
+    assert failed == 0 and convs[0]["id"] == "c1" and convs[0]["title"] == "Kirche bauen"
+    assert convs[0]["text"] == "User: Bau eine Kirche\n\nAssistant: Fertig!\n\nUser: Danke"   # ohne Tools/Denkprozess
+    assert len(convs[0]["date"]) == 10
+
+
+@pytest.mark.parametrize("kind", ["zip", "jsonl", "old_json"])
+def test_rag_import_detects_llama_export(be, tmp_path, monkeypatch, kind):
+    s, msgs = conversation()
+    if kind == "zip":
+        p = tmp_path / "export.zip"
+        p.write_bytes(zipped(**{"a.jsonl": jsonl(s, msgs), "kaputt.jsonl": b"{x"}))
+    elif kind == "jsonl":
+        p = tmp_path / "a.jsonl"
+        p.write_bytes(jsonl(s, msgs))
+    else:
+        p = tmp_path / "alt.json"
+        p.write_text(json.dumps([{"conv": {**s, "currNode": "m4"}, "messages": msgs[:5]}]))
+    runs = []
+    monkeypatch.setattr(be, "_run_chat_import", lambda provider, convs: runs.append((provider, convs)))
+    msg = be.start_chat_import(str(p))
+    assert msg.startswith("✅ llama.cpp-Import gestartet: 1 Gespräche"), msg
+    assert ("1 Datei(en) nicht lesbar" in msg) == (kind == "zip")
+    be._chat_import_status["running"] = False
+    import threading
+    for t in threading.enumerate():
+        if t is not threading.current_thread() and t.daemon:
+            t.join(timeout=1)
+    assert runs and runs[0][0] == "llama.cpp" and runs[0][1][0]["text"].startswith("User: Bau eine Kirche")
+
+
+def test_rag_import_still_reads_chatgpt_zip(be, tmp_path, monkeypatch):
+    p = tmp_path / "export.zip"
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr("conversations.json", json.dumps([{"title": "R", "conversation_id": "x", "current_node": "n2", "mapping": {
+            "n1": {"parent": None, "message": {"author": {"role": "user"}, "content": {"parts": ["Wie koche ich Reis richtig?"]}}},
+            "n2": {"parent": "n1", "message": {"author": {"role": "assistant"}, "content": {"parts": ["Mit Wasser und Salz."]}}}}}]))
+        z.writestr("extra.jsonl", "{}")
+    monkeypatch.setattr(be, "_run_chat_import", lambda *a: None)
+    assert be.start_chat_import(str(p)).startswith("✅ ChatGPT-Import")
+
+
+def test_embed_error_names_context_length(be, monkeypatch):
+    import backend
+
+    class Resp:
+        status_code, text = 400, '{"error":"the input length exceeds the context length"}'
+    monkeypatch.setattr(backend.requests, "post", lambda *a, **k: Resp())
+    with pytest.raises(RuntimeError, match="Textstück zu lang.*exceeds the context length"):
+        be._get_embeddings_strict(["x"])
+
+
+def test_rag_enabled_after_restart_when_collection_has_data(be):
+    assert be._init_chroma() is not None and be.use_rag is False            # leeres RAG: aus
+    be.collection.add(ids=["x"], embeddings=[[0.1, 0.2, 0.3]], documents=["d"], metadatas=[{"source": "s"}])
+    be._chroma_initialized, be.use_rag = False, False                       # "Neustart"
+    be._init_chroma()
+    assert be.use_rag is True

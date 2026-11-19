@@ -1089,11 +1089,11 @@ async def rag_upload(file: UploadFile = File(...)):
 
 @app.post("/api/rag/import-chats")
 async def rag_import_chats(file: UploadFile = File(...)):
-    """ChatGPT-/Claude-Export (conversations.json oder Export-ZIP) in den RAG importieren"""
+    """ChatGPT-/Claude-Export (conversations.json oder Export-ZIP) oder llama.cpp-UI-Export (ZIP/.jsonl) in den RAG importieren"""
     try:
         name = _safe_upload_name(file.filename)
-        if not name.lower().endswith((".json", ".zip")):
-            return {"success": False, "error": "Bitte conversations.json oder das Export-ZIP wählen."}
+        if not name.lower().endswith((".json", ".jsonl", ".zip")):
+            return {"success": False, "error": "Bitte conversations.json, das Export-ZIP oder eine .jsonl-Datei wählen."}
         temp_dir = os.path.join(os.path.dirname(__file__), "temp")
         os.makedirs(temp_dir, exist_ok=True)
         filepath = os.path.join(temp_dir, "chatimport_" + name)

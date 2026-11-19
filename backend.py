@@ -1724,6 +1724,9 @@ class LLMBackend:
             self.collection = self.chroma_client.get_or_create_collection(
                 name="rag_v2", metadata={"hnsw:space": "cosine"})
             self._chroma_initialized = True
+            # Nach einem Neustart: vorhandenes RAG weiter im Chat nutzen (sonst erst nach neuem Upload)
+            if self.collection.count() > 0:
+                self.use_rag = True
         except Exception as e:
             print(f"ChromaDB initialization error: {e}")
             self.collection = None
@@ -2573,6 +2576,8 @@ class LLMBackend:
                 if response.status_code == 404:
                     out.extend(self._get_embedding_strict(t) for t in batch)
                     continue
+                if response.status_code == 400 and "context length" in response.text:
+                    raise RuntimeError(f"Textstück zu lang für {self.embed_model} (Ollama: {response.text[:120]})")
                 response.raise_for_status()
                 embs = response.json().get("embeddings")
             except Exception as e:
@@ -2794,15 +2799,32 @@ class LLMBackend:
         st = getattr(self, "_chat_import_status", None)
         if st and st.get("running"):
             return "⚠️ Es läuft bereits ein Import."
+        failed = 0
         try:
-            provider, convs = self._parse_chat_export(self._load_chat_export_json(path))
+            if llama_import.is_llama_export(path):
+                provider = llama_import.RAG_PROVIDER
+                with open(path, "rb") as f:
+                    convs, failed = llama_import.rag_conversations(os.path.basename(path), f.read())
+            else:
+                try:
+                    provider, convs = self._parse_chat_export(self._load_chat_export_json(path))
+                except ValueError:
+                    # .json im älteren llama.cpp-UI-Format ({"conv", "messages"})?
+                    with open(path, "rb") as f:
+                        convs, failed = llama_import.rag_conversations(os.path.basename(path), f.read())
+                    if not convs:
+                        raise
+                    provider = llama_import.RAG_PROVIDER
+            if not convs:
+                raise ValueError("keine lesbaren Unterhaltungen gefunden")
         except Exception as e:
             return f"❌ Import nicht möglich: {e}"
         convs = [c for c in convs if len(c["text"]) >= 40]
         self._chat_import_status = {"running": True, "provider": provider, "total": len(convs),
                                     "done": 0, "chunks": 0, "skipped": 0, "error": "", "finished": False}
         threading.Thread(target=self._run_chat_import, args=(provider, convs), daemon=True).start()
-        return f"✅ {provider}-Import gestartet: {len(convs)} Gespräche."
+        note = f" ({failed} Datei(en) nicht lesbar)" if failed else ""
+        return f"✅ {provider}-Import gestartet: {len(convs)} Gespräche.{note}"
 
     def _run_chat_import(self, provider: str, convs: list):
         st = self._chat_import_status
@@ -2812,7 +2834,9 @@ class LLMBackend:
                 raise RuntimeError("ChromaDB konnte nicht initialisiert werden.")
             for c in convs:
                 header = f"[{provider}-Chat: {c['title']}" + (f" | {c['date']}" if c["date"] else "") + "]\n"
-                chunks = self._chunk_text(c["text"], chunk_size=1500, overlap=150)
+                # 500 Tokens wie beim Dokument-RAG: bei 1500 lagen Code-lastige Stücke über dem
+                # Context von nomic-embed-text (Ollama: "input length exceeds the context length")
+                chunks = self._chunk_text(c["text"], chunk_size=500, overlap=50)
                 base = re.sub(r"[^A-Za-z0-9_-]", "_", str(c["id"]))[:80]
                 first_id = f"chatimport_{provider}_{base}_0"
                 existing = collection.get(ids=[first_id], include=["metadatas"])

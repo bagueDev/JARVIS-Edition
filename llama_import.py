@@ -255,3 +255,50 @@ def _dt(ms):
 
 def filename_for(created):
     return created.strftime("chat_%Y-%m-%d_%H-%M-%S.json")
+
+
+# --- Für den RAG-Import: nur Text --------------------------------------------------------------
+
+RAG_PROVIDER = "llama.cpp"
+
+
+def is_llama_export(path):
+    """True, wenn die Datei wie ein llama.cpp-UI-Export aussieht (nicht ChatGPT/Claude)."""
+    lower = path.lower()
+    if lower.endswith(".jsonl"):
+        return True
+    if lower.endswith(".zip"):
+        try:
+            with zipfile.ZipFile(path) as zf:
+                names = [i.filename.rsplit("/", 1)[-1].lower() for i in zf.infolist() if not i.is_dir()]
+        except zipfile.BadZipFile:
+            return False
+        return "conversations.json" not in names and any(n.endswith(".jsonl") for n in names)
+    return False
+
+
+def rag_conversations(name, data):
+    """[{id, title, date, text}] wie beim ChatGPT-/Claude-Import, plus Zahl der unlesbaren Dateien.
+
+    Text = sichtbarer Verlauf als 'User: …' / 'Assistant: …', ohne Tool-Ausgaben und Denkprozess
+    (die würden die semantische Suche mit Code- und Logtext verwässern).
+    """
+    convs, failed = [], 0
+    for _, session, messages in read_conversations(name, data):
+        if session is None:
+            failed += 1
+            continue
+        lines, times = [], []
+        for m in active_path(session, messages):
+            if isinstance(m.get("timestamp"), (int, float)):
+                times.append(m["timestamp"])
+            if m.get("type") != "text" or m.get("role") not in ("user", "assistant"):
+                continue
+            txt = str(m.get("content") or "").strip()
+            if txt:
+                lines.append(("User" if m["role"] == "user" else "Assistant") + ": " + txt)
+        convs.append({"id": str(session.get("id") or session.get("name") or ""),
+                      "title": str(session.get("name") or "").strip() or "Ohne Titel",
+                      "date": _dt(min(times) if times else session.get("lastModified")).strftime("%Y-%m-%d"),
+                      "text": "\n\n".join(lines)})
+    return convs, failed
