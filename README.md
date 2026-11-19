@@ -196,7 +196,10 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 <tr>
 <td><img width="300" alt="Jarvis Edition Tools-Tab" src="screenshots/tools_tab.png" /></td>
 <td><img width="300" alt="Jarvis Edition Memory-Tab" src="screenshots/memory_tab.png" /></td>
+</tr>
+<tr>
 <td><img width="300" alt="Jarvis Edition Setup-Tab" src="screenshots/setup_tab.png" /></td>
+<td><img width="300" alt="Jarvis Edition MCP-Tab" src="screenshots/mcp_tab.png" /></td>
 </tr>
 </table>
 
