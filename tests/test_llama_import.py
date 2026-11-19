@@ -244,7 +244,7 @@ def test_rag_only_when_toggle_on_and_filtered(be, monkeypatch):
                       documents=["three.js Kirche", "three.js Pferd " + "x" * 3000, "Wetter"],
                       metadatas=[{"source": k} for k in vecs])
     be.use_rag = True
-    monkeypatch.setattr(be, "_get_embedding_strict", lambda q: [1.0, 0.0, 0.0])
+    monkeypatch.setattr(be, "_get_embedding_strict", lambda q, kind="document": [1.0, 0.0, 0.0])
     ctx = be.query_rag("three.js?")
     assert "Quelle: nah" in ctx and "Quelle: fast" in ctx and "Wetter" not in ctx
     assert "Quelle: fast" not in be.query_rag("three.js?", max_chars=500)       # Budget
@@ -277,3 +277,53 @@ def test_ws_passes_rag_toggle(be, monkeypatch):
                 if ws.receive_json().get("type") == "done":
                     break
     assert seen == [False, True]
+
+
+def test_nomic_prefixes_and_migration(be, monkeypatch):
+    """Fragen bekommen 'search_query: ', Texte 'search_document: '; Migration bettet einmal neu ein."""
+    import backend
+    be.embed_model = "nomic-embed-text"
+    assert be._embed_input("x", "query") == "search_query: x" and be._embed_input("x") == "search_document: x"
+    sent = []
+
+    class Resp:
+        status_code, text = 200, ""
+        def __init__(self, inputs): self.inputs = inputs
+        def raise_for_status(self): pass
+        def json(self): return {"embeddings": [[1.0, float(len(t)), 0.0] for t in self.inputs],
+                                "embedding": [1.0, float(len(self.inputs[0])), 0.0]}
+
+    def fake_post(url, json=None, timeout=None):
+        inputs = json.get("input") or [json.get("prompt")]
+        sent.extend(inputs)
+        return Resp(inputs)
+    monkeypatch.setattr(backend.requests, "post", fake_post)
+
+    be._init_chroma()
+    be.collection.add(ids=["d", "c", "weg"], embeddings=[[0.1, 0.1, 0.1]] * 3,
+                      documents=["Dokumenttext", "x" * 5000, "gelöscht"],
+                      metadatas=[{"source": "a"}, {"type": "code", "file": "a.py"}, {"source": "b"}])
+    real_get = be.collection.get
+
+    def get_without_deleted(*a, **k):                    # "weg" wird während der Migration gelöscht
+        r = real_get(*a, **k)
+        if k.get("ids"):
+            r["ids"] = [i for i in r["ids"] if i != "weg"]
+        return r
+    monkeypatch.setattr(be.collection, "get", get_without_deleted, raising=False)
+    real_get_collection = be.chroma_client.get_collection
+    monkeypatch.setattr(be.chroma_client, "get_collection",
+                        lambda name: be.collection if name == "rag_v2" else real_get_collection(name), raising=False)
+    assert be.embed_migration_needed()
+    be.start_embed_migration()
+    import threading
+    for t in threading.enumerate():
+        if t is not threading.current_thread() and t.daemon:
+            t.join(timeout=5)
+    st = be.embed_migration_status
+    assert st["finished"] and not st["error"], st
+    assert "search_document: Dokumenttext" in sent and "search_document: " + "x" * 2000 in sent   # Code: nur Anfang
+    assert not any("gelöscht" in t for t in sent)
+    assert not be.embed_migration_needed()                            # Markierung geschrieben
+    assert os.path.isdir(be.chroma_path.rstrip("/") + "_backup_vor_praefix")
+    assert be.start_embed_migration() is False                        # kein zweites Mal

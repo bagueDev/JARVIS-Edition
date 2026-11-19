@@ -2261,7 +2261,7 @@ class LLMBackend:
             if collection is None:
                 return ""
             
-            q_embedding = self._get_embedding(query)
+            q_embedding = self._get_embedding(query, "query")
             results = collection.query(
                 query_embeddings=[q_embedding],
                 n_results=n_results,
@@ -2333,7 +2333,7 @@ class LLMBackend:
             collection = self._init_memory()
             if collection is None:
                 return "❌ Memory-Kollektion nicht verfügbar."
-            q_embedding = self._get_embedding_strict(query)
+            q_embedding = self._get_embedding_strict(query, "query")
             results = collection.query(
                 query_embeddings=[q_embedding],
                 n_results=limit
@@ -2414,7 +2414,7 @@ class LLMBackend:
         if collection is None:
             raise RuntimeError("Memory-Kollektion nicht verfügbar.")
         n = max(1, min(int(limit), 50))
-        res = collection.query(query_embeddings=[self._get_embedding_strict(query)],
+        res = collection.query(query_embeddings=[self._get_embedding_strict(query, "query")],
                                n_results=n, include=["documents", "metadatas", "distances"])
         ids = (res.get("ids") or [[]])[0]
         docs = (res.get("documents") or [[]])[0]
@@ -2484,7 +2484,7 @@ class LLMBackend:
         col = self._init_skills()
         if col is None:
             raise RuntimeError("Skills-Kollektion nicht verfügbar.")
-        r = col.query(query_embeddings=[self._get_embedding_strict(text)], n_results=max(1, min(int(n_results), 20)),
+        r = col.query(query_embeddings=[self._get_embedding_strict(text, "query")], n_results=max(1, min(int(n_results), 20)),
                       include=["documents", "metadatas", "distances"])
         return [{"id": i, "document": d, "meta": m or {}, "distance": x}
                 for i, d, m, x in zip(r["ids"][0], r["documents"][0], r["metadatas"][0], r["distances"][0])]
@@ -2525,12 +2525,19 @@ class LLMBackend:
             "memory_collection_ready": self._memory_initialized,
         }
 
-    def _get_embedding(self, text: str) -> List[float]:
+    def _embed_input(self, text: str, kind: str = "document") -> str:
+        """nomic-embed-text ist auf Präfixe trainiert: 'search_query: ' für Fragen, 'search_document: '
+        für gespeicherte Texte. Ohne sie trennt die Suche passende und unpassende Treffer kaum."""
+        if "nomic" not in (self.embed_model or "").lower():
+            return text
+        return ("search_query: " if kind == "query" else "search_document: ") + (text or "")
+
+    def _get_embedding(self, text: str, kind: str = "document") -> List[float]:
         """Get embedding vector from Ollama nomic-embed-text model."""
         try:
             response = requests.post(
                 "http://localhost:11434/api/embeddings",
-                json={"model": self.embed_model, "prompt": text},
+                json={"model": self.embed_model, "prompt": self._embed_input(text, kind)},
                 timeout=10
             )
             response.raise_for_status()
@@ -2541,12 +2548,12 @@ class LLMBackend:
             # Return zero vector as fallback (should not happen in production)
             return [0.0] * 768  # nomic-embed-text dimension
 
-    def _get_embedding_strict(self, text: str) -> List[float]:
+    def _get_embedding_strict(self, text: str, kind: str = "document") -> List[float]:
         """Wie _get_embedding, wirft aber bei Fehlern (kein Nullvektor-Fallback)."""
         try:
             response = requests.post(
                 "http://localhost:11434/api/embeddings",
-                json={"model": self.embed_model, "prompt": text},
+                json={"model": self.embed_model, "prompt": self._embed_input(text, kind)},
                 timeout=30
             )
             response.raise_for_status()
@@ -2559,7 +2566,7 @@ class LLMBackend:
             raise RuntimeError(f"Embedding leer – Modell {self.embed_model} per 'ollama pull {self.embed_model}' installieren.")
         return emb
 
-    def _get_embeddings_strict(self, texts: List[str], batch_size: int = 16) -> List[List[float]]:
+    def _get_embeddings_strict(self, texts: List[str], batch_size: int = 16, kind: str = "document") -> List[List[float]]:
         """Embeddings fuer viele Texte gebuendelt (Ollama /api/embed mit Liste als input).
         Wirft bei Fehlern (kein Nullvektor-Fallback). Aeltere Ollama-Versionen ohne /api/embed
         (HTTP 404) fallen auf Einzelaufrufe zurueck."""
@@ -2570,11 +2577,11 @@ class LLMBackend:
             try:
                 response = requests.post(
                     "http://localhost:11434/api/embed",
-                    json={"model": self.embed_model, "input": batch},
+                    json={"model": self.embed_model, "input": [self._embed_input(t, kind) for t in batch]},
                     timeout=120
                 )
                 if response.status_code == 404:
-                    out.extend(self._get_embedding_strict(t) for t in batch)
+                    out.extend(self._get_embedding_strict(t, kind) for t in batch)
                     continue
                 if response.status_code == 400 and "context length" in response.text:
                     raise RuntimeError(f"Textstück zu lang für {self.embed_model} (Ollama: {response.text[:120]})")
@@ -2588,6 +2595,97 @@ class LLMBackend:
                 raise RuntimeError(f"Embedding leer oder unvollständig – Modell {self.embed_model} per 'ollama pull {self.embed_model}' installieren.")
             out.extend(embs)
         return out
+
+    # ============== EINMALIG: NEU EINBETTEN MIT nomic-PRÄFIXEN ==============
+    EMBED_PREFIX_VERSION = "nomic-search-prefix-v1"
+
+    def _embed_marker_path(self) -> str:
+        return os.path.join(self.chroma_path, "embed_prefix.json")
+
+    def _embed_source_text(self, collection_name: str, document: str, meta: dict) -> str:
+        """Derselbe Text, der ursprünglich eingebettet wurde (gespeichert ist teils mehr)."""
+        document, meta = document or "", meta or {}
+        if collection_name.startswith("skills"):
+            return self._skill_embed_text(document, meta)
+        if collection_name.startswith("chat_history_"):
+            return document[:1000]
+        if meta.get("type") in ("code", "function", "class", "html") or meta.get("file"):
+            return document[:2000]                      # Projekt-RAG bettet nur den Anfang ein
+        return document
+
+    def _embed_robust(self, texts: List[str]) -> List[List[float]]:
+        """Wie _get_embeddings_strict; ist ein Text zu lang für das Modell, wird er schrittweise gekürzt."""
+        try:
+            return self._get_embeddings_strict(texts)
+        except RuntimeError:
+            out = []
+            for t in texts:
+                for _ in range(4):
+                    try:
+                        out.append(self._get_embedding_strict(t))
+                        break
+                    except RuntimeError:
+                        if len(t) < 400:
+                            raise
+                        t = t[:len(t) // 2]
+                else:
+                    raise RuntimeError("Text lässt sich nicht einbetten")
+            return out
+
+    def embed_migration_needed(self) -> bool:
+        if "nomic" not in (self.embed_model or "").lower():
+            return False
+        try:
+            with open(self._embed_marker_path(), encoding="utf-8") as f:
+                return json.load(f).get("version") != self.EMBED_PREFIX_VERSION
+        except (OSError, ValueError):
+            return True
+
+    def start_embed_migration(self):
+        """Beim Start: vorhandene Einträge einmalig mit Präfix neu einbetten (im Hintergrund)."""
+        self.embed_migration_status = {"running": False, "done": 0, "total": 0, "error": "", "finished": True}
+        if not self.embed_migration_needed() or self.chroma_client is None:
+            return False
+        self.embed_migration_status = {"running": True, "done": 0, "total": 0, "error": "", "finished": False}
+        threading.Thread(target=self._run_embed_migration, daemon=True).start()
+        return True
+
+    def _run_embed_migration(self):
+        st = self.embed_migration_status
+        try:
+            self._init_skills()                                   # wird sonst erst bei Bedarf angelegt
+            cols = []
+            for c in self.chroma_client.list_collections():
+                col = self.chroma_client.get_collection(getattr(c, "name", c))
+                if col.count():
+                    cols.append(col)
+            st["total"] = sum(c.count() for c in cols)
+            if cols:
+                backup = self.chroma_path.rstrip("/") + "_backup_vor_praefix"
+                if not os.path.exists(backup):
+                    shutil.copytree(self.chroma_path, backup)
+                    print(f"--- EMBED-MIGRATION: Sicherung angelegt: {backup}")
+            for col in cols:
+                g = col.get(include=["documents", "metadatas"])
+                for i in range(0, len(g["ids"]), 16):
+                    ids = g["ids"][i:i + 16]
+                    still = set(col.get(ids=ids, include=[])["ids"])   # inzwischen gelöschte nicht zurückholen
+                    rows = [(id_, d, m) for id_, d, m in zip(ids, g["documents"][i:i + 16], g["metadatas"][i:i + 16])
+                            if id_ in still]
+                    if rows:
+                        embs = self._embed_robust([self._embed_source_text(col.name, d, m) for _, d, m in rows])
+                        col.update(ids=[r[0] for r in rows], embeddings=embs)
+                    st["done"] += len(ids)
+                print(f"--- EMBED-MIGRATION: {col.name} neu eingebettet ({col.count()} Einträge)")
+            with open(self._embed_marker_path(), "w", encoding="utf-8") as f:
+                json.dump({"version": self.EMBED_PREFIX_VERSION, "model": self.embed_model,
+                           "date": datetime.datetime.now().isoformat(timespec="seconds"), "entries": st["total"]}, f)
+            print(f"--- EMBED-MIGRATION: fertig, {st['total']} Einträge")
+        except Exception as e:
+            st["error"] = str(e)
+            print(f"--- EMBED-MIGRATION fehlgeschlagen (wird beim nächsten Start wiederholt): {e}")
+        finally:
+            st["running"], st["finished"] = False, True
 
     def _chunk_text(self, text: str, chunk_size: int = 500, overlap: int = 50) -> List[str]:
         """Split text into chunks of approximately chunk_size tokens with overlap."""
@@ -2701,7 +2799,7 @@ class LLMBackend:
         try:
             if not self.use_rag or self.collection is None:
                 return ""
-            q_embedding = self._get_embedding_strict(question)
+            q_embedding = self._get_embedding_strict(question, "query")
             results = self.collection.query(
                 query_embeddings=[q_embedding],
                 n_results=n_results,
@@ -5821,7 +5919,7 @@ tr:hover {{ background: #0f3460; }}
                 if not self.collection:
                     return "❌ RAG ist nicht initialisiert."
                 try:
-                    q_emb = self._get_embedding_strict(question)
+                    q_emb = self._get_embedding_strict(question, "query")
                     results = self.collection.query(
                         query_embeddings=[q_emb],
                         n_results=n,
@@ -7754,7 +7852,7 @@ gitGraph
             if collection is None:
                 return ""
 
-            q_embedding = self._get_embedding_strict(question)
+            q_embedding = self._get_embedding_strict(question, "query")
             results = collection.query(
                 query_embeddings=[q_embedding],
                 n_results=n_results,

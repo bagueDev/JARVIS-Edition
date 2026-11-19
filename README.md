@@ -323,6 +323,7 @@ Dokumente und importierte Chats im RAG werden **nur mitgeschickt, wenn im Chat d
 
 - **Menge:** höchstens etwa ein Viertel des Contexts (2.000–32.000 Zeichen), statt fest 32.000 Zeichen
 - **Relevanz:** von den 10 besten Treffern bleiben nur die, die nicht deutlich schlechter als der beste sind
+- **Embedding-Präfixe:** `nomic-embed-text` bekommt `search_query: ` vor Fragen und `search_document: ` vor gespeicherten Texten, wie vom Modell vorgesehen. Bestehende Einträge (RAG, Gedächtnis, Skills) werden beim ersten Start einmalig im Hintergrund neu eingebettet; vorher wird `chroma_db_backup_vor_praefix/` angelegt. Fortschritt: `GET /api/rag/embed-migration`
 - **Context-Guard:** Meldet llama-server, dass der Prompt zu groß ist, lernt Jarvis aus der echten Token-Zahl einen Faktor für das geladene Modell und kürzt entsprechend nach (die eigene Schätzung zählt bei Code und deutschem Text oft zu wenig)
 
 ### Chat-Historie RAG
@@ -660,6 +661,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | `/api/rag/url` | POST | URL für RAG laden |
 | `/api/rag/import-chats` | POST | ChatGPT-/Claude-Export (`conversations.json` oder ZIP) oder llama.cpp-UI-Export (ZIP/`.jsonl`) in den RAG importieren (läuft im Hintergrund) |
 | `/api/rag/import-chats/status` | GET | Fortschritt des Chat-Imports |
+| `/api/rag/embed-migration` | GET | Fortschritt des einmaligen Neu-Einbettens mit nomic-Präfixen |
 | `/api/rag/documents` | GET | Geladene Dokumente |
 | `/api/rag/stats` | GET | RAG-Statistiken |
 | `/api/rag/sources` | GET | RAG-Quellen mit Chunk-Zahl und Typ |

@@ -10,6 +10,7 @@ build/
 
 # ChromaDB vector databases
 chroma_db/
+chroma_db_backup*/
 .chroma/
 
 # Config with potential secrets

@@ -259,6 +259,13 @@ auto_detect_llama_server()
 # FastAPI App
 app = FastAPI(title="Jarvis Edition API")
 
+
+@app.on_event("startup")
+async def _start_embed_migration():
+    # Einmalig: RAG/Gedächtnis mit nomic-Präfixen neu einbetten. Bewusst im Startup-Ereignis und nicht beim
+    # Import: Tests importieren server.py und dürfen die echte Datenbank nicht anfassen.
+    backend.start_embed_migration()
+
 # Zugriffsschutz (kein Login): IP-Freigabeliste + Origin-/Host-Prüfung, HTTP und WebSocket.
 # Kein CORS: Jarvis wird nur same-origin aus dem Browser genutzt; fremde Webseiten sollen
 # keine Antworten lesen oder Aktionen auslösen koennen. Einstellungen siehe access_guard.py.
@@ -1112,6 +1119,12 @@ async def rag_import_chats(file: UploadFile = File(...)):
         return {"success": msg.startswith("✅"), "result": msg, "error": msg}
     except Exception as e:
         return {"success": False, "error": str(e)}
+
+@app.get("/api/rag/embed-migration")
+async def embed_migration_status():
+    """Fortschritt des einmaligen Neu-Einbettens mit nomic-Präfixen"""
+    return getattr(backend, "embed_migration_status", {"running": False, "finished": True})
+
 
 @app.get("/api/rag/import-chats/status")
 async def rag_import_chats_status():
