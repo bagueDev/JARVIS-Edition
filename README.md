@@ -317,6 +317,10 @@ Jarvis:
 3. Erstellt stable1.html automatisch ✓
 ```
 
+### Offline-Betrieb
+
+Die Weboberfläche lädt nichts aus dem Internet: Tailwind CSS, Font Awesome und Mermaid liegen unter `static/vendor/` (Versionen und Lizenzen in `static/vendor/README.md`). Internet brauchen nur Funktionen, die es von Natur aus brauchen: Websuche (Tavily, DuckDuckGo), Crawl4AI und MCP-Server im Netz. Nach neuen Tailwind-Klassen in `static/index.html` einmal `tools/build_tailwind.sh` ausführen.
+
 ### RAG im Chat nur bei Bedarf
 
 Dokumente und importierte Chats im RAG werden **nur mitgeschickt, wenn im Chat der Schalter „RAG“** (Datenbank-Symbol neben dem Lautsprecher) an ist. Standardmäßig ist er aus, damit normale Anfragen wie „führe ls -la aus“ keinen Context verbrauchen. Der Browser merkt sich die Einstellung.
