@@ -1,7 +1,0 @@
-{
-  "name": "Jarvis Edition",
-  "type": "sse",
-  "url": "http://localhost:8000/sse",
-  "enabled": true,
-  "timeout": 60000
-}
