@@ -254,10 +254,19 @@ Statt Kommandozeilen-Flags merken zu müssen, werden die wichtigsten `llama-serv
 | Batch / Ubatch | `-b` / `-ub` | Batch-Größen für die Generierung (MTP) |
 | MTP Turbo | - | Multi-Token-Prediction für kompatible Modelle |
 | Flash Attention | `-fa` | Flash Attention (⚠️ nicht mit AMD Vulkan; mit CUDA unterstützt) |
-| Reasoning-Toggle | `--chat-template-kwargs` | Gemma-4-Thinking deaktivieren (bis zu 3x schneller) |
+| Draft-Modell (Speculative Decoding) | `--model-draft`, `--spec-type draft-simple` | Kleines Modell derselben Familie schlägt Token vor, das Hauptmodell prüft sie |
+| Draft GPU Layers | `--n-gpu-layers-draft` | GPU-Layer des Draft-Modells |
+| Draft-Tokens | `--spec-draft-n-max` | Wie viele Token das Draft-Modell pro Runde vorausschlägt |
+| Reasoning-Flag | `--reasoning on` / `off` | Denkprozess an/aus (aus = kompatibel mit Claude Code, ca. 10 % schneller) |
 | Prompt-Cache | `--cache-ram 0` | Deaktiviert gegen OOM auf 8GB-Karten |
 
 Die Werte werden in `config.json` gespeichert und beim Server-Start automatisch als Flags an `llama-server` übergeben. Ein Live-Log zeigt zusätzlich die echten Server-Ausgaben in Echtzeit.
+
+**Speculative Decoding:** Ein zweites, kleineres Modell mit gleichem Vokabular (z. B. aus derselben Modellfamilie) schlägt mehrere Token vor, das Hauptmodell bestätigt sie in einem Durchgang. Das beschleunigt die Ausgabe, kostet aber zusätzlichen VRAM. Mehr Draft-Tokens bringen mehr Speedup-Potenzial, aber auch mehr verworfene Token. Nicht gleichzeitig mit MTP nutzbar.
+
+**Reasoning:** Schaltet den Denkprozess des Modells ein oder aus. Ausgeschaltet ist der Server kompatibel mit Claude Code und je nach Hardware etwa 10 % schneller.
+
+<img width="720" alt="Speculative Decoding und Reasoning im Setup-Tab" src="screenshots/speculative_reasoning.png" />
 
 ### Visuelle Status-Anzeigen
 
