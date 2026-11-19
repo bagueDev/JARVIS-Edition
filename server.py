@@ -21,6 +21,7 @@ from typing import Optional, List
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form, HTTPException, BackgroundTasks, Request
 from access_guard import AccessGuard
+from gpu_info import get_gpu_info
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -1623,6 +1624,11 @@ async def download_file(filename: str):
             return FileResponse(cand, filename=safe_name)
 
     raise HTTPException(404, "Datei nicht gefunden")
+
+@app.get("/api/gpu")
+async def gpu_status():
+    """VRAM-/GPU-Auslastung (NVIDIA ueber nvidia-smi, AMD ueber sysfs); ohne GPU: available=False."""
+    return await asyncio.to_thread(get_gpu_info)
 
 @app.get("/api/server-logs")
 async def get_server_logs():

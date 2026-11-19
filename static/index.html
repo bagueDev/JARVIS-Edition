@@ -202,6 +202,9 @@
             <span id="ollama-indicator" class="px-2 py-1 rounded text-xs bg-red-600">
                 <i class="fas fa-circle text-xs mr-1"></i>Ollama
             </span>
+            <span id="vram-indicator" class="hidden px-2 py-1 rounded text-xs bg-gray-600 cursor-pointer" onclick="switchTab('setup')" title="VRAM-Auslastung">
+                <i class="fas fa-microchip text-xs mr-1"></i><span id="vram-indicator-text">VRAM</span>
+            </span>
         </div>
         <div class="flex items-center space-x-4">
             <span id="model-indicator" class="text-sm text-gray-400"></span>
@@ -399,6 +402,18 @@
                             </div>
                         </div>
                         
+                        <!-- GPU / VRAM -->
+                        <div id="gpu-card" class="hidden bg-gray-800 rounded-lg p-6">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-lg font-semibold flex items-center">
+                                    <i class="fas fa-microchip mr-2 text-purple-400"></i>GPU &amp; VRAM
+                                </h3>
+                                <span class="text-[10px] text-gray-500">aktualisiert alle 5 s</span>
+                            </div>
+                            <div id="gpu-list" class="space-y-4"></div>
+                            <div id="gpu-procs" class="mt-4"></div>
+                        </div>
+
                         <!-- Model Management Grid -->
                         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                             <!-- Model Selection -->
@@ -1524,6 +1539,7 @@ loadTools();
             loadTtsSettings();
             checkServerStatus();
             scanModels();
+            startGpuPolling();
             
             // Setup drag & drop
             const dropZone = document.getElementById('drop-zone');
@@ -1905,6 +1921,87 @@ loadTools();
         async function testTts() {
             await saveTtsSettings();
             try { await fetch('/api/tts/test', { method: 'POST' }); } catch (e) { console.error(e); }
+        }
+
+        // ============== GPU / VRAM ==============
+        function fmtGb(mb) {
+            return (mb / 1024).toFixed(1).replace('.', ',');
+        }
+
+        function vramColor(pct) {
+            if (pct >= 95) return { badge: 'bg-red-600', bar: 'bg-red-500' };
+            if (pct >= 85) return { badge: 'bg-yellow-600', bar: 'bg-yellow-500' };
+            return { badge: 'bg-green-600', bar: 'bg-green-500' };
+        }
+
+        function gpuEsc(s) {
+            const d = document.createElement('div');
+            d.textContent = String(s ?? '');
+            return d.innerHTML;
+        }
+
+        async function refreshGpu() {
+            const badge = document.getElementById('vram-indicator');
+            const card = document.getElementById('gpu-card');
+            let data;
+            try {
+                data = await (await fetch('/api/gpu')).json();
+            } catch (e) {
+                return;  // Server kurz weg: letzte Anzeige stehen lassen
+            }
+            if (!data.available) {
+                badge.classList.add('hidden');
+                card.classList.add('hidden');
+                return;
+            }
+            const pct = data.total_mb ? data.used_mb / data.total_mb * 100 : 0;
+            badge.className = 'px-2 py-1 rounded text-xs cursor-pointer ' + vramColor(pct).badge;
+            document.getElementById('vram-indicator-text').textContent =
+                `VRAM ${fmtGb(data.used_mb)} / ${fmtGb(data.total_mb)} GB`;
+            badge.title = data.gpus.map(g => `${g.name}: ${fmtGb(g.used_mb)} / ${fmtGb(g.total_mb)} GB`).join('\n')
+                + '\nKlick: Details im Setup-Tab';
+
+            card.classList.remove('hidden');
+            document.getElementById('gpu-list').innerHTML = data.gpus.map(g => {
+                const p = g.total_mb ? g.used_mb / g.total_mb * 100 : 0;
+                const extra = [
+                    g.util_pct != null ? `Last ${g.util_pct} %` : null,
+                    g.temp_c != null ? `${g.temp_c} °C` : null,
+                ].filter(Boolean).join(' · ');
+                return `<div>
+                    <div class="flex justify-between text-sm mb-1">
+                        <span class="text-gray-300">${gpuEsc(g.name)}</span>
+                        <span class="text-gray-400">${fmtGb(g.used_mb)} / ${fmtGb(g.total_mb)} GB (${Math.round(p)} %)</span>
+                    </div>
+                    <div class="w-full h-3 bg-gray-700 rounded overflow-hidden">
+                        <div class="h-3 ${vramColor(p).bar}" style="width:${Math.min(p, 100).toFixed(1)}%"></div>
+                    </div>
+                    ${extra ? `<div class="text-xs text-gray-500 mt-1">${extra}</div>` : ''}
+                </div>`;
+            }).join('');
+
+            const procs = document.getElementById('gpu-procs');
+            if (data.processes && data.processes.length) {
+                procs.innerHTML = `<div class="text-xs text-gray-400 mb-2">Belegt durch</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">` +
+                    data.processes.map(pr => `<div class="bg-gray-700 rounded px-3 py-2 text-sm flex justify-between">
+                        <span class="text-gray-300 truncate mr-2">${gpuEsc(pr.name)}</span>
+                        <span class="text-gray-400 whitespace-nowrap">${fmtGb(pr.used_mb)} GB</span>
+                    </div>`).join('') + '</div>';
+            } else {
+                procs.innerHTML = data.vendor === 'amd'
+                    ? '<div class="text-xs text-gray-500">Aufteilung nach Prozess ist bei AMD-Karten nicht verfügbar.</div>'
+                    : '';
+            }
+        }
+
+        function startGpuPolling() {
+            refreshGpu();
+            // nur abfragen, solange das Fenster sichtbar ist
+            setInterval(() => { if (document.visibilityState === 'visible') refreshGpu(); }, 5000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') refreshGpu();
+            });
         }
 
         // ============== SERVER ==============

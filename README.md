@@ -184,7 +184,7 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 | Tab | Beschreibung |
 |-----|--------------|
 | **Chat** | Haupt-Chat mit Streaming, Thinking-Indikator, Progress-Bar und Tool-Status |
-| **Setup** | llama-server verbinden/starten, Modell-Auswahl und alle llama.cpp-Parameter als UI-Felder |
+| **Setup** | llama-server verbinden/starten, Modell-Auswahl, alle llama.cpp-Parameter als UI-Felder und VRAM-Anzeige (Auslastung, Last, Temperatur, Belegung durch llama-server/Ollama) |
 | **RAG** | Dokumente hochladen (PDF, DOCX, XLSX, PPTX, TXT, MD, HTML, CSV, JSON), Web-URLs laden oder ChatGPT-/Claude-Chats importieren |
 | **Tools** | Tool-Modus (Read Only/Edit), Base-Folder, DuckDuckGo-Checkbox und Projekt-Analyse |
 | **Memory** | Langzeit-Gedächtnis: Fakten speichern und durchsuchen |
@@ -572,6 +572,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | Endpoint | Methode | Beschreibung |
 |----------|---------|--------------|
 | `/api/server-status` | GET | llama-server und Ollama Status |
+| `/api/gpu` | GET | VRAM-/GPU-Auslastung (NVIDIA über `nvidia-smi`, AMD über sysfs; ohne GPU `available: false`) |
 | `/api/models` | GET | Verfügbare GGUF-Modelle |
 | `/api/launch-server` | POST | llama-server starten (Modell, Context, KV-Cache, Flash Attention, MTP, `batch_size`, `ubatch_size`) |
 | `/api/stop-server` | POST | llama-server stoppen |
