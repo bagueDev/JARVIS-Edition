@@ -203,6 +203,14 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 </tr>
 </table>
 
+### Speicher-Prognose vor dem Laden (Setup-Tab)
+
+Bevor ein Modell geladen wird, rechnet Jarvis aus, ob es mit den gewählten Einstellungen in VRAM und RAM passt. Grundlage ist ein Trockenlauf mit `llama-fit-params` aus demselben llama.cpp-Build: Kontextlänge, KV-Cache-Typ (f16/q8_0/q4_0), Flash Attention, Batch, GPU-Layers und CPU-MoE fließen mit ein, ebenso Besonderheiten der Architektur (z. B. Hybrid-Modelle mit nur wenigen KV-Schichten). Der Speicher eines laufenden llama-server zählt als frei, da er beim Start beendet wird.
+
+Passt das Modell nicht, schlägt Jarvis passende Werte vor (z. B. Experten von N Schichten in den RAM, weniger GPU-Layers oder kleinerer KV-Cache-Typ), die sich per Klick übernehmen lassen:
+
+<img width="720" alt="Speicher-Prognose: Modell passt nicht, mit Vorschlägen" src="screenshots/fit_check.png" />
+
 ### llama.cpp-Flags visuell machen (Setup-Tab)
 
 Statt Kommandozeilen-Flags merken zu müssen, werden die wichtigsten `llama-server`-Parameter im **Setup-Tab** als Eingabefelder, Slider und Schalter dargestellt:
