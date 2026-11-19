@@ -207,9 +207,18 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 
 Bevor ein Modell geladen wird, rechnet Jarvis aus, ob es mit den gewählten Einstellungen in VRAM und RAM passt. Grundlage ist ein Trockenlauf mit `llama-fit-params` aus demselben llama.cpp-Build: Kontextlänge, KV-Cache-Typ (f16/q8_0/q4_0), Flash Attention, Batch, GPU-Layers und CPU-MoE fließen mit ein, ebenso Besonderheiten der Architektur (z. B. Hybrid-Modelle mit nur wenigen KV-Schichten). Der Speicher eines laufenden llama-server zählt als frei, da er beim Start beendet wird.
 
-Passt das Modell nicht, schlägt Jarvis passende Werte vor (z. B. Experten von N Schichten in den RAM, weniger GPU-Layers oder kleinerer KV-Cache-Typ), die sich per Klick übernehmen lassen:
+Passt das Modell nicht, schlägt Jarvis passende Werte vor (z. B. Experten von N Schichten in den RAM, weniger GPU-Layers oder kleinerer KV-Cache-Typ), die sich per Klick übernehmen lassen. Beispiel: GLM-4.7-Flash (15,8 GB) auf einer 12-GB-Karte – mit CPU-MoE 15 passt es nicht, nach „Übernehmen“ (CPU-MoE 23) schon:
 
-<img width="720" alt="Speicher-Prognose: Modell passt nicht, mit Vorschlägen" src="screenshots/fit_check.png" />
+<table>
+<tr>
+<th>Passt nicht – mit Vorschlägen</th>
+<th>Nach „Übernehmen“</th>
+</tr>
+<tr>
+<td><img width="360" alt="Speicher-Prognose: Modell passt nicht, mit Vorschlägen" src="screenshots/fit_check.png" /></td>
+<td><img width="360" alt="Speicher-Prognose: Modell passt nach Übernahme des Vorschlags" src="screenshots/fit_check_ok.png" /></td>
+</tr>
+</table>
 
 ### llama.cpp-Flags visuell machen (Setup-Tab)
 
