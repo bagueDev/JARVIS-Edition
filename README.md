@@ -188,7 +188,7 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 | **RAG** | Dokumente hochladen (PDF, DOCX, XLSX, PPTX, TXT, MD, HTML, CSV, JSON), Web-URLs laden oder ChatGPT-/Claude-Chats importieren |
 | **Tools** | Tool-Modus (Read Only/Edit), Base-Folder, DuckDuckGo-Checkbox und Projekt-Analyse |
 | **Memory** | Langzeit-Gedächtnis: Fakten speichern und durchsuchen |
-| **Verlauf** | Chat-Historie mit lesbaren Titeln, Live-Suche, Monatsgruppen, Direkt-Öffnen per Klick, Umbenennen, Export (MD), Löschen und Mehrfachauswahl |
+| **Verlauf** | Chat-Historie als Kanban (Spalte je Monat, Jahr wählbar) oder nach Priorität (Drag & Drop) oder als Liste; Priorität High/Medium/Low, eigene Tags (auch per KI vorgeschlagen), Anheften, Archiv, Filter, Suche in Inhalt/Titel/Tags, Umbenennen, Export (MD), Löschen und Mehrfachauswahl |
 | **Settings** | System-Prompt Vorlagen und Parameter (Temperature, Max Tokens, Top-K, etc.) |
 | **MCP** | MCP-Server Status, Start/Stop für Model Context Protocol |
 
@@ -202,6 +202,18 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 <td><img width="300" alt="Jarvis Edition MCP-Tab" src="screenshots/mcp_tab.png" /></td>
 </tr>
 </table>
+
+### Chats organisieren (Verlauf-Tab)
+
+- **Monate:** eine Spalte pro Monat (neueste links), Jahr oben wählbar, Tages-Trenner, Spalten einklappbar; angeheftete Chats in einer eigenen Spalte ganz links
+- **Priorität:** Spalten High / Medium / Low / Ohne, Chats per Drag & Drop verschieben (im Auswahlmodus mehrere auf einmal); Jahr und Monat als Filter
+- **Liste:** die klassische Ansicht mit aufklappbaren Zeiträumen
+- **Priorität setzen:** Klick auf den farbigen Punkt einer Karte (ohne → High → Medium → Low)
+- **Tags:** eigene Tags je Chat, Vorschläge aus vorhandenen Tags; „KI“ lässt das geladene Modell passende Tags vorschlagen
+- **Filter:** Priorität, Tags und Archiv kombinierbar; die Suche findet Inhalt, Titel und Tags (`#tag` sucht nur in Tags)
+- **Mehrfachauswahl:** Priorität, Tags, Anheften und Archivieren für alle markierten Chats
+
+Priorität, Tags, Anheften und Archiv stehen im `meta`-Block der jeweiligen Chat-Datei und bleiben beim Weiterchatten erhalten.
 
 ### GPU & RAM im Blick (Setup-Tab)
 
@@ -642,8 +654,10 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 |----------|---------|--------------|
 | `/ws/chat` | WebSocket | Streaming Chat (token, tool, done, error events) |
 | `/api/chats` | GET | Chat-Liste (Dateinamen) |
-| `/api/chats/meta` | GET | Chat-Liste mit Titel, Zeitstempel und Nachrichtenzahl |
-| `/api/chats/search` | POST | Chat-Verlauf durchsuchen (liefert Titel, Treffer-Vorschau, Zeitstempel) |
+| `/api/chats/meta` | GET | Chat-Liste mit Titel, Zeitstempel, Nachrichtenzahl, Priorität, Tags, Pin/Archiv |
+| `/api/chats/search` | POST | Chat-Verlauf durchsuchen: Inhalt, Titel und Tags (`#tag` nur Tags) |
+| `/api/chats/organize` | POST | Priorität, Tags (setzen/hinzufügen/entfernen), Anheften, Archivieren für einen oder mehrere Chats (JSON) |
+| `/api/chats/suggest-tags` | POST | Tag-Vorschläge vom geladenen Modell (bevorzugt vorhandene Tags) |
 | `/api/chat/{name}` | GET/DELETE/POST | Chat laden/löschen; `POST /api/chat/save` speichert den aktuellen Chat |
 | `/api/chat/rename/{name}` | POST | Chat umbenennen (Form-Feld `title`) |
 | `/api/chat/preview/{name}` | GET | Chat-Vorschau |

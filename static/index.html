@@ -187,6 +187,10 @@
         .toast-warning { background: #f59e0b; color: white; }
         .toast-tool { background: #6366f1; color: white; }
         /* Verlauf-Kanban */
+        @media (hover: none) {   /* Touch: Karten-Knöpfe immer sichtbar, unter dem Inhalt */
+            .kanban-actions { opacity: 1 !important; position: static !important; justify-content: flex-end; background: transparent !important; margin-top: .25rem; }
+        }
+        #verlauf-list .kanban-drop { border-color: #3b82f6; background: rgba(30, 58, 138, .25); }
         .kanban-card.kanban-selected { border-color: #3b82f6 !important; background: rgba(30, 58, 138, .35) !important; }
         #verlauf-list.flex::-webkit-scrollbar { height: 10px; }
         #verlauf-list.flex::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 5px; }
@@ -944,7 +948,10 @@
                             </button>
                             <div class="ml-auto inline-flex rounded-lg bg-gray-800 p-1 text-sm" role="group" aria-label="Ansicht">
                                 <button id="verlauf-view-kanban" onclick="setVerlaufView('kanban')" class="px-3 py-1.5 rounded">
-                                    <i class="fas fa-table-columns mr-1.5"></i>Kanban
+                                    <i class="fas fa-table-columns mr-1.5"></i>Monate
+                                </button>
+                                <button id="verlauf-view-prio" onclick="setVerlaufView('prio')" class="px-3 py-1.5 rounded">
+                                    <i class="fas fa-flag mr-1.5"></i>Priorität
                                 </button>
                                 <button id="verlauf-view-list" onclick="setVerlaufView('list')" class="px-3 py-1.5 rounded">
                                     <i class="fas fa-list mr-1.5"></i>Liste
@@ -966,12 +973,23 @@
                         </div>
 
                         <!-- Jahr-Auswahl (Kanban) -->
-                        <div id="verlauf-years" class="hidden flex-wrap gap-2"></div>
+                        <div id="verlauf-years" class="hidden flex-wrap items-center gap-2"></div>
+                        <!-- Filter: Priorität, Tags, Archiv -->
+                        <div id="verlauf-filters" class="flex flex-wrap items-center gap-1.5"></div>
 
                         <!-- Select-Aktionsleiste (Mehrfachauswahl) -->
-                        <div id="verlauf-select-bar" class="hidden items-center justify-between bg-gray-800 rounded-lg p-3 text-sm">
+                        <div id="verlauf-select-bar" class="hidden flex-wrap gap-2 items-center justify-between bg-gray-800 rounded-lg p-3 text-sm">
                             <span class="select-count text-gray-300">Keine Chats ausgewählt</span>
-                            <div class="flex gap-2">
+                            <div class="flex flex-wrap gap-2">
+                                <select onchange="if (this.value) { bulkOrganize({priority: this.value === 'none' ? null : this.value}); this.value=''; }" class="bg-gray-700 rounded px-2 py-1.5" title="Priorität für die Auswahl setzen">
+                                    <option value="">Priorität …</option>
+                                    <option value="high">High</option><option value="medium">Medium</option>
+                                    <option value="low">Low</option><option value="none">Ohne</option>
+                                </select>
+                                <button onclick="openTagEditor()" class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 rounded"><i class="fas fa-tags mr-1"></i>Tags</button>
+                                <button onclick="bulkOrganize({pinned: true})" class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 rounded"><i class="fas fa-thumbtack mr-1"></i>Anheften</button>
+                                <button onclick="bulkOrganize({pinned: false})" class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 rounded" title="Anheften aufheben">Lösen</button>
+                                <button onclick="bulkOrganize({archived: !verlaufArchive})" class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 rounded"><i class="fas fa-box-archive mr-1"></i><span class="select-archive-label">Archivieren</span></button>
                                 <button onclick="deleteSelectedChats('verlauf')" class="select-delete-btn px-3 py-1.5 bg-red-600 hover:bg-red-700 rounded disabled:opacity-40 disabled:cursor-not-allowed" disabled>
                                     <i class="fas fa-trash mr-1"></i>Löschen
                                 </button>
@@ -1683,8 +1701,9 @@ loadTools();
                 <div class="group flex items-center gap-2 p-2 pl-3 hover:bg-gray-700 rounded cursor-pointer text-sm"
                      onclick="chatListItemClick(event, '${scope}', '${fn}')">
                     ${chatListSelectMode[scope] ? `<input type="checkbox" class="shrink-0" ${selected ? 'checked' : ''} onclick="event.stopPropagation(); toggleChatSelect('${scope}', '${fn}')">` : ''}
+                    <span class="w-2 h-2 rounded-full shrink-0 ${PRIOS[c.priority]?.dot || ''}" title="${PRIOS[c.priority]?.label || ''}"></span>
                     <div class="flex-1 min-w-0">
-                        <div class="truncate chat-title-text" data-filename="${escapeHtml(c.filename)}">${title}</div>
+                        <div class="truncate">${c.pinned ? '<i class="fas fa-thumbtack text-amber-400 text-xs mr-1"></i>' : ''}<span class="chat-title-text" data-filename="${escapeHtml(c.filename)}">${title}</span>${(c.tags || []).map(t => ` <span class="text-[11px] text-purple-300">#${escapeHtml(t)}</span>`).join('')}</div>
                         ${metaLine ? `<div class="text-xs text-gray-500 truncate">${metaLine}</div>` : ''}
                     </div>
                     <button onclick="event.stopPropagation(); renameChatPrompt('${scope}', '${fn}')" class="text-gray-400 hover:text-blue-300 opacity-0 group-hover:opacity-100 transition shrink-0" title="Umbenennen">
@@ -1751,7 +1770,7 @@ loadTools();
             const set = chatListSelected[scope];
             if (set.has(filename)) set.delete(filename); else set.add(filename);
             updateChatSelectBar(scope);
-            if (scope === 'verlauf' && verlaufView === 'kanban') {
+            if (scope === 'verlauf' && verlaufView !== 'list') {
                 const card = [...document.querySelectorAll('#verlauf-list [data-card]')].find(el => el.dataset.card === filename);
                 if (card) {
                     const on = set.has(filename);
@@ -1777,6 +1796,8 @@ loadTools();
                 bar.classList.add('flex');
                 bar.querySelector('.select-count').textContent = n === 0 ? 'Keine Chats ausgewählt' : `${n} ausgewählt`;
                 bar.querySelector('.select-delete-btn').disabled = n === 0;
+                const al = bar.querySelector('.select-archive-label');
+                if (al) al.textContent = verlaufArchive ? 'Wiederherstellen' : 'Archivieren';
             } else {
                 bar.classList.add('hidden');
                 bar.classList.remove('flex');
@@ -1840,21 +1861,40 @@ loadTools();
         }
 
         // ============== VERLAUF TAB ==============
-        // Zwei Ansichten: Kanban (Spalte je Monat, Jahr oben waehlbar) und die klassische Liste.
+        // Ansichten: 'kanban' (Spalte je Monat), 'prio' (Spalte je Priorität, Drag & Drop), 'list' (klassisch).
+        // Organisation je Chat (im Chat-Meta gespeichert): priority, tags, pinned, archived.
         const MONATE_LANG = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
         const WOCHENTAGE = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+        const PRIOS = {
+            high:   { label: 'High',   dot: 'bg-red-500',    ring: 'border-l-red-500',    text: 'text-red-300' },
+            medium: { label: 'Medium', dot: 'bg-yellow-400', ring: 'border-l-yellow-400', text: 'text-yellow-200' },
+            low:    { label: 'Low',    dot: 'bg-sky-400',    ring: 'border-l-sky-400',    text: 'text-sky-200' },
+            none:   { label: 'Ohne',   dot: 'bg-gray-600',   ring: 'border-l-transparent', text: 'text-gray-400' },
+        };
+        const PRIO_ORDER = ['high', 'medium', 'low', 'none'];
+        const PRIO_RANK = { high: 0, medium: 1, low: 2, none: 3 };
         let verlaufChats = [];
         let verlaufSearch = null;          // null = keine Suche, sonst Trefferliste
         let verlaufYear = null;            // '2026' | 'all' | 'none'
+        let verlaufMonth = 'all';          // nur Prioritäts-Ansicht: '01'..'12' | 'all'
         let verlaufView = 'kanban';
         let verlaufCollapsed = new Set();
+        let verlaufPrioFilter = new Set(); // leer = alle
+        let verlaufTagFilter = new Set();  // leer = alle, sonst Chats mit mindestens einem Tag
+        let verlaufArchive = false;        // true = nur Archiv zeigen
+        let verlaufSortPrio = false;       // Monats-Ansicht: High zuerst statt nur nach Datum
+        let verlaufTagsExpanded = false;
         try {
             verlaufView = localStorage.getItem('verlaufView') || 'kanban';
             verlaufCollapsed = new Set(JSON.parse(localStorage.getItem('verlaufCollapsed') || '[]'));
+            verlaufSortPrio = localStorage.getItem('verlaufSortPrio') === '1';
         } catch (e) { /* privates Fenster o. ae.: Standardwerte */ }
+        if (!['kanban', 'prio', 'list'].includes(verlaufView)) verlaufView = 'kanban';
+
+        const prioOf = c => (c.priority && PRIOS[c.priority]) ? c.priority : 'none';
 
         function chatDateParts(c) {
-            const m = (c.timestamp || '').match(/(\d{4})-(\d{2})-(\d{2})/) || (c.filename || '').match(/chat_(\d{4})-(\d{2})-(\d{2})/);
+            const m = (c.filename || '').match(/chat_(\d{4})-(\d{2})-(\d{2})/) || (c.timestamp || '').match(/(\d{4})-(\d{2})-(\d{2})/);
             return m ? { y: m[1], m: m[2], d: m[3] } : null;
         }
 
@@ -1863,15 +1903,26 @@ loadTools();
             try { localStorage.setItem('verlaufView', view); } catch (e) {}
             renderVerlauf();
         }
-
-        function setVerlaufYear(year) {
-            verlaufYear = year;
-            renderVerlauf();
-        }
-
+        function setVerlaufYear(year) { verlaufYear = year; verlaufMonth = 'all'; renderVerlauf(); }
+        function setVerlaufMonth(m) { verlaufMonth = m; renderVerlauf(); }
         function toggleVerlaufColumn(key) {
             if (verlaufCollapsed.has(key)) verlaufCollapsed.delete(key); else verlaufCollapsed.add(key);
             try { localStorage.setItem('verlaufCollapsed', JSON.stringify([...verlaufCollapsed])); } catch (e) {}
+            renderVerlauf();
+        }
+        function toggleVerlaufFilter(kind, value) {
+            const set = kind === 'prio' ? verlaufPrioFilter : verlaufTagFilter;
+            if (set.has(value)) set.delete(value); else set.add(value);
+            renderVerlauf();
+        }
+        function toggleVerlaufArchive() { verlaufArchive = !verlaufArchive; renderVerlauf(); }
+        function toggleVerlaufSort() {
+            verlaufSortPrio = !verlaufSortPrio;
+            try { localStorage.setItem('verlaufSortPrio', verlaufSortPrio ? '1' : '0'); } catch (e) {}
+            renderVerlauf();
+        }
+        function resetVerlaufFilters() {
+            verlaufPrioFilter.clear(); verlaufTagFilter.clear(); verlaufArchive = false;
             renderVerlauf();
         }
 
@@ -1883,37 +1934,98 @@ loadTools();
             renderVerlauf();
         }
 
-        function renderVerlauf() {
-            const kanban = verlaufView === 'kanban';
-            const on = 'bg-blue-600 text-white', off = 'text-gray-400 hover:text-white';
-            document.getElementById('verlauf-view-kanban').className = `px-3 py-1.5 rounded ${kanban ? on : off}`;
-            document.getElementById('verlauf-view-list').className = `px-3 py-1.5 rounded ${kanban ? off : on}`;
-            const root = document.getElementById('verlauf-root');
-            root.classList.toggle('max-w-4xl', !kanban);
-            root.classList.toggle('max-w-none', kanban);
-            document.getElementById('verlauf-wrap').className = kanban ? '' : 'bg-gray-800 rounded-lg p-4';
-            const years = document.getElementById('verlauf-years');
-            years.classList.toggle('hidden', !kanban);
-            years.classList.toggle('flex', kanban);
+        function allVerlaufTags() {
+            const counts = {};
+            verlaufChats.forEach(c => (c.tags || []).forEach(t => counts[t] = (counts[t] || 0) + 1));
+            return Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+        }
 
-            const items = verlaufSearch ?? verlaufChats;
-            if (kanban) {
+        // Archiv-, Prioritäts- und Tag-Filter (Jahr/Monat kommen je Ansicht dazu)
+        function verlaufFiltered(items, { skipPrio = false } = {}) {
+            return items.filter(c => {
+                if (!!c.archived !== verlaufArchive) return false;
+                if (!skipPrio && verlaufPrioFilter.size && !verlaufPrioFilter.has(prioOf(c))) return false;
+                if (verlaufTagFilter.size && !(c.tags || []).some(t => verlaufTagFilter.has(t))) return false;
+                return true;
+            });
+        }
+
+        function renderVerlauf() {
+            const on = 'bg-blue-600 text-white', off = 'text-gray-400 hover:text-white';
+            ['kanban', 'prio', 'list'].forEach(v =>
+                document.getElementById(`verlauf-view-${v}`).className = `px-3 py-1.5 rounded ${verlaufView === v ? on : off}`);
+            const board = verlaufView !== 'list';
+            const root = document.getElementById('verlauf-root');
+            root.classList.toggle('max-w-4xl', !board);
+            root.classList.toggle('max-w-none', board);
+            document.getElementById('verlauf-wrap').className = board ? '' : 'bg-gray-800 rounded-lg p-4';
+            const years = document.getElementById('verlauf-years');
+            years.classList.toggle('hidden', !board);
+            years.classList.toggle('flex', board);
+
+            const base = verlaufSearch ?? verlaufChats;
+            renderVerlaufFilters(base);
+            const items = verlaufFiltered(base);
+            const container = document.getElementById('verlauf-list');
+            if (verlaufView === 'kanban') {
                 renderVerlaufKanban(items);
-            } else if (verlaufSearch) {
-                const container = document.getElementById('verlauf-list');
-                container.className = 'space-y-2';
-                container.innerHTML = items.length
-                    ? items.map(r => chatListItemHtml(r, 'verlauf')).join('')
-                    : `<p class="text-gray-500 text-center py-4">Keine Ergebnisse</p>`;
+            } else if (verlaufView === 'prio') {
+                renderVerlaufPrio(verlaufFiltered(base, { skipPrio: true }));
             } else {
-                document.getElementById('verlauf-list').className = 'space-y-2';
-                renderChatGroups('verlauf', items);
+                container.className = 'space-y-2';
+                if (verlaufSearch || verlaufPrioFilter.size || verlaufTagFilter.size || verlaufArchive) {
+                    container.innerHTML = items.length
+                        ? sortPinnedFirst(items).map(r => chatListItemHtml(r, 'verlauf')).join('')
+                        : `<p class="text-gray-500 text-center py-4">Keine passenden Chats</p>`;
+                } else {
+                    const pinned = items.filter(c => c.pinned);
+                    renderChatGroups('verlauf', items.filter(c => !c.pinned));
+                    if (pinned.length) container.insertAdjacentHTML('afterbegin', `
+                        <details open><summary class="flex items-center p-2 hover:bg-gray-700 rounded cursor-pointer text-sm font-medium text-gray-300 list-none">
+                            <i class="fas fa-chevron-right text-xs mr-2"></i><i class="fas fa-thumbtack mr-2 text-amber-400"></i>Angeheftet
+                            <span class="ml-2 text-xs text-gray-600">(${pinned.length})</span></summary>
+                        <div class="ml-2">${pinned.map(c => chatListItemHtml(c, 'verlauf')).join('')}</div></details>`);
+                }
             }
             updateChatSelectBar('verlauf');
         }
 
-        function renderVerlaufKanban(items) {
-            // Nach Jahr -> Monat gruppieren
+        function sortPinnedFirst(items) {
+            return [...items].sort((a, b) => (b.pinned - a.pinned) || (b.filename || '').localeCompare(a.filename || ''));
+        }
+
+        function filterChip(active, onclick, inner, extra = '') {
+            return `<button onclick="${onclick}" class="px-2.5 py-1 rounded-full text-xs border inline-flex items-center gap-1.5 ${active
+                ? 'bg-blue-600/30 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-300 hover:border-gray-500'} ${extra}">${inner}</button>`;
+        }
+
+        function renderVerlaufFilters(base) {
+            const box = document.getElementById('verlauf-filters');
+            const pool = base.filter(c => !!c.archived === verlaufArchive);
+            const prioCount = p => pool.filter(c => prioOf(c) === p).length;
+            let html = '<span class="text-xs text-gray-500 mr-1"><i class="fas fa-flag mr-1"></i>Priorität</span>';
+            html += PRIO_ORDER.map(p => filterChip(verlaufPrioFilter.has(p), `toggleVerlaufFilter('prio','${p}')`,
+                `<span class="w-2 h-2 rounded-full ${PRIOS[p].dot}"></span>${PRIOS[p].label}<span class="text-gray-500">${prioCount(p)}</span>`)).join('');
+
+            const tags = allVerlaufTags();
+            if (tags.length) {
+                const shown = verlaufTagsExpanded ? tags : tags.slice(0, 10);
+                verlaufTagFilter.forEach(t => { if (!shown.some(([x]) => x === t)) shown.push([t, 0]); });
+                html += '<span class="w-px h-5 bg-gray-700 mx-1 hidden sm:inline-block"></span><span class="text-xs text-gray-500 mr-1"><i class="fas fa-tags mr-1"></i>Tags</span>';
+                html += shown.map(([t, n]) => filterChip(verlaufTagFilter.has(t), `toggleVerlaufFilter('tag','${jsStr(t)}')`,
+                    `#${escapeHtml(t)}<span class="text-gray-500">${n || ''}</span>`)).join('');
+                if (tags.length > 10) html += `<button onclick="verlaufTagsExpanded=!verlaufTagsExpanded; renderVerlauf()" class="text-xs text-blue-400 hover:text-blue-300 px-1">${verlaufTagsExpanded ? 'weniger' : `+${tags.length - 10} weitere`}</button>`;
+            }
+            const archived = base.filter(c => c.archived).length;
+            html += '<span class="w-px h-5 bg-gray-700 mx-1 hidden sm:inline-block"></span>';
+            html += filterChip(verlaufArchive, 'toggleVerlaufArchive()', `<i class="fas fa-box-archive"></i>Archiv<span class="text-gray-500">${archived}</span>`);
+            if (verlaufView === 'kanban') html += filterChip(verlaufSortPrio, 'toggleVerlaufSort()', '<i class="fas fa-arrow-down-wide-short"></i>High zuerst');
+            if (verlaufPrioFilter.size || verlaufTagFilter.size || verlaufArchive)
+                html += `<button onclick="resetVerlaufFilters()" class="text-xs text-gray-400 hover:text-white px-1"><i class="fas fa-xmark mr-1"></i>Filter zurücksetzen</button>`;
+            box.innerHTML = html;
+        }
+
+        function groupByYear(items) {
             const byYear = {};
             items.forEach(c => {
                 const p = chatDateParts(c);
@@ -1923,31 +2035,73 @@ loadTools();
             });
             const yearKeys = Object.keys(byYear).filter(y => y !== 'none').sort().reverse();
             if (byYear.none) yearKeys.push('none');
+            return { byYear, yearKeys };
+        }
+
+        function renderYearChips(byYear, yearKeys, total) {
             const count = y => Object.values(byYear[y] || {}).reduce((n, l) => n + l.length, 0);
             if (!verlaufYear || (verlaufYear !== 'all' && !byYear[verlaufYear])) verlaufYear = yearKeys[0] || 'all';
-
             const chip = (key, label, n) => `<button onclick="setVerlaufYear('${key}')"
                 class="px-3 py-1.5 rounded-full text-sm border ${verlaufYear === key
                     ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-300 hover:border-gray-500'}">
                 ${label} <span class="ml-1 text-xs ${verlaufYear === key ? 'text-blue-100' : 'text-gray-500'}">${n}</span></button>`;
-            document.getElementById('verlauf-years').innerHTML =
-                yearKeys.map(y => chip(y, y === 'none' ? 'Ohne Datum' : y, count(y))).join('') +
-                (yearKeys.length > 1 ? chip('all', 'Alle', items.length) : '');
+            let html = yearKeys.map(y => chip(y, y === 'none' ? 'Ohne Datum' : y, count(y))).join('') +
+                (yearKeys.length > 1 ? chip('all', 'Alle', total) : '');
+            if (verlaufView === 'prio' && verlaufYear !== 'all' && verlaufYear !== 'none') {
+                const months = Object.keys(byYear[verlaufYear] || {}).sort().reverse();
+                if (verlaufMonth !== 'all' && !months.includes(`${verlaufYear}-${verlaufMonth}`)) verlaufMonth = 'all';
+                html += `<select onchange="setVerlaufMonth(this.value)" class="bg-gray-800 border border-gray-700 rounded-full px-3 py-1.5 text-sm text-gray-200">
+                    <option value="all">Alle Monate</option>
+                    ${months.map(k => { const m = k.slice(5); return `<option value="${m}" ${m === verlaufMonth ? 'selected' : ''}>${MONATE_LANG[+m - 1]} (${byYear[verlaufYear][k].length})</option>`; }).join('')}
+                </select>`;
+            }
+            document.getElementById('verlauf-years').innerHTML = html;
+        }
 
+        function emptyBoard(container) {
+            const filtered = verlaufSearch || verlaufPrioFilter.size || verlaufTagFilter.size || verlaufArchive;
+            container.innerHTML = `<p class="text-gray-500 text-center py-8 w-full">${filtered ? 'Keine passenden Chats' : 'Keine Chats vorhanden'}</p>`;
+        }
+
+        function boardKeepScroll(container, html) {
+            const left = container.scrollLeft, tops = {};
+            container.querySelectorAll('section[data-key]').forEach(sec => tops[sec.dataset.key] = sec.lastElementChild.scrollTop);
+            container.innerHTML = html;
+            container.scrollLeft = left;
+            container.querySelectorAll('section[data-key]').forEach(sec => { if (tops[sec.dataset.key]) sec.lastElementChild.scrollTop = tops[sec.dataset.key]; });
+        }
+
+        function renderVerlaufKanban(items) {
+            const pinned = items.filter(c => c.pinned);
+            const { byYear, yearKeys } = groupByYear(items.filter(c => !c.pinned));
+            renderYearChips(byYear, yearKeys, items.length - pinned.length);
             const container = document.getElementById('verlauf-list');
             container.className = 'flex gap-3 overflow-x-auto pb-3 snap-x snap-mandatory';
-            if (!items.length) {
-                container.innerHTML = `<p class="text-gray-500 text-center py-8 w-full">${verlaufSearch ? 'Keine Ergebnisse' : 'Keine Chats vorhanden'}</p>`;
-                return;
-            }
+            if (!items.length) return emptyBoard(container);
             const months = {};
             (verlaufYear === 'all' ? yearKeys : [verlaufYear]).forEach(y => Object.assign(months, byYear[y]));
             const keys = Object.keys(months).sort((a, b) => a === 'none' ? 1 : b === 'none' ? -1 : b.localeCompare(a));
-            const left = container.scrollLeft, tops = {};
-            container.querySelectorAll('section[data-key]').forEach(sec => tops[sec.dataset.key] = sec.lastElementChild.scrollTop);
-            container.innerHTML = keys.map(k => kanbanColumnHtml(k, months[k])).join('');
-            container.scrollLeft = left;
-            container.querySelectorAll('section[data-key]').forEach(sec => { if (tops[sec.dataset.key]) sec.lastElementChild.scrollTop = tops[sec.dataset.key]; });
+            let html = pinned.length ? boardColumnHtml('pinned', 'Angeheftet', pinned, { icon: 'fa-thumbtack text-amber-400', separators: 'month' }) : '';
+            html += keys.map(k => {
+                const [y, m] = k.split('-');
+                const label = k === 'none' ? 'Ohne Datum' : MONATE_LANG[+m - 1] + (verlaufYear === 'all' ? ` ${y}` : '');
+                return boardColumnHtml(k, label, months[k], { separators: 'day', prioSort: verlaufSortPrio });
+            }).join('');
+            boardKeepScroll(container, html);
+        }
+
+        function renderVerlaufPrio(items) {
+            const { byYear, yearKeys } = groupByYear(items);
+            renderYearChips(byYear, yearKeys, items.length);
+            let scoped = items;
+            if (verlaufYear !== 'all') scoped = scoped.filter(c => (chatDateParts(c)?.y || 'none') === verlaufYear);
+            if (verlaufMonth !== 'all') scoped = scoped.filter(c => chatDateParts(c)?.m === verlaufMonth);
+            const container = document.getElementById('verlauf-list');
+            container.className = 'flex gap-3 overflow-x-auto pb-3 snap-x snap-mandatory';
+            if (!items.length) return emptyBoard(container);
+            const cols = PRIO_ORDER.filter(p => !verlaufPrioFilter.size || verlaufPrioFilter.has(p));
+            boardKeepScroll(container, cols.map(p => boardColumnHtml('prio-' + p, PRIOS[p].label,
+                scoped.filter(c => prioOf(c) === p), { dot: PRIOS[p].dot, separators: 'month', drop: p, pinnedFirst: true })).join(''));
         }
 
         function kanbanDayLabel(p) {
@@ -1956,70 +2110,228 @@ loadTools();
             const diff = Math.round((today - d) / 86400000);
             if (diff === 0) return 'Heute';
             if (diff === 1) return 'Gestern';
-            return `${WOCHENTAGE[d.getDay()]}, ${+p.d}.${+p.m}.`;
+            return `${WOCHENTAGE[d.getDay()]}, ${+p.d}.${+p.m}.` + (p.y !== String(today.getFullYear()) ? p.y : '');
         }
 
-        function kanbanColumnHtml(key, chats) {
-            const [y, m] = key.split('-');
-            const label = key === 'none' ? 'Ohne Datum'
-                : MONATE_LANG[+m - 1] + (verlaufYear === 'all' ? ` ${y}` : '');
+        // opts: icon | dot, separators: 'day'|'month', prioSort, pinnedFirst, drop: Priorität als Drop-Ziel
+        function boardColumnHtml(key, label, chats, opts = {}) {
             const jsKey = jsStr(key);
+            const dropAttrs = opts.drop ? `ondragover="kanbanDragOver(event)" ondragleave="this.classList.remove('kanban-drop')" ondrop="kanbanDrop(event, '${opts.drop}')"` : '';
+            const head = opts.dot ? `<span class="w-2.5 h-2.5 rounded-full ${opts.dot}"></span>` : `<i class="fas ${opts.icon || 'fa-calendar-alt text-gray-500'} text-sm"></i>`;
             if (verlaufCollapsed.has(key)) {
-                return `<button onclick="toggleVerlaufColumn('${jsKey}')" title="${escapeHtml(label)} aufklappen"
-                    class="shrink-0 w-11 snap-start bg-gray-800 hover:bg-gray-700 rounded-lg py-3 flex flex-col items-center gap-3 text-gray-300 max-h-[calc(100vh-19rem)] min-h-[16rem]">
-                    <i class="fas fa-chevron-right text-xs text-gray-500"></i>
+                return `<button onclick="toggleVerlaufColumn('${jsKey}')" title="${escapeHtml(label)} aufklappen" ${dropAttrs}
+                    class="shrink-0 w-11 snap-start bg-gray-800 hover:bg-gray-700 rounded-lg py-3 flex flex-col items-center gap-3 text-gray-300 max-h-[calc(100vh-22rem)] min-h-[16rem]">
+                    <i class="fas fa-chevron-right text-xs text-gray-500"></i>${head}
                     <span class="text-xs text-gray-500">${chats.length}</span>
                     <span class="text-sm font-medium [writing-mode:vertical-rl] rotate-180">${escapeHtml(label)}</span>
                 </button>`;
             }
-            const sorted = [...chats].sort((a, b) => (b.filename || '').localeCompare(a.filename || ''));
-            let body = '', lastDay = null;
+            const byDate = (a, b) => (b.filename || '').localeCompare(a.filename || '');
+            const sorted = [...chats].sort((a, b) =>
+                (opts.pinnedFirst ? (b.pinned - a.pinned) : 0) ||
+                (opts.prioSort ? PRIO_RANK[prioOf(a)] - PRIO_RANK[prioOf(b)] : 0) || byDate(a, b));
+            let body = '', last = null;
             sorted.forEach(c => {
                 const p = chatDateParts(c);
-                const day = p ? `${p.y}-${p.m}-${p.d}` : null;
-                if (p && day !== lastDay) {
-                    body += `<div class="sticky top-0 z-10 bg-gray-800/95 backdrop-blur px-1 pt-2 pb-1 text-[11px] uppercase tracking-wide text-gray-500">${kanbanDayLabel(p)}</div>`;
-                    lastDay = day;
+                let sep = null;
+                if (opts.pinnedFirst && c.pinned) sep = '📌 Angeheftet';
+                else if (opts.prioSort) sep = PRIOS[prioOf(c)].label;
+                else if (p) sep = opts.separators === 'month' ? `${MONATE_LANG[+p.m - 1]} ${p.y}` : kanbanDayLabel(p);
+                if (sep && sep !== last) {
+                    body += `<div class="sticky top-0 z-10 bg-gray-800/95 backdrop-blur px-1 pt-2 pb-1 text-[11px] uppercase tracking-wide text-gray-500">${escapeHtml(sep)}</div>`;
+                    last = sep;
                 }
-                body += kanbanCardHtml(c);
+                body += kanbanCardHtml(c, { showDate: opts.separators === 'month' });
             });
-            return `<section data-key="${escapeHtml(key)}" class="shrink-0 w-[85vw] max-w-[19rem] sm:w-[19rem] snap-start bg-gray-800 rounded-lg flex flex-col max-h-[calc(100vh-19rem)] min-h-[16rem]">
+            if (!sorted.length) body = `<p class="text-xs text-gray-600 text-center py-6">${opts.drop ? 'Chats hierher ziehen' : 'leer'}</p>`;
+            return `<section data-key="${escapeHtml(key)}" ${dropAttrs} class="shrink-0 w-[85vw] max-w-[19rem] sm:w-[19rem] snap-start bg-gray-800 rounded-lg flex flex-col max-h-[calc(100vh-22rem)] min-h-[16rem] border-2 border-transparent transition">
                 <header class="flex items-center gap-2 px-3 py-2.5 border-b border-gray-700">
-                    <i class="fas fa-calendar-alt text-gray-500 text-sm"></i>
+                    ${head}
                     <h3 class="font-semibold text-gray-200">${escapeHtml(label)}</h3>
                     <span class="text-xs px-2 py-0.5 rounded-full bg-gray-700 text-gray-300">${chats.length}</span>
                     <button onclick="toggleVerlaufColumn('${jsKey}')" title="Einklappen" class="ml-auto text-gray-500 hover:text-white px-1">
                         <i class="fas fa-chevron-left text-xs"></i></button>
                 </header>
-                <div class="overflow-y-auto px-2 pb-2 space-y-1.5">${body}</div>
+                <div class="overflow-y-auto px-2 pb-2 space-y-1.5 flex-1">${body}</div>
             </section>`;
         }
 
-        function kanbanCardHtml(c) {
+        function kanbanCardHtml(c, { showDate = false } = {}) {
             const scope = 'verlauf';
             const fn = jsStr(c.filename);
             const selected = chatListSelected[scope]?.has(c.filename);
             const active = c.filename === currentChatFile;
+            const prio = prioOf(c);
             const title = escapeHtml(c.title || c.filename.replace('.json', ''));
-            const time = (c.filename.match(/_(\d{2})-(\d{2})-\d{2}\.json$/) || []).slice(1).join(':');
-            const meta = [time, c.count != null ? `${c.count} Nachr.` : null, c.matched_in || null].filter(Boolean).join(' · ');
+            const tm = c.filename.match(/(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-\d{2}\.json$/);
+            const when = tm ? (showDate ? `${+tm[3]}.${+tm[2]}.${tm[1].slice(2)} ` : '') + `${tm[4]}:${tm[5]}` : '';
+            const meta = [when, c.count != null ? `${c.count} Nachr.` : null, c.matched_in || null].filter(Boolean).join(' · ');
+            const tags = (c.tags || []).map(t => `<button onclick="event.stopPropagation(); toggleVerlaufFilter('tag','${jsStr(t)}')"
+                class="px-1.5 py-0.5 rounded bg-gray-700/80 hover:bg-gray-600 text-[11px] text-gray-300">#${escapeHtml(t)}</button>`).join('');
+            const btn = (onclick, icon, titleText, cls = 'hover:text-white') =>
+                `<button onclick="event.stopPropagation(); ${onclick}" class="text-gray-400 ${cls} p-1" title="${titleText}"><i class="fas ${icon} text-xs"></i></button>`;
             return `<div onclick="chatListItemClick(event, '${scope}', '${fn}')" data-card="${escapeHtml(c.filename)}"
-                class="kanban-card group relative rounded-md border p-2.5 cursor-pointer text-sm transition
+                draggable="true" ondragstart="kanbanDragStart(event, '${fn}')" ondragend="kanbanDragEnd()"
+                class="kanban-card group relative rounded-md border border-l-4 ${PRIOS[prio].ring} p-2.5 cursor-pointer text-sm transition
                     ${selected ? 'kanban-selected' : ''} ${active ? 'border-blue-600/60 bg-gray-700' : 'border-gray-700 bg-gray-900/40 hover:bg-gray-700 hover:border-gray-600'}">
                 <div class="flex items-start gap-2">
                     ${chatListSelectMode[scope] ? `<input type="checkbox" class="mt-0.5 shrink-0" ${selected ? 'checked' : ''} onclick="event.stopPropagation(); toggleChatSelect('${scope}', '${fn}')">` : ''}
+                    <button onclick="event.stopPropagation(); cycleChatPriority('${fn}')" title="Priorität: ${PRIOS[prio].label} (klicken zum Wechseln)"
+                        class="mt-1 shrink-0 w-3 h-3 rounded-full ${PRIOS[prio].dot} ${prio === 'none' ? 'opacity-50 hover:opacity-100' : ''} ring-2 ring-transparent hover:ring-gray-500"></button>
                     <div class="min-w-0 flex-1">
-                        <div class="chat-title-text font-medium text-gray-100 line-clamp-2 break-words" data-filename="${escapeHtml(c.filename)}">${title}</div>
+                        <div class="font-medium text-gray-100 line-clamp-2 break-words pr-1">
+                            ${c.pinned ? '<i class="fas fa-thumbtack text-amber-400 text-xs mr-1"></i>' : ''}<span class="chat-title-text" data-filename="${escapeHtml(c.filename)}">${title}</span></div>
                         ${c.preview ? `<div class="text-xs text-gray-500 mt-1 line-clamp-2 break-words">${escapeHtml(c.preview)}</div>` : ''}
+                        ${tags ? `<div class="flex flex-wrap gap-1 mt-1.5">${tags}</div>` : ''}
                         ${meta ? `<div class="text-[11px] text-gray-500 mt-1.5">${escapeHtml(meta)}</div>` : ''}
                     </div>
                 </div>
-                <div class="absolute top-1.5 right-1.5 flex gap-1 bg-gray-800/90 rounded px-1 py-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
-                    <button onclick="event.stopPropagation(); renameChatPrompt('${scope}', '${fn}')" class="text-gray-400 hover:text-blue-300 p-1" title="Umbenennen"><i class="fas fa-pen text-xs"></i></button>
-                    <button onclick="event.stopPropagation(); exportChatFile('${fn}')" class="text-gray-400 hover:text-green-300 p-1" title="Export (MD)"><i class="fas fa-download text-xs"></i></button>
-                    <button onclick="event.stopPropagation(); deleteChatFile('${scope}', '${fn}')" class="text-gray-400 hover:text-red-400 p-1" title="Löschen"><i class="fas fa-trash text-xs"></i></button>
+                <div class="kanban-actions absolute top-1.5 right-1.5 flex gap-0.5 bg-gray-800/95 rounded px-1 py-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
+                    ${btn(`organizeChats(['${fn}'], {pinned: ${!c.pinned}})`, 'fa-thumbtack', c.pinned ? 'Lösen' : 'Anheften', 'hover:text-amber-300')}
+                    ${btn(`openTagEditor(['${fn}'])`, 'fa-tags', 'Tags', 'hover:text-purple-300')}
+                    ${btn(`organizeChats(['${fn}'], {archived: ${!c.archived}})`, c.archived ? 'fa-box-open' : 'fa-box-archive', c.archived ? 'Wiederherstellen' : 'Archivieren', 'hover:text-teal-300')}
+                    ${btn(`renameChatPrompt('${scope}', '${fn}')`, 'fa-pen', 'Umbenennen', 'hover:text-blue-300')}
+                    ${btn(`exportChatFile('${fn}')`, 'fa-download', 'Export (MD)', 'hover:text-green-300')}
+                    ${btn(`deleteChatFile('${scope}', '${fn}')`, 'fa-trash', 'Löschen', 'hover:text-red-400')}
                 </div>
             </div>`;
+        }
+
+        // --- Organisation speichern ---
+        async function organizeChats(filenames, changes) {
+            const res = await fetch('/api/chats/organize', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filenames, ...changes }),
+            });
+            const data = await res.json();
+            if (!data.success) { showToast?.(data.error || 'Speichern fehlgeschlagen', 'error'); return false; }
+            for (const list of [verlaufChats, verlaufSearch || []]) {
+                list.forEach(c => { if (data.updated[c.filename]) Object.assign(c, data.updated[c.filename]); });
+            }
+            renderVerlauf();
+            return true;
+        }
+
+        function cycleChatPriority(filename) {
+            const c = verlaufChats.find(x => x.filename === filename) || (verlaufSearch || []).find(x => x.filename === filename);
+            const next = { none: 'high', high: 'medium', medium: 'low', low: null }[prioOf(c || {})];
+            organizeChats([filename], { priority: next });
+        }
+
+        function selectedVerlaufChats() { return [...(chatListSelected.verlauf || [])]; }
+
+        async function bulkOrganize(changes) {
+            const files = selectedVerlaufChats();
+            if (!files.length) return;
+            if (await organizeChats(files, changes)) showToast?.(`${files.length} Chat(s) aktualisiert`, 'success');
+        }
+
+        // --- Drag & Drop (Prioritäts-Ansicht) ---
+        let kanbanDragFiles = null;
+        function kanbanDragStart(event, filename) {
+            const sel = chatListSelected.verlauf;
+            kanbanDragFiles = (chatListSelectMode.verlauf && sel?.has(filename)) ? [...sel] : [filename];
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', filename);
+            event.currentTarget.classList.add('opacity-50');
+        }
+        function kanbanDragEnd() {
+            document.querySelectorAll('#verlauf-list .opacity-50').forEach(el => el.classList.remove('opacity-50'));
+            document.querySelectorAll('#verlauf-list .kanban-drop').forEach(el => el.classList.remove('kanban-drop'));
+        }
+        function kanbanDragOver(event) {
+            if (!kanbanDragFiles) return;
+            event.preventDefault();
+            event.currentTarget.classList.add('kanban-drop');
+        }
+        function kanbanDrop(event, prio) {
+            event.preventDefault();
+            const files = kanbanDragFiles;
+            kanbanDragFiles = null;
+            kanbanDragEnd();
+            if (files) organizeChats(files, { priority: prio === 'none' ? null : prio });
+        }
+
+        // --- Tag-Editor (einzeln oder für die Auswahl) ---
+        let tagEditor = null;   // { files, initial:Set, tags:Set }
+        function openTagEditor(files) {
+            files = files && files.length ? files : selectedVerlaufChats();
+            if (!files.length) return;
+            const find = fn => verlaufChats.find(c => c.filename === fn) || (verlaufSearch || []).find(c => c.filename === fn) || {};
+            const union = new Set(files.flatMap(fn => find(fn).tags || []));
+            tagEditor = { files, initial: new Set(union), tags: new Set(union) };
+            document.getElementById('tag-modal-title').textContent = files.length === 1
+                ? `Tags: ${find(files[0]).title || files[0]}` : `Tags für ${files.length} Chats`;
+            document.getElementById('tag-modal-hint').textContent = files.length === 1
+                ? '' : 'Neue Tags werden allen ausgewählten Chats hinzugefügt, entfernte Tags bei allen entfernt.';
+            document.getElementById('tag-suggest-btn').classList.toggle('hidden', files.length !== 1);
+            document.getElementById('tag-suggestions').innerHTML = '';
+            document.getElementById('tag-datalist').innerHTML = allVerlaufTags().map(([t]) => `<option value="${escapeHtml(t)}">`).join('');
+            renderTagEditor();
+            const m = document.getElementById('tag-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+            setTimeout(() => document.getElementById('tag-input').focus(), 50);
+        }
+        function closeTagEditor() {
+            const m = document.getElementById('tag-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+            tagEditor = null;
+        }
+        function cleanTagClient(t) {
+            return String(t || '').trim().toLowerCase().replace(/^#+/, '').replace(/\s+/g, '-').replace(/[^\p{L}\p{N}_\-.+]/gu, '').replace(/^[-.]+|[-.]+$/g, '').slice(0, 30);
+        }
+        function renderTagEditor() {
+            const box = document.getElementById('tag-current');
+            box.innerHTML = tagEditor.tags.size ? [...tagEditor.tags].map(t => `
+                <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-purple-900/50 border border-purple-700 text-sm">#${escapeHtml(t)}
+                    <button onclick="tagEditor.tags.delete('${jsStr(t)}'); renderTagEditor()" class="text-gray-400 hover:text-white" title="Entfernen"><i class="fas fa-xmark text-xs"></i></button></span>`).join('')
+                : '<span class="text-sm text-gray-500">Noch keine Tags</span>';
+            const used = allVerlaufTags().filter(([t]) => !tagEditor.tags.has(t)).slice(0, 15);
+            document.getElementById('tag-known').innerHTML = used.map(([t, n]) =>
+                `<button onclick="addEditorTag('${jsStr(t)}')" class="px-2 py-0.5 rounded bg-gray-700 hover:bg-gray-600 text-xs text-gray-300">#${escapeHtml(t)} <span class="text-gray-500">${n}</span></button>`).join('');
+        }
+        function addEditorTag(raw) {
+            String(raw).split(/[,;]/).map(cleanTagClient).filter(Boolean).forEach(t => { if (tagEditor.tags.size < 10) tagEditor.tags.add(t); });
+            renderTagEditor();
+        }
+        function tagInputKey(event) {
+            if (event.key === 'Enter' || event.key === ',') {
+                event.preventDefault();
+                addEditorTag(event.target.value);
+                event.target.value = '';
+            } else if (event.key === 'Escape') {
+                closeTagEditor();
+            }
+        }
+        async function suggestTags() {
+            const btn = document.getElementById('tag-suggest-btn');
+            const out = document.getElementById('tag-suggestions');
+            btn.disabled = true;
+            out.innerHTML = '<span class="text-xs text-gray-400"><i class="fas fa-spinner fa-spin mr-1"></i>Modell denkt nach…</span>';
+            try {
+                const fd = new FormData();
+                fd.append('filename', tagEditor.files[0]);
+                const data = await (await fetch('/api/chats/suggest-tags', { method: 'POST', body: fd })).json();
+                if (!tagEditor) return;
+                if (!data.success) { out.innerHTML = `<span class="text-xs text-red-300">${escapeHtml(data.error)}</span>`; return; }
+                out.innerHTML = data.tags.length
+                    ? '<span class="text-xs text-gray-400 mr-1">Vorschläge:</span>' + data.tags.map(t =>
+                        `<button onclick="addEditorTag('${jsStr(t)}'); this.remove()" class="px-2 py-0.5 rounded border border-dashed border-purple-500 text-xs text-purple-200 hover:bg-purple-900/40">+ #${escapeHtml(t)}</button>`).join(' ')
+                    : '<span class="text-xs text-gray-400">Keine Vorschläge erhalten</span>';
+            } catch (e) {
+                out.innerHTML = '<span class="text-xs text-red-300">Anfrage fehlgeschlagen</span>';
+            } finally {
+                btn.disabled = false;
+            }
+        }
+        async function saveTagEditor() {
+            const pending = document.getElementById('tag-input').value;
+            if (pending.trim()) { addEditorTag(pending); document.getElementById('tag-input').value = ''; }
+            const { files, initial, tags } = tagEditor;
+            const changes = files.length === 1
+                ? { tags: [...tags] }
+                : { add_tags: [...tags].filter(t => !initial.has(t)), remove_tags: [...initial].filter(t => !tags.has(t)) };
+            if (await organizeChats(files, changes)) closeTagEditor();
         }
 
         async function searchChats() {
@@ -3722,6 +4034,35 @@ loadTools();
     </script>
      
     <!-- Tool Status Modal -->
+    <!-- Tag-Editor (Verlauf) -->
+    <div id="tag-modal" class="fixed inset-0 bg-black bg-opacity-60 hidden items-center justify-center z-50 p-4" onclick="if (event.target === this) closeTagEditor()">
+        <div class="bg-gray-800 rounded-lg w-full max-w-md p-5 space-y-4 border border-gray-700">
+            <div class="flex items-start gap-3">
+                <h3 id="tag-modal-title" class="font-semibold text-gray-100 flex-1 break-words"><i class="fas fa-tags mr-2"></i>Tags</h3>
+                <button onclick="closeTagEditor()" class="text-gray-400 hover:text-white"><i class="fas fa-xmark"></i></button>
+            </div>
+            <p id="tag-modal-hint" class="text-xs text-gray-400"></p>
+            <div id="tag-current" class="flex flex-wrap gap-2"></div>
+            <div class="flex gap-2">
+                <input id="tag-input" list="tag-datalist" onkeydown="tagInputKey(event)" placeholder="Tag eingeben, Enter zum Hinzufügen"
+                    class="flex-1 min-w-0 bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                <datalist id="tag-datalist"></datalist>
+                <button id="tag-suggest-btn" onclick="suggestTags()" class="px-3 py-2 bg-purple-700 hover:bg-purple-600 rounded text-sm whitespace-nowrap disabled:opacity-50" title="Das geladene Modell schlägt Tags vor">
+                    <i class="fas fa-wand-magic-sparkles mr-1"></i>KI
+                </button>
+            </div>
+            <div id="tag-suggestions" class="flex flex-wrap items-center gap-1.5"></div>
+            <div>
+                <div class="text-xs text-gray-500 mb-1.5">Vorhandene Tags</div>
+                <div id="tag-known" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div class="flex justify-end gap-2 pt-1">
+                <button onclick="closeTagEditor()" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded text-sm">Abbrechen</button>
+                <button onclick="saveTagEditor()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded text-sm">Speichern</button>
+            </div>
+        </div>
+    </div>
+
     <div id="tool-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
         <div class="bg-gray-800 rounded-lg p-6 max-w-md w-full mx-4 border border-gray-600">
             <div class="flex items-center mb-4">

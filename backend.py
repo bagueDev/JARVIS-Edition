@@ -15,6 +15,7 @@ import re          # Für das Filtern der  \i Tags
 import shutil      # Für Backup-Operationen
 import sys         # Für Logging
 import secrets     # Für Confirm-IDs (Prio 1/P3)
+import chat_org     # Prioritaet/Tags/Pin/Archiv im Chat-Meta
 
 # Logging für Debugging
 def log_debug(msg):
@@ -4459,19 +4460,21 @@ class LLMBackend:
             clean_msg['content'] = self._clean_content(msg.get('content',''))
             clean_history.append(clean_msg)
 
-        # Bereits vergebenen (z.B. manuell umbenannten) Titel beibehalten
-        title = None
+        # Bereits vergebenen (z.B. manuell umbenannten) Titel sowie Prioritaet/Tags/Pin/Archiv beibehalten
+        title, keep = None, {}
         existing_path = self._chat_path(filename)
         if existing_path and os.path.exists(existing_path):
             try:
                 with open(existing_path, 'r', encoding='utf-8') as f:
-                    title = json.load(f).get("meta", {}).get("title")
+                    old_meta = json.load(f).get("meta", {})
+                title = old_meta.get("title")
+                keep = chat_org.preserved(old_meta)
             except Exception:
                 title = None
         if not title:
             title = self._generate_chat_title(clean_history)
 
-        data = {"meta": {"timestamp": datetime.datetime.now().strftime("%Y-%m-%d"), "model": self.current_model_path, "title": title}, "messages": clean_history}
+        data = {"meta": {"timestamp": datetime.datetime.now().strftime("%Y-%m-%d"), "model": self.current_model_path, "title": title, **keep}, "messages": clean_history}
         with open(os.path.join(CHAT_DIR, filename), 'w', encoding='utf-8') as f: json.dump(data, f, indent=2, ensure_ascii=False)
 
     def list_chats_meta(self):
@@ -4479,7 +4482,7 @@ class LLMBackend:
         result = []
         for fn in self.list_chats():
             path = self._chat_path(fn)
-            title, timestamp, count = None, None, 0
+            title, timestamp, count, meta = None, None, 0, {}
             if path and os.path.exists(path):
                 try:
                     with open(path, 'r', encoding='utf-8') as f:
@@ -4500,9 +4503,41 @@ class LLMBackend:
                 "filename": fn,
                 "title": title or fn.replace(".json", ""),
                 "timestamp": timestamp,
-                "count": count
+                "count": count,
+                **chat_org.org_fields(meta),
             })
         return result
+
+    def update_chat_meta(self, fn, changes):
+        """Prioritaet/Tags/Pin/Archiv eines Chats aendern (siehe chat_org.apply_changes)."""
+        path = self._chat_path(fn)
+        if not path or not os.path.exists(path):
+            return None
+        with open(path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        data["meta"] = chat_org.apply_changes(data.get("meta", {}), changes)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        return chat_org.org_fields(data["meta"])
+
+    def suggest_chat_tags(self, fn, existing_tags):
+        """Tags per laufendem llama-server vorschlagen. Wirft bei fehlendem Chat/Server."""
+        path = self._chat_path(fn)
+        if not path or not os.path.exists(path):
+            raise FileNotFoundError(fn)
+        with open(path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        messages = data.get("messages", [])
+        title = data.get("meta", {}).get("title") or self._generate_chat_title(messages)
+        url = self.llama_server_url or "http://127.0.0.1:8080"
+        resp = requests.post(f"{url.rstrip('/')}/v1/chat/completions", json={
+            "model": "model",
+            "messages": [{"role": "user", "content": chat_org.suggest_prompt(title, messages, existing_tags)}],
+            "temperature": 0.2,
+            "max_tokens": 400,
+        }, timeout=120)
+        resp.raise_for_status()
+        return chat_org.parse_suggestion(resp.json()["choices"][0]["message"].get("content", ""))
 
     def rename_chat(self, fn, new_title):
         path = self._chat_path(fn)

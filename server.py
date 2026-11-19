@@ -1332,6 +1332,56 @@ async def rename_chat(filename: str, title: str = Form()):
     ok = backend.rename_chat(filename, title)
     return {"success": ok}
 
+class ChatOrganize(BaseModel):
+    filenames: List[str]
+    priority: Optional[str] = "__unchanged__"
+    tags: Optional[List[str]] = None
+    add_tags: Optional[List[str]] = None
+    remove_tags: Optional[List[str]] = None
+    pinned: Optional[bool] = None
+    archived: Optional[bool] = None
+
+
+@app.post("/api/chats/organize")
+async def organize_chats(req: ChatOrganize):
+    """Prioritaet, Tags, Anheften, Archivieren fuer einen oder mehrere Chats setzen."""
+    changes = {}
+    if req.priority != "__unchanged__":
+        changes["priority"] = req.priority
+    for key in ("tags", "add_tags", "remove_tags", "pinned", "archived"):
+        val = getattr(req, key)
+        if val is not None:
+            changes[key] = val
+    if not changes or not req.filenames:
+        return {"success": False, "error": "Keine Änderung angegeben"}
+    updated = {}
+    try:
+        for fn in req.filenames[:1000]:
+            res = backend.update_chat_meta(fn, changes)
+            if res is not None:
+                updated[fn] = res
+    except ValueError as e:
+        return {"success": False, "error": str(e)}
+    return {"success": True, "updated": updated}
+
+
+@app.post("/api/chats/suggest-tags")
+async def suggest_chat_tags(filename: str = Form()):
+    """Tags fuer einen Chat vom geladenen Modell vorschlagen lassen (bevorzugt vorhandene Tags)."""
+    known = {}
+    for m in backend.list_chats_meta():
+        for t in m.get("tags", []):
+            known[t] = known.get(t, 0) + 1
+    existing = sorted(known, key=lambda t: -known[t])
+    try:
+        tags = await asyncio.to_thread(backend.suggest_chat_tags, filename, existing)
+    except FileNotFoundError:
+        return {"success": False, "error": "Chat nicht gefunden"}
+    except Exception as e:
+        return {"success": False, "error": f"Kein Vorschlag möglich (läuft ein Modell?): {str(e)[:150]}"}
+    return {"success": True, "tags": tags, "known": [t for t in tags if t in known]}
+
+
 @app.post("/api/chat/save")
 async def save_chat(filename: str = Form(), history_json: str = Form("[]")):
     """Save current chat unter einem eigenen Dateinamen"""
@@ -1381,7 +1431,18 @@ async def search_chats(query: str = Form()):
         meta_by_file = {m["filename"]: m for m in backend.list_chats_meta()}
         results = []
 
+        q = query.lower().lstrip("#")
+        org = lambda meta: {k: meta.get(k) for k in ("priority", "tags", "pinned", "archived")}
         for filename, meta in meta_by_file.items():
+            hit = "Tag" if any(q == t or q in t for t in meta.get("tags", [])) else \
+                  "Titel" if q in str(meta.get("title", "")).lower() else None
+            if hit:
+                results.append({"filename": filename, "title": meta.get("title"), "preview": "",
+                                "count": meta.get("count"), "timestamp": meta.get("timestamp"),
+                                "matched_in": hit, **org(meta)})
+                continue
+            if query.startswith("#"):
+                continue          # "#tag" sucht nur in Tags
             try:
                 history = backend.load_chat(filename)
                 for msg in history:
@@ -1393,7 +1454,8 @@ async def search_chats(query: str = Form()):
                             "preview": content[:100],
                             "count": meta.get("count", len(history)),
                             "timestamp": meta.get("timestamp"),
-                            "matched_in": "Chat-Inhalt"
+                            "matched_in": "Chat-Inhalt",
+                            **org(meta),
                         })
                         break
             except:
