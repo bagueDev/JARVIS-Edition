@@ -1120,6 +1120,19 @@ async def rag_import_chats(file: UploadFile = File(...)):
     except Exception as e:
         return {"success": False, "error": str(e)}
 
+@app.post("/api/rag/search")
+async def rag_search(query: str = Form(), limit: int = Form(8), max_chars: int = Form(12000)):
+    """Semantische Suche in Dokumenten, URLs, importierten Chats und Projekt-RAG (z. B. für den MCP-Server)."""
+    query = (query or "").strip()
+    if not query:
+        return {"success": False, "error": "Leere Suchanfrage"}
+    try:
+        hits = await asyncio.to_thread(backend.search_rag, query, max(1, min(int(limit), 30)),
+                                       max(500, min(int(max_chars), 32000)))
+        return {"success": True, "hits": hits}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
 @app.get("/api/rag/embed-migration")
 async def embed_migration_status():
     """Fortschritt des einmaligen Neu-Einbettens mit nomic-Präfixen"""

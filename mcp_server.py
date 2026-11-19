@@ -504,14 +504,14 @@ _SUSPICIOUS_PATTERNS = [
 
 JARVIS_URL = os.environ.get("JARVIS_URL", "http://127.0.0.1:7860")
 
-def _jarvis_api(method: str, path: str, data: dict = None, params: dict = None) -> dict:
+def _jarvis_api(method: str, path: str, data: dict = None, params: dict = None, timeout: int = 60) -> dict:
     """Ruft die Jarvis-Server-API auf (gemeinsamer Gedächtnis-Speicher). Wirft RuntimeError, wenn nicht erreichbar."""
     try:
-        r = requests.request(method, JARVIS_URL + path, data=data, params=params, timeout=60)
+        r = requests.request(method, JARVIS_URL + path, data=data, params=params, timeout=timeout)
         r.raise_for_status()
         return r.json()
     except requests.exceptions.ConnectionError:
-        raise RuntimeError(f"Jarvis-Server nicht erreichbar ({JARVIS_URL}). Das Gedächtnis liegt im Jarvis-Server – bitte ./start.sh starten.")
+        raise RuntimeError(f"Jarvis-Server nicht erreichbar ({JARVIS_URL}). Gedächtnis und RAG liegen im Jarvis-Server – bitte ./start.sh starten.")
     except Exception as e:
         raise RuntimeError(f"Jarvis-API Fehler: {e}")
 
@@ -2043,89 +2043,80 @@ def analyze_project(root_path: str = None, filepath: str = None, path: str = Non
 
 @mcp.tool()
 def add_project_to_rag(root_path: str = None, filepath: str = None, path: str = None, max_files: int = 50, force_reload: bool = False) -> str:
-    """Lädt ein Projekt in den RAG-Index für semantische Suche.
-    
+    """Lädt ein Projekt in den RAG-Index von Jarvis (semantisches Chunking nach Funktionen/Klassen).
+    Danach findet search_rag den Code, im MCP wie im Jarvis-Chat.
+
     Args:
         root_path: Pfad zum Projekt-Ordner (bevorzugt)
         filepath: Alternativer Parametername (für Abwärtskompatibilität)
         path: Alternativer Parametername (für Abwärtskompatibilität)
         max_files: Maximale Anzahl Dateien (Standard: 50)
-        force_reload: Bestehenden Index löschen und neu laden
+        force_reload: Bestehenden Projekt-Index löschen und neu laden
     """
     actual_path = root_path or filepath or path
     if not actual_path:
         return "❌ Fehler: 'root_path', 'filepath' oder 'path' Parameter erforderlich"
-    
+    args = {"root_path": actual_path, "max_files": max_files, "force_reload": force_reload}
     try:
-        from os import walk
-        from os.path import join, isdir
-        collection = _init_chroma()
-        if collection is None:
-            return "❌ ChromaDB nicht verfügbar."
-        
-        if force_reload:
-            try:
-                collection.delete(where={"source": "project"})
-            except:
-                pass
-        
         if not is_path_allowed(actual_path):
             return "❌ Zugriff verweigert."
-        if not isdir(actual_path):
+        if not os.path.isdir(actual_path):
             return "❌ Angegebener Pfad ist kein Ordner."
-        
-        # Collect files
-        all_files = []
-        for dirpath, dirnames, filenames in walk(actual_path):
-            dirnames[:] = [d for d in dirnames if not d.startswith('.') and d not in ['node_modules', '__pycache__', '.git', 'venv', 'env']]
-            for f in filenames:
-                if not f.startswith('.'):
-                    fpath = join(dirpath, f)
-                    all_files.append(fpath)
-        
-        all_files = all_files[:max_files]
-        
-        # Load into RAG (simplified - reuse existing _load_document logic)
-        loaded = 0
-        for fpath in all_files:
-            try:
-                # Read file content
-                with open(fpath, 'r', encoding='utf-8', errors='ignore') as f:
-                    content = f.read()
-                
-                # Simple chunking
-                chunks = [content[i:i+500] for i in range(0, len(content), 500)]
-                for i, chunk in enumerate(chunks[:10]):  # Limit chunks per file
-                    doc_id = f"project_{fpath}_{i}"
-                    collection.add(
-                        ids=[doc_id],
-                        documents=[chunk],
-                        metadatas=[{"source": "project", "file": fpath, "chunk": i}]
-                    )
-                    loaded += 1
-            except:
-                pass
-        
-        result = f"✅ Projekt in RAG geladen: {loaded} Chunks"
-        _record_tool_call("add_project_to_rag", {"root_path": root_path, "max_files": max_files, "force_reload": force_reload}, True, result)
+        data = _jarvis_api("POST", "/api/project/load-rag", timeout=900,
+                           data={"path": os.path.abspath(actual_path), "max_files": int(max_files),
+                                 "force": "true" if force_reload else "false"})
+        if not data.get("success"):
+            raise RuntimeError(data.get("error") or "Laden fehlgeschlagen")
+        result = str(data.get("result") or "")
+        ok = not result.startswith("❌")
+        _record_tool_call("add_project_to_rag", args, ok, result[:100])
         return result
-        
     except Exception as e:
-        _record_tool_call("add_project_to_rag", {"root_path": root_path, "max_files": max_files}, False, str(e))
+        _record_tool_call("add_project_to_rag", args, False, str(e))
         return f"❌ Fehler beim Laden in RAG: {str(e)}"
 
 @mcp.tool()
 def clear_project_rag() -> str:
-    """Löscht den Projekt-RAG-Index."""
+    """Löscht den Projekt-RAG-Index in Jarvis (Dokumente und importierte Chats bleiben)."""
     try:
-        collection = _init_chroma()
-        if collection:
-            collection.delete(where={"source": "project"})
-        _record_tool_call("clear_project_rag", {}, True, "Project RAG cleared")
-        return "✅ Projekt-RAG gelöscht."
+        data = _jarvis_api("POST", "/api/project/clear-rag")
+        if not data.get("success"):
+            raise RuntimeError(data.get("error") or "Löschen fehlgeschlagen")
+        result = str(data.get("result") or "✅ Projekt-RAG gelöscht.")
+        _record_tool_call("clear_project_rag", {}, not result.startswith("❌"), result[:100])
+        return result
     except Exception as e:
         _record_tool_call("clear_project_rag", {}, False, str(e))
         return f"❌ Fehler beim Löschen: {str(e)}"
+
+@mcp.tool()
+def search_rag(query: str, limit: int = 8) -> str:
+    """Semantische Suche im Wissen von Jarvis: hochgeladene Dokumente, Web-URLs, importierte Chats
+    (ChatGPT, Claude, llama.cpp) und Projekt-Code. Liefert nur Treffer, die wirklich nah an der Frage liegen.
+
+    Args:
+        query: Die Frage oder das Thema, z. B. "Habe ich mal etwas mit three.js gemacht?"
+        limit: Maximale Anzahl Treffer (1-30) - default: 8
+    """
+    args = {"query": query, "limit": limit}
+    try:
+        data = _jarvis_api("POST", "/api/rag/search", data={"query": query, "limit": int(limit)})
+        if not data.get("success"):
+            raise RuntimeError(data.get("error") or "Suche fehlgeschlagen")
+        hits = data.get("hits") or []
+        if not hits:
+            _record_tool_call("search_rag", args, True, "0 Treffer")
+            return f"📭 Keine passenden Treffer im RAG für: {query}"
+        out = [f"# RAG-Treffer zu '{query}' ({len(hits)}):"]
+        for i, h in enumerate(hits, 1):
+            kind = f", {h['type']}" if h.get("type") else ""
+            out.append(f"\n## {i}. {h.get('source', '?')} (Abstand {h.get('distance', 0):.2f}{kind})\n{h.get('text', '')}")
+        result = "\n".join(out)
+        _record_tool_call("search_rag", args, True, f"{len(hits)} Treffer")
+        return _wrap_stored(result)
+    except Exception as e:
+        _record_tool_call("search_rag", args, False, str(e))
+        return f"❌ RAG-Suche fehlgeschlagen: {str(e)}"
 
 @mcp.tool()
 def patch_file(file_path: str = None, filepath: str = None, path: str = None, start_line: int = 1, end_line: int = 1, new_content: str = "", base64_content: str = None) -> str:
@@ -2306,7 +2297,7 @@ def vincent_status() -> str:
             "duckduckgo_search", "duckduckgo_images",
             "tavily_search", "tavily_news", "tavily_deep_search",
             "save_memory", "search_memory", "list_memory", "delete_memory",
-            "analyze_project", "add_project_to_rag", "clear_project_rag",
+            "analyze_project", "add_project_to_rag", "clear_project_rag", "search_rag",
             "patch_file", "scan_folder",
             "create_diagram"
         ],
@@ -3296,6 +3287,7 @@ def vincent_tools_resource() -> str:
         {"name": "scan_folder", "description": "Scannt Verzeichnis rekursiv", "icon": "🔭", "category": "file"},
         {"name": "add_project_to_rag", "description": "Projekt zu RAG hinzufügen", "icon": "📥", "category": "system"},
         {"name": "clear_project_rag", "description": "Projekt-RAG löschen", "icon": "🧹", "category": "system"},
+        {"name": "search_rag", "description": "Dokumente, Chats und Projekt im RAG durchsuchen", "icon": "📚", "category": "memory"},
         {"name": "create_diagram", "description": "Generiert Mermaid-Diagramme", "icon": "📊", "category": "util"},
         {"name": "web_scrape", "description": "Scraped Webseite mit crawl4ai (1 Seite)", "icon": "🕷️", "category": "web"},
         {"name": "deep_scrape", "description": "Deep Crawl (mehrere Seiten)", "icon": "🕸️", "category": "web"},

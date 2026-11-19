@@ -4,7 +4,7 @@
 
 # 🤖 Jarvis Edition – Lokale KI-Assistant mit RAG, ChromaDB & Tool-Use
 
-> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (70 Chat-Tools im Backend, 63 über MCP), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
+> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (70 Chat-Tools im Backend, 64 über MCP), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
 
 Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_server.py` übernehmen Tool-Orchestrierung, Sicherheitsgates (Pfad-Checks, Read-Only-Modus, Command-Whitelist) und Kontext-Management rund um ein beliebiges lokales GGUF-Modell – das Modell selbst liefert nur die Inferenz, die Agentenfähigkeiten kommen aus dem Harness.
 
@@ -668,6 +668,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | `/api/rag/embed-migration` | GET | Fortschritt des einmaligen Neu-Einbettens mit nomic-Präfixen |
 | `/api/rag/documents` | GET | Geladene Dokumente |
 | `/api/rag/stats` | GET | RAG-Statistiken |
+| `/api/rag/search` | POST | Semantische RAG-Suche (Felder `query`, `limit`, `max_chars`), liefert Treffer mit Quelle und Abstand – genutzt vom MCP-Tool `search_rag` |
 | `/api/rag/sources` | GET | RAG-Quellen mit Chunk-Zahl und Typ |
 | `/api/rag/delete-source` | POST | Alle Chunks einer Quelle löschen |
 | `/api/rag/delete-chat-imports` | POST | Alle importierten ChatGPT-/Claude-Gespräche löschen |
@@ -744,7 +745,7 @@ Das Model Context Protocol (MCP) ist ein offenes Protokoll von Anthropic, das KI
                                 │                         │
                                 │                         │
                           ┌──────┴──────┐           ┌───────┴───────┐
-                          │  server.py  │           │ 63 Tools      │
+                          │  server.py  │           │ 64 Tools      │
                           │  (FastAPI)  │           │ File/Web/Info │
                           └─────────────┘           └───────────────┘
 ```
@@ -768,6 +769,7 @@ Das Model Context Protocol (MCP) ist ein offenes Protokoll von Anthropic, das KI
 3. **Tools verwenden**
    - Alle Jarvis-Tools sind jetzt in llama.cpp WebUI verfügbar
    - Das Modell kann Dateien lesen/schreiben, Web suchen, Tavily nutzen, Trends abrufen, etc.
+   - **RAG in llama.cpp:** Mit `search_rag` durchsucht das Modell dieselbe Wissensbasis wie der Jarvis-Chat (Dokumente, URLs, importierte Chats, Projekt-Code) – mit denselben Präfixen, demselben Relevanzfilter und Budget. `add_project_to_rag` und `clear_project_rag` laden bzw. löschen den Projekt-Code ebenfalls in Jarvis' RAG (`chroma_db/`). Es gibt also nur eine Datenbank. Dafür muss `server.py` laufen (`./start.sh`).
 
 ### Externe MCP-Server
 

@@ -742,10 +742,10 @@ Die einfachste Möglichkeit, MCP mit Jarvis zu nutzen, ist über die `llama.cpp`
 1. MCP-Server starten (im Jarvis-UI).
 2. Öffne die `llama.cpp` WebUI im Browser.
 3. Gehe zu MCP/Einstellungen $\rightarrow$ Füge neuen MCP-Server hinzu: Name: Jarvis, URL: `http://localhost:8000/mcp`, Transport: `streamable-http`.
-4. Tools verwenden: Alle **62 Jarvis-Tools** sind jetzt verfügbar.
+4. Tools verwenden: Alle **64 Jarvis-Tools** sind jetzt verfügbar.
 
 ### 18.3 Verfügbare MCP-Tools
-Jarvis stellt 62 Tools über MCP bereit, darunter:
+Jarvis stellt 64 Tools über MCP bereit, darunter:
 *   **Datei-Operationen (11 Tools):** `read_file`, `write_file`, `append_to_file`, `patch_file`, etc.
 *   **Browser-Automation (14 Tools):** `browser_open`, `browser_navigate`, `browser_click`, etc.
 *   **Web & Suche (7 Tools):** `web_scrape`, `duckduckgo_search`, `tavily_search`, etc.
@@ -753,7 +753,7 @@ Jarvis stellt 62 Tools über MCP bereit, darunter:
 *   **Info & Utilities (5 Tools):** `weather`, `jarvis_status`, `create_diagram`, etc.
 *   **Self-Learning & Skills (8 Tools):** `learn_skill`, `use_skill`, `list_skills`, etc.
 *   **Gedächtnis (5 Tools):** `save_memory`, `search_memory`, `list_memory`, etc. – das Gedächtnis ist **derselbe Speicher** wie im Jarvis-Chat und liegt im Jarvis-Server. Für diese Tools muss `server.py` laufen (`./start.sh`).
-*   **Projekt & RAG (3 Tools):** `analyze_project`, `add_project_to_rag`, `clear_project_rag`.
+*   **Projekt & RAG (4 Tools):** `analyze_project`, `add_project_to_rag`, `clear_project_rag`, `search_rag`. `search_rag` durchsucht dieselbe Wissensbasis wie der Jarvis-Chat: hochgeladene Dokumente, URLs, importierte Chats (ChatGPT, Claude, llama.cpp) und Projekt-Code. Es liefert nur Treffer, die wirklich zur Frage passen. Das Projekt-RAG landet ebenfalls im Jarvis-RAG, es gibt nur eine Datenbank. Auch diese Tools brauchen den laufenden `server.py`.
 
 ### 18.4 Sicherheit
 Der MCP-Server hat dieselben Sicherheitsmechanismen wie Jarvis:

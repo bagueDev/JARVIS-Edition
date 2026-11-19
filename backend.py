@@ -2797,31 +2797,43 @@ class LLMBackend:
     RAG_RELATIVE_MARGIN = 0.06
     RAG_MAX_DISTANCE = 0.6
 
+    def search_rag(self, question: str, n_results: int = 10, max_chars: int = 32000) -> List[Dict[str, Any]]:
+        """Relevante RAG-Treffer [{source, type, text, distance}]: nur nah an der Frage, höchstens max_chars Zeichen.
+        Wirft RuntimeError, wenn das Embedding nicht verfügbar ist."""
+        if self.collection is None:
+            self._init_chroma()
+        if self.collection is None or self.collection.count() == 0:
+            return []
+        q_embedding = self._get_embedding_strict(question, "query")
+        results = self.collection.query(
+            query_embeddings=[q_embedding],
+            n_results=n_results,
+            include=["documents", "metadatas", "distances"]
+        )
+        if not results or not results['documents'] or not results['documents'][0]:
+            return []
+        dists = (results.get('distances') or [[]])[0] or [0.0] * len(results['documents'][0])
+        cutoff = min(self.RAG_MAX_DISTANCE, dists[0] + self.RAG_RELATIVE_MARGIN)
+        hits, used = [], 0
+        for doc, meta, dist in zip(results['documents'][0], results['metadatas'][0], dists):
+            if dist > cutoff:
+                break
+            meta = meta or {}
+            size = len(doc) + 40
+            if hits and used + size > max_chars:
+                break
+            hits.append({"source": meta.get('source', 'Unknown'), "type": meta.get('type', ''),
+                         "text": doc[:max_chars], "distance": round(float(dist), 4)})
+            used += size
+        return hits
+
     def query_rag(self, question: str, n_results: int = 10, max_chars: int = 32000) -> str:
         """Relevante RAG-Stücke als Kontext, höchstens max_chars Zeichen."""
         try:
             if not self.use_rag or self.collection is None:
                 return ""
-            q_embedding = self._get_embedding_strict(question, "query")
-            results = self.collection.query(
-                query_embeddings=[q_embedding],
-                n_results=n_results,
-                include=["documents", "metadatas", "distances"]
-            )
-            if not results or not results['documents'] or not results['documents'][0]:
-                return ""
-            dists = (results.get('distances') or [[]])[0] or [0.0] * len(results['documents'][0])
-            cutoff = min(self.RAG_MAX_DISTANCE, dists[0] + self.RAG_RELATIVE_MARGIN)
-            context_parts, used = [], 0
-            for doc, meta, dist in zip(results['documents'][0], results['metadatas'][0], dists):
-                if dist > cutoff:
-                    break
-                part = f"[Quelle: {(meta or {}).get('source', 'Unknown')}]\n{doc}"
-                if context_parts and used + len(part) > max_chars:
-                    break
-                context_parts.append(part[:max_chars])
-                used += len(part) + 7
-            return "\n\n---\n\n".join(context_parts)
+            hits = self.search_rag(question, n_results, max_chars)
+            return "\n\n---\n\n".join(f"[Quelle: {h['source']}]\n{h['text']}" for h in hits)
         except Exception as e:
             print(f"RAG query error: {e}")
             return ""
