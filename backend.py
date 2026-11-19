@@ -211,6 +211,9 @@ from docx import Document
 import chromadb
 from chromadb.config import Settings
 import chromadb.utils.embedding_functions as chromadb_ef
+# tiktoken lädt seine Tabelle sonst beim ersten Mal aus dem Internet und legt sie in /tmp ab
+# (wird beim Booten geleert). Mitgelieferte Kopie im Projekt -> funktioniert auch offline.
+os.environ.setdefault("TIKTOKEN_CACHE_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiktoken_cache"))
 import tiktoken
 from typing import List, Dict, Any, Optional
 

@@ -319,7 +319,7 @@ Jarvis:
 
 ### Offline-Betrieb
 
-Die Weboberfläche lädt nichts aus dem Internet: Tailwind CSS, Font Awesome und Mermaid liegen unter `static/vendor/` (Versionen und Lizenzen in `static/vendor/README.md`). Internet brauchen nur Funktionen, die es von Natur aus brauchen: Websuche (Tavily, DuckDuckGo), Crawl4AI und MCP-Server im Netz. Nach neuen Tailwind-Klassen in `static/index.html` einmal `tools/build_tailwind.sh` ausführen.
+Die Weboberfläche lädt nichts aus dem Internet: Tailwind CSS, Font Awesome und Mermaid liegen unter `static/vendor/` (Versionen und Lizenzen in `static/vendor/README.md`). Internet brauchen nur Funktionen, die es von Natur aus brauchen: Websuche (Tavily, DuckDuckGo), Crawl4AI und MCP-Server im Netz. Die Tabelle für das Token-Zählen (tiktoken `cl100k_base`) liegt in `tiktoken_cache/`, sonst würde sie beim ersten Start aus dem Internet geladen. Nach neuen Tailwind-Klassen in `static/index.html` einmal `tools/build_tailwind.sh` ausführen.
 
 ### RAG im Chat nur bei Bedarf
 
