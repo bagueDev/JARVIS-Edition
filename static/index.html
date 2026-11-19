@@ -205,6 +205,9 @@
             <span id="vram-indicator" class="hidden px-2 py-1 rounded text-xs bg-gray-600 cursor-pointer" onclick="switchTab('setup')" title="VRAM-Auslastung">
                 <i class="fas fa-microchip text-xs mr-1"></i><span id="vram-indicator-text">VRAM</span>
             </span>
+            <span id="ram-indicator" class="hidden px-2 py-1 rounded text-xs bg-gray-600 cursor-pointer" onclick="switchTab('setup')" title="RAM-Auslastung">
+                <i class="fas fa-memory text-xs mr-1"></i><span id="ram-indicator-text">RAM</span>
+            </span>
         </div>
         <div class="flex items-center space-x-4">
             <span id="model-indicator" class="text-sm text-gray-400"></span>
@@ -403,15 +406,26 @@
                         </div>
                         
                         <!-- GPU / VRAM -->
-                        <div id="gpu-card" class="hidden bg-gray-800 rounded-lg p-6">
+                        <div id="res-card" class="hidden bg-gray-800 rounded-lg p-6">
                             <div class="flex justify-between items-center mb-4">
                                 <h3 class="text-lg font-semibold flex items-center">
-                                    <i class="fas fa-microchip mr-2 text-purple-400"></i>GPU &amp; VRAM
+                                    <i class="fas fa-microchip mr-2 text-purple-400"></i>GPU &amp; RAM
                                 </h3>
                                 <span class="text-[10px] text-gray-500">aktualisiert alle 5 s</span>
                             </div>
-                            <div id="gpu-list" class="space-y-4"></div>
-                            <div id="gpu-procs" class="mt-4"></div>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                <div id="gpu-section" class="hidden">
+                                    <div class="text-sm font-semibold text-gray-300 mb-3"><i class="fas fa-microchip mr-1 text-purple-400"></i>VRAM</div>
+                                    <div id="gpu-list" class="space-y-4"></div>
+                                    <div id="gpu-procs" class="mt-4"></div>
+                                </div>
+                                <div id="ram-section" class="hidden">
+                                    <div class="text-sm font-semibold text-gray-300 mb-3"><i class="fas fa-memory mr-1 text-blue-400"></i>RAM</div>
+                                    <div id="ram-list" class="space-y-4"></div>
+                                    <div id="ram-procs" class="mt-4"></div>
+                                    <div id="ram-hint" class="hidden mt-3 text-xs text-gray-500"></div>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Model Management Grid -->
@@ -1539,7 +1553,7 @@ loadTools();
             loadTtsSettings();
             checkServerStatus();
             scanModels();
-            startGpuPolling();
+            startResourcePolling();
             
             // Setup drag & drop
             const dropZone = document.getElementById('drop-zone');
@@ -1940,18 +1954,40 @@ loadTools();
             return d.innerHTML;
         }
 
-        async function refreshGpu() {
+        function usageBar(label, used, total, extra, barClass) {
+            const p = total ? used / total * 100 : 0;
+            return `<div>
+                <div class="flex justify-between text-sm mb-1">
+                    <span class="text-gray-300">${gpuEsc(label)}</span>
+                    <span class="text-gray-400">${fmtGb(used)} / ${fmtGb(total)} GB (${Math.round(p)} %)</span>
+                </div>
+                <div class="w-full h-3 bg-gray-700 rounded overflow-hidden">
+                    <div class="h-3 ${barClass || vramColor(p).bar}" style="width:${Math.min(p, 100).toFixed(1)}%"></div>
+                </div>
+                ${extra ? `<div class="text-xs text-gray-500 mt-1">${extra}</div>` : ''}
+            </div>`;
+        }
+
+        function procList(procs) {
+            if (!procs || !procs.length) return '';
+            return `<div class="text-xs text-gray-400 mb-2">Belegt durch</div>
+                <div class="flex flex-wrap gap-2">` +
+                procs.map(pr => `<div class="bg-gray-700 rounded px-3 py-2 text-sm flex justify-between flex-1 min-w-[11.5rem]">
+                    <span class="text-gray-300 truncate mr-2">${gpuEsc(pr.name)}</span>
+                    <span class="text-gray-400 whitespace-nowrap">${fmtGb(pr.used_mb)} GB</span>
+                </div>`).join('') + '</div>';
+        }
+
+        async function fetchJson(url) {
+            try { return await (await fetch(url)).json(); } catch (e) { return null; }
+        }
+
+        function renderGpu(data) {
             const badge = document.getElementById('vram-indicator');
-            const card = document.getElementById('gpu-card');
-            let data;
-            try {
-                data = await (await fetch('/api/gpu')).json();
-            } catch (e) {
-                return;  // Server kurz weg: letzte Anzeige stehen lassen
-            }
+            const section = document.getElementById('gpu-section');
             if (!data.available) {
                 badge.classList.add('hidden');
-                card.classList.add('hidden');
+                section.classList.add('hidden');
                 return;
             }
             const pct = data.total_mb ? data.used_mb / data.total_mb * 100 : 0;
@@ -1960,47 +1996,63 @@ loadTools();
                 `VRAM ${fmtGb(data.used_mb)} / ${fmtGb(data.total_mb)} GB`;
             badge.title = data.gpus.map(g => `${g.name}: ${fmtGb(g.used_mb)} / ${fmtGb(g.total_mb)} GB`).join('\n')
                 + '\nKlick: Details im Setup-Tab';
+            section.classList.remove('hidden');
+            document.getElementById('gpu-list').innerHTML = data.gpus.map(g => usageBar(g.name, g.used_mb, g.total_mb,
+                [g.util_pct != null ? `Last ${g.util_pct} %` : null, g.temp_c != null ? `${g.temp_c} °C` : null]
+                    .filter(Boolean).join(' · '))).join('');
+            document.getElementById('gpu-procs').innerHTML = (data.processes && data.processes.length)
+                ? procList(data.processes)
+                : (data.vendor === 'amd' ? '<div class="text-xs text-gray-500">Aufteilung nach Prozess ist bei AMD-Karten nicht verfügbar.</div>' : '');
+        }
 
-            card.classList.remove('hidden');
-            document.getElementById('gpu-list').innerHTML = data.gpus.map(g => {
-                const p = g.total_mb ? g.used_mb / g.total_mb * 100 : 0;
-                const extra = [
-                    g.util_pct != null ? `Last ${g.util_pct} %` : null,
-                    g.temp_c != null ? `${g.temp_c} °C` : null,
-                ].filter(Boolean).join(' · ');
-                return `<div>
-                    <div class="flex justify-between text-sm mb-1">
-                        <span class="text-gray-300">${gpuEsc(g.name)}</span>
-                        <span class="text-gray-400">${fmtGb(g.used_mb)} / ${fmtGb(g.total_mb)} GB (${Math.round(p)} %)</span>
-                    </div>
-                    <div class="w-full h-3 bg-gray-700 rounded overflow-hidden">
-                        <div class="h-3 ${vramColor(p).bar}" style="width:${Math.min(p, 100).toFixed(1)}%"></div>
-                    </div>
-                    ${extra ? `<div class="text-xs text-gray-500 mt-1">${extra}</div>` : ''}
-                </div>`;
-            }).join('');
+        function renderRam(data) {
+            const badge = document.getElementById('ram-indicator');
+            const swapRate = String(data.swap_rate_mb_s).replace('.', ',');
+            const pct = data.total_mb ? data.used_mb / data.total_mb * 100 : 0;
+            let color = vramColor(pct).badge;
+            if (data.swap_active && color === 'bg-green-600') color = 'bg-yellow-600';  // Auslagern bremst MoE stark
+            badge.className = 'px-2 py-1 rounded text-xs cursor-pointer ' + color;
+            document.getElementById('ram-indicator-text').textContent =
+                `RAM ${fmtGb(data.used_mb)} / ${fmtGb(data.total_mb)} GB` + (data.swap_active ? ' · Swap aktiv' : '');
+            badge.title = `RAM ${fmtGb(data.used_mb)} / ${fmtGb(data.total_mb)} GB, Swap ${fmtGb(data.swap_used_mb)} / ${fmtGb(data.swap_total_mb)} GB`
+                + (data.swap_active ? `\nEs wird gerade ausgelagert (${swapRate} MB/s) – das bremst die Generierung.` : '')
+                + '\nKlick: Details im Setup-Tab';
 
-            const procs = document.getElementById('gpu-procs');
-            if (data.processes && data.processes.length) {
-                procs.innerHTML = `<div class="text-xs text-gray-400 mb-2">Belegt durch</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">` +
-                    data.processes.map(pr => `<div class="bg-gray-700 rounded px-3 py-2 text-sm flex justify-between">
-                        <span class="text-gray-300 truncate mr-2">${gpuEsc(pr.name)}</span>
-                        <span class="text-gray-400 whitespace-nowrap">${fmtGb(pr.used_mb)} GB</span>
-                    </div>`).join('') + '</div>';
+            document.getElementById('ram-section').classList.remove('hidden');
+            let html = usageBar('Arbeitsspeicher', data.used_mb, data.total_mb, `Cache ${fmtGb(data.cache_mb)} GB (zählt als verfügbar)`);
+            if (data.swap_total_mb > 0) {
+                // Fuellstand allein ist harmlos (alter Bestand); entscheidend ist, ob gerade ausgelagert wird
+                const swapNote = data.swap_active
+                    ? `<span class="text-yellow-400">Lagert gerade aus: ${swapRate} MB/s</span>`
+                    : 'derzeit keine Auslagerung';
+                html += usageBar('Swap', data.swap_used_mb, data.swap_total_mb, swapNote,
+                    data.swap_active ? 'bg-yellow-500' : 'bg-gray-500');
+            }
+            document.getElementById('ram-list').innerHTML = html;
+            document.getElementById('ram-procs').innerHTML = procList(data.processes);
+            const hint = document.getElementById('ram-hint');
+            if (data.llama_mmap) {
+                hint.textContent = 'llama-server lädt das Modell per mmap: Modelldaten zählen teilweise als Cache, '
+                    + 'der RAM wirkt dadurch freier, als er für das Modell ist. Der Wert bei llama-server stimmt.';
+                hint.classList.remove('hidden');
             } else {
-                procs.innerHTML = data.vendor === 'amd'
-                    ? '<div class="text-xs text-gray-500">Aufteilung nach Prozess ist bei AMD-Karten nicht verfügbar.</div>'
-                    : '';
+                hint.classList.add('hidden');
             }
         }
 
-        function startGpuPolling() {
-            refreshGpu();
+        async function refreshResources() {
+            const [gpu, ram] = await Promise.all([fetchJson('/api/gpu'), fetchJson('/api/ram')]);
+            if (gpu) renderGpu(gpu);       // Server kurz weg: letzte Anzeige stehen lassen
+            if (ram) renderRam(ram);
+            if (gpu || ram) document.getElementById('res-card').classList.remove('hidden');
+        }
+
+        function startResourcePolling() {
+            refreshResources();
             // nur abfragen, solange das Fenster sichtbar ist
-            setInterval(() => { if (document.visibilityState === 'visible') refreshGpu(); }, 5000);
+            setInterval(() => { if (document.visibilityState === 'visible') refreshResources(); }, 5000);
             document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') refreshGpu();
+                if (document.visibilityState === 'visible') refreshResources();
             });
         }
 

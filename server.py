@@ -22,6 +22,7 @@ import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form, HTTPException, BackgroundTasks, Request
 from access_guard import AccessGuard
 from gpu_info import get_gpu_info
+from ram_info import get_ram_info
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -1629,6 +1630,11 @@ async def download_file(filename: str):
 async def gpu_status():
     """VRAM-/GPU-Auslastung (NVIDIA ueber nvidia-smi, AMD ueber sysfs); ohne GPU: available=False."""
     return await asyncio.to_thread(get_gpu_info)
+
+@app.get("/api/ram")
+async def ram_status():
+    """RAM-/Swap-Auslastung inkl. Belegung durch llama-server/Ollama und aktueller Swap-Aktivitaet."""
+    return await asyncio.to_thread(get_ram_info)
 
 @app.get("/api/server-logs")
 async def get_server_logs():
