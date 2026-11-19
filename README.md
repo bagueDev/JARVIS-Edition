@@ -4,7 +4,7 @@
 
 # 🤖 Jarvis Edition – Lokale KI-Assistant mit RAG, ChromaDB & Tool-Use
 
-> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (69 Chat-Tools im Backend, 62 über MCP), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
+> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (70 Chat-Tools im Backend, 63 über MCP), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
 
 Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_server.py` übernehmen Tool-Orchestrierung, Sicherheitsgates (Pfad-Checks, Read-Only-Modus, Command-Whitelist) und Kontext-Management rund um ein beliebiges lokales GGUF-Modell – das Modell selbst liefert nur die Inferenz, die Agentenfähigkeiten kommen aus dem Harness.
 
@@ -31,7 +31,7 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_ser
 - [🚀 Schnellstart](#-schnellstart)
 - [🖥️ UI-Übersicht](#️-ui-übersicht)
 - [🧠 Kontext-Management & Tool-Use](#-kontext-management--tool-use)
-- [🔧 Verfügbare Tools (69)](#-verfügbare-tools-69)
+- [🔧 Verfügbare Tools (70)](#-verfügbare-tools-70)
 - [📂 Projekt-Analyse & RAG](#-projekt-analyse--rag)
 - [🦙 llama-server manuell starten](#-llama-server-manuell-starten)
 - [⚙️ Konfiguration (config.json)](#️-konfiguration-configjson)
@@ -48,7 +48,7 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_ser
 ## ✨ Features
 
 - **Streaming-Chat mit Tool-Use** – Das Modell ruft Werkzeuge auf, um Dateien zu lesen/schreiben, Web zu scrapen, Erinnerungen zu speichern und mehr
-- **69 integrierte Tools** – Datei-Operationen, Browser-Automation, Websuche, Trends, Gedächtnis, RAG, Skills & Utilities
+- **70 integrierte Tools** – Datei-Operationen, Browser-Automation, Websuche, Trends, Gedächtnis, RAG, Skills & Utilities
 - **Intelligentes Kontext-Management** – Auto-Compact (Schwellwert einstellbar, Standard 70%) mit Context-Guard, Multi-Step Auto-Continue, Chat-Historie RAG
 - **Projekt-Analyse** – Automatische Framework-/Sprachen-Erkennung, Import-Parsing und semantisches RAG-Chunking in ChromaDB
 - **Langzeit-Gedächtnis** – Fakten in ChromaDB speichern und per Vektorsuche wiederfinden (via Ollama `nomic-embed-text`)
@@ -312,7 +312,7 @@ Bei Tool-Fehlern reagiert Jarvis intelligent:
 
 ---
 
-## 🔧 Verfügbare Tools (69)
+## 🔧 Verfügbare Tools (70)
 
 Die komplette Tool-Liste wird dynamisch aus `backend.get_tools()` geladen (auch im Tools-Tab der UI und im MCP-Server). Aktuell laufende Liste: `GET /api/tools`.
 
@@ -332,6 +332,7 @@ Die komplette Tool-Liste wird dynamisch aus `backend.get_tools()` geladen (auch 
 | `grep` | Dateien nach Regex durchsuchen (rekursiv, mit Zeilennummern) | read_only, edit |
 | `search_files` | Dateien nach Textmuster durchsuchen | read_only, edit |
 | `scan_folder` | Ordner scannen & Projekt-Analyse | read_only, edit |
+| `analyze_code` | Python-Datei statisch (AST) auf Refactoring-Kandidaten prüfen: lange/komplexe Funktionen, unbenutzte Imports, bare except u. a. – ohne Code auszuführen | read_only, edit |
 
 ### Web & Browser
 
@@ -645,7 +646,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 
 | Endpoint | Methode | Beschreibung |
 |----------|---------|--------------|
-| `/api/tools` | GET | Verfügbare Tools (69 Stück, dynamisch) |
+| `/api/tools` | GET | Verfügbare Tools (70 Stück, dynamisch) |
 
 ---
 
@@ -668,7 +669,7 @@ Das Model Context Protocol (MCP) ist ein offenes Protokoll von Anthropic, das KI
                                 │                         │
                                 │                         │
                           ┌──────┴──────┐           ┌───────┴───────┐
-                          │  server.py  │           │ 62 Tools      │
+                          │  server.py  │           │ 63 Tools      │
                           │  (FastAPI)  │           │ File/Web/Info │
                           └─────────────┘           └───────────────┘
 ```
