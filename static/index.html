@@ -186,6 +186,10 @@
         .toast-error { background: #ef4444; color: white; }
         .toast-warning { background: #f59e0b; color: white; }
         .toast-tool { background: #6366f1; color: white; }
+        /* Verlauf-Kanban */
+        .kanban-card.kanban-selected { border-color: #3b82f6 !important; background: rgba(30, 58, 138, .35) !important; }
+        #verlauf-list.flex::-webkit-scrollbar { height: 10px; }
+        #verlauf-list.flex::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 5px; }
     </style>
 </head>
     <body class="bg-gray-900 text-gray-100 h-screen flex flex-col overflow-hidden">
@@ -929,15 +933,23 @@
                 
                 <!-- VERLAUF TAB -->
                 <div id="tab-verlauf" class="tab-content hidden">
-                    <div class="max-w-4xl mx-auto space-y-6">
+                    <div id="verlauf-root" class="w-full min-w-0 max-w-4xl mx-auto space-y-6 p-3 md:p-4">
                         <!-- Header -->
                         <div class="flex items-center justify-between">
                             <h2 class="text-xl font-bold"><i class="fas fa-history mr-2 text-blue-400"></i>Chat-Verlauf</h2>
                         </div>
-                        <div>
+                        <div class="flex flex-wrap items-center gap-2">
                             <button onclick="toggleChatSelectMode('verlauf')" class="px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded text-sm">
                                 <i class="fas fa-check-square mr-2"></i>Mehrfachauswahl
                             </button>
+                            <div class="ml-auto inline-flex rounded-lg bg-gray-800 p-1 text-sm" role="group" aria-label="Ansicht">
+                                <button id="verlauf-view-kanban" onclick="setVerlaufView('kanban')" class="px-3 py-1.5 rounded">
+                                    <i class="fas fa-table-columns mr-1.5"></i>Kanban
+                                </button>
+                                <button id="verlauf-view-list" onclick="setVerlaufView('list')" class="px-3 py-1.5 rounded">
+                                    <i class="fas fa-list mr-1.5"></i>Liste
+                                </button>
+                            </div>
                         </div>
 
                         <div class="sticky top-0 z-20 bg-gray-900 pb-2 space-y-2">
@@ -953,6 +965,9 @@
                             </div>
                         </div>
 
+                        <!-- Jahr-Auswahl (Kanban) -->
+                        <div id="verlauf-years" class="hidden flex-wrap gap-2"></div>
+
                         <!-- Select-Aktionsleiste (Mehrfachauswahl) -->
                         <div id="verlauf-select-bar" class="hidden items-center justify-between bg-gray-800 rounded-lg p-3 text-sm">
                             <span class="select-count text-gray-300">Keine Chats ausgewählt</span>
@@ -966,7 +981,7 @@
                         </div>
 
                         <!-- Chat List -->
-                        <div class="bg-gray-800 rounded-lg p-4">
+                        <div id="verlauf-wrap" class="bg-gray-800 rounded-lg p-4">
                             <div id="verlauf-list" class="space-y-2">
                                 <p class="text-gray-500 text-center py-4">Chats werden geladen...</p>
                             </div>
@@ -1736,6 +1751,15 @@ loadTools();
             const set = chatListSelected[scope];
             if (set.has(filename)) set.delete(filename); else set.add(filename);
             updateChatSelectBar(scope);
+            if (scope === 'verlauf' && verlaufView === 'kanban') {
+                const card = [...document.querySelectorAll('#verlauf-list [data-card]')].find(el => el.dataset.card === filename);
+                if (card) {
+                    const on = set.has(filename);
+                    card.classList.toggle('kanban-selected', on);
+                    const cb = card.querySelector('input[type=checkbox]');
+                    if (cb) cb.checked = on;
+                }
+            }
         }
 
         function toggleChatSelectMode(scope) {
@@ -1816,11 +1840,186 @@ loadTools();
         }
 
         // ============== VERLAUF TAB ==============
+        // Zwei Ansichten: Kanban (Spalte je Monat, Jahr oben waehlbar) und die klassische Liste.
+        const MONATE_LANG = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+        const WOCHENTAGE = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+        let verlaufChats = [];
+        let verlaufSearch = null;          // null = keine Suche, sonst Trefferliste
+        let verlaufYear = null;            // '2026' | 'all' | 'none'
+        let verlaufView = 'kanban';
+        let verlaufCollapsed = new Set();
+        try {
+            verlaufView = localStorage.getItem('verlaufView') || 'kanban';
+            verlaufCollapsed = new Set(JSON.parse(localStorage.getItem('verlaufCollapsed') || '[]'));
+        } catch (e) { /* privates Fenster o. ae.: Standardwerte */ }
+
+        function chatDateParts(c) {
+            const m = (c.timestamp || '').match(/(\d{4})-(\d{2})-(\d{2})/) || (c.filename || '').match(/chat_(\d{4})-(\d{2})-(\d{2})/);
+            return m ? { y: m[1], m: m[2], d: m[3] } : null;
+        }
+
+        function setVerlaufView(view) {
+            verlaufView = view;
+            try { localStorage.setItem('verlaufView', view); } catch (e) {}
+            renderVerlauf();
+        }
+
+        function setVerlaufYear(year) {
+            verlaufYear = year;
+            renderVerlauf();
+        }
+
+        function toggleVerlaufColumn(key) {
+            if (verlaufCollapsed.has(key)) verlaufCollapsed.delete(key); else verlaufCollapsed.add(key);
+            try { localStorage.setItem('verlaufCollapsed', JSON.stringify([...verlaufCollapsed])); } catch (e) {}
+            renderVerlauf();
+        }
+
         async function loadVerlauf() {
             const res = await fetch('/api/chats/meta');
-            const chats = await res.json();
-            renderChatGroups('verlauf', chats);
+            verlaufChats = await res.json();
+            if (document.getElementById('verlauf-search')?.value.trim()) return searchChats();
+            verlaufSearch = null;
+            renderVerlauf();
+        }
+
+        function renderVerlauf() {
+            const kanban = verlaufView === 'kanban';
+            const on = 'bg-blue-600 text-white', off = 'text-gray-400 hover:text-white';
+            document.getElementById('verlauf-view-kanban').className = `px-3 py-1.5 rounded ${kanban ? on : off}`;
+            document.getElementById('verlauf-view-list').className = `px-3 py-1.5 rounded ${kanban ? off : on}`;
+            const root = document.getElementById('verlauf-root');
+            root.classList.toggle('max-w-4xl', !kanban);
+            root.classList.toggle('max-w-none', kanban);
+            document.getElementById('verlauf-wrap').className = kanban ? '' : 'bg-gray-800 rounded-lg p-4';
+            const years = document.getElementById('verlauf-years');
+            years.classList.toggle('hidden', !kanban);
+            years.classList.toggle('flex', kanban);
+
+            const items = verlaufSearch ?? verlaufChats;
+            if (kanban) {
+                renderVerlaufKanban(items);
+            } else if (verlaufSearch) {
+                const container = document.getElementById('verlauf-list');
+                container.className = 'space-y-2';
+                container.innerHTML = items.length
+                    ? items.map(r => chatListItemHtml(r, 'verlauf')).join('')
+                    : `<p class="text-gray-500 text-center py-4">Keine Ergebnisse</p>`;
+            } else {
+                document.getElementById('verlauf-list').className = 'space-y-2';
+                renderChatGroups('verlauf', items);
+            }
             updateChatSelectBar('verlauf');
+        }
+
+        function renderVerlaufKanban(items) {
+            // Nach Jahr -> Monat gruppieren
+            const byYear = {};
+            items.forEach(c => {
+                const p = chatDateParts(c);
+                const y = p ? p.y : 'none';
+                const key = p ? `${p.y}-${p.m}` : 'none';
+                ((byYear[y] = byYear[y] || {})[key] = byYear[y][key] || []).push(c);
+            });
+            const yearKeys = Object.keys(byYear).filter(y => y !== 'none').sort().reverse();
+            if (byYear.none) yearKeys.push('none');
+            const count = y => Object.values(byYear[y] || {}).reduce((n, l) => n + l.length, 0);
+            if (!verlaufYear || (verlaufYear !== 'all' && !byYear[verlaufYear])) verlaufYear = yearKeys[0] || 'all';
+
+            const chip = (key, label, n) => `<button onclick="setVerlaufYear('${key}')"
+                class="px-3 py-1.5 rounded-full text-sm border ${verlaufYear === key
+                    ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-300 hover:border-gray-500'}">
+                ${label} <span class="ml-1 text-xs ${verlaufYear === key ? 'text-blue-100' : 'text-gray-500'}">${n}</span></button>`;
+            document.getElementById('verlauf-years').innerHTML =
+                yearKeys.map(y => chip(y, y === 'none' ? 'Ohne Datum' : y, count(y))).join('') +
+                (yearKeys.length > 1 ? chip('all', 'Alle', items.length) : '');
+
+            const container = document.getElementById('verlauf-list');
+            container.className = 'flex gap-3 overflow-x-auto pb-3 snap-x snap-mandatory';
+            if (!items.length) {
+                container.innerHTML = `<p class="text-gray-500 text-center py-8 w-full">${verlaufSearch ? 'Keine Ergebnisse' : 'Keine Chats vorhanden'}</p>`;
+                return;
+            }
+            const months = {};
+            (verlaufYear === 'all' ? yearKeys : [verlaufYear]).forEach(y => Object.assign(months, byYear[y]));
+            const keys = Object.keys(months).sort((a, b) => a === 'none' ? 1 : b === 'none' ? -1 : b.localeCompare(a));
+            const left = container.scrollLeft, tops = {};
+            container.querySelectorAll('section[data-key]').forEach(sec => tops[sec.dataset.key] = sec.lastElementChild.scrollTop);
+            container.innerHTML = keys.map(k => kanbanColumnHtml(k, months[k])).join('');
+            container.scrollLeft = left;
+            container.querySelectorAll('section[data-key]').forEach(sec => { if (tops[sec.dataset.key]) sec.lastElementChild.scrollTop = tops[sec.dataset.key]; });
+        }
+
+        function kanbanDayLabel(p) {
+            const d = new Date(+p.y, +p.m - 1, +p.d);
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            const diff = Math.round((today - d) / 86400000);
+            if (diff === 0) return 'Heute';
+            if (diff === 1) return 'Gestern';
+            return `${WOCHENTAGE[d.getDay()]}, ${+p.d}.${+p.m}.`;
+        }
+
+        function kanbanColumnHtml(key, chats) {
+            const [y, m] = key.split('-');
+            const label = key === 'none' ? 'Ohne Datum'
+                : MONATE_LANG[+m - 1] + (verlaufYear === 'all' ? ` ${y}` : '');
+            const jsKey = jsStr(key);
+            if (verlaufCollapsed.has(key)) {
+                return `<button onclick="toggleVerlaufColumn('${jsKey}')" title="${escapeHtml(label)} aufklappen"
+                    class="shrink-0 w-11 snap-start bg-gray-800 hover:bg-gray-700 rounded-lg py-3 flex flex-col items-center gap-3 text-gray-300 max-h-[calc(100vh-19rem)] min-h-[16rem]">
+                    <i class="fas fa-chevron-right text-xs text-gray-500"></i>
+                    <span class="text-xs text-gray-500">${chats.length}</span>
+                    <span class="text-sm font-medium [writing-mode:vertical-rl] rotate-180">${escapeHtml(label)}</span>
+                </button>`;
+            }
+            const sorted = [...chats].sort((a, b) => (b.filename || '').localeCompare(a.filename || ''));
+            let body = '', lastDay = null;
+            sorted.forEach(c => {
+                const p = chatDateParts(c);
+                const day = p ? `${p.y}-${p.m}-${p.d}` : null;
+                if (p && day !== lastDay) {
+                    body += `<div class="sticky top-0 z-10 bg-gray-800/95 backdrop-blur px-1 pt-2 pb-1 text-[11px] uppercase tracking-wide text-gray-500">${kanbanDayLabel(p)}</div>`;
+                    lastDay = day;
+                }
+                body += kanbanCardHtml(c);
+            });
+            return `<section data-key="${escapeHtml(key)}" class="shrink-0 w-[85vw] max-w-[19rem] sm:w-[19rem] snap-start bg-gray-800 rounded-lg flex flex-col max-h-[calc(100vh-19rem)] min-h-[16rem]">
+                <header class="flex items-center gap-2 px-3 py-2.5 border-b border-gray-700">
+                    <i class="fas fa-calendar-alt text-gray-500 text-sm"></i>
+                    <h3 class="font-semibold text-gray-200">${escapeHtml(label)}</h3>
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-gray-700 text-gray-300">${chats.length}</span>
+                    <button onclick="toggleVerlaufColumn('${jsKey}')" title="Einklappen" class="ml-auto text-gray-500 hover:text-white px-1">
+                        <i class="fas fa-chevron-left text-xs"></i></button>
+                </header>
+                <div class="overflow-y-auto px-2 pb-2 space-y-1.5">${body}</div>
+            </section>`;
+        }
+
+        function kanbanCardHtml(c) {
+            const scope = 'verlauf';
+            const fn = jsStr(c.filename);
+            const selected = chatListSelected[scope]?.has(c.filename);
+            const active = c.filename === currentChatFile;
+            const title = escapeHtml(c.title || c.filename.replace('.json', ''));
+            const time = (c.filename.match(/_(\d{2})-(\d{2})-\d{2}\.json$/) || []).slice(1).join(':');
+            const meta = [time, c.count != null ? `${c.count} Nachr.` : null, c.matched_in || null].filter(Boolean).join(' · ');
+            return `<div onclick="chatListItemClick(event, '${scope}', '${fn}')" data-card="${escapeHtml(c.filename)}"
+                class="kanban-card group relative rounded-md border p-2.5 cursor-pointer text-sm transition
+                    ${selected ? 'kanban-selected' : ''} ${active ? 'border-blue-600/60 bg-gray-700' : 'border-gray-700 bg-gray-900/40 hover:bg-gray-700 hover:border-gray-600'}">
+                <div class="flex items-start gap-2">
+                    ${chatListSelectMode[scope] ? `<input type="checkbox" class="mt-0.5 shrink-0" ${selected ? 'checked' : ''} onclick="event.stopPropagation(); toggleChatSelect('${scope}', '${fn}')">` : ''}
+                    <div class="min-w-0 flex-1">
+                        <div class="chat-title-text font-medium text-gray-100 line-clamp-2 break-words" data-filename="${escapeHtml(c.filename)}">${title}</div>
+                        ${c.preview ? `<div class="text-xs text-gray-500 mt-1 line-clamp-2 break-words">${escapeHtml(c.preview)}</div>` : ''}
+                        ${meta ? `<div class="text-[11px] text-gray-500 mt-1.5">${escapeHtml(meta)}</div>` : ''}
+                    </div>
+                </div>
+                <div class="absolute top-1.5 right-1.5 flex gap-1 bg-gray-800/90 rounded px-1 py-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
+                    <button onclick="event.stopPropagation(); renameChatPrompt('${scope}', '${fn}')" class="text-gray-400 hover:text-blue-300 p-1" title="Umbenennen"><i class="fas fa-pen text-xs"></i></button>
+                    <button onclick="event.stopPropagation(); exportChatFile('${fn}')" class="text-gray-400 hover:text-green-300 p-1" title="Export (MD)"><i class="fas fa-download text-xs"></i></button>
+                    <button onclick="event.stopPropagation(); deleteChatFile('${scope}', '${fn}')" class="text-gray-400 hover:text-red-400 p-1" title="Löschen"><i class="fas fa-trash text-xs"></i></button>
+                </div>
+            </div>`;
         }
 
         async function searchChats() {
@@ -1828,7 +2027,8 @@ loadTools();
             const container = document.getElementById('verlauf-list');
 
             if (!query) {
-                loadVerlauf();
+                verlaufSearch = null;
+                renderVerlauf();
                 return;
             }
 
@@ -1841,12 +2041,9 @@ loadTools();
             });
             const data = await res.json();
 
-            if (!data.results || data.results.length === 0) {
-                container.innerHTML = `<p class="text-gray-500 text-center py-4">Keine Ergebnisse für "${escapeHtml(query)}"</p>`;
-                return;
-            }
-
-            container.innerHTML = data.results.map(r => chatListItemHtml(r, 'verlauf')).join('');
+            if (query !== document.getElementById('verlauf-search').value.trim()) return;   // veraltete Antwort
+            verlaufSearch = data.results || [];
+            renderVerlauf();
         }
 
         // ============== PRESETS ==============
