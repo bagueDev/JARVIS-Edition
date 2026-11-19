@@ -149,6 +149,10 @@ Gespeicherte Chats findest du im Tab **Verlauf**:
 *   **Suche:** Das Suchfeld filtert schon beim Tippen und zeigt den passenden Textausschnitt.
 *   **Mehrfachauswahl:** Der Button unter der Überschrift schaltet Kästchen ein, mit denen du mehrere Chats markierst und gemeinsam 🗑️ löschst.
 *   Pro Chat gibt es außerdem 📦 Export und 🗑️ Löschen (beim Darüberfahren sichtbar).
+*   **Ansichten:** Kanban mit einer Spalte je Monat (Jahr wählbar), nach Priorität (Chats per Drag & Drop verschieben) oder als Liste.
+*   **Priorität:** Klick auf den farbigen Punkt einer Karte schaltet durch Ohne → High → Medium → Low.
+*   **Tags, Anheften, Archiv:** Eigene Tags vergeben (auf Wunsch schlägt das Modell welche vor), wichtige Chats anheften, erledigte archivieren. Filter für Priorität, Tags und Archiv lassen sich kombinieren; `#tag` im Suchfeld sucht nur in Tags. In der Mehrfachauswahl gilt das alles für alle markierten Chats.
+*   **Import aus der llama.cpp-Web-UI:** „Importieren" nimmt das Export-ZIP oder einzelne `.jsonl`-Dateien. Die Chats erscheinen mit Titel, Datum und dem Tag `#llama-ui` und lassen sich weiterführen. Ein erneuter Import legt keine Duplikate an. (Für die Suche per RAG statt im Verlauf: siehe 7.5.)
 
 Dieselbe Liste steht auch unter **Settings → Chat-Verwaltung**. Den aktuellen Chat sicherst du mit „Chat speichern"; ein neuer Chat startet im Chat-Tab.
 
@@ -316,7 +320,10 @@ Wechsle zum RAG-Tab. Ziehe eine Datei in den Upload-Bereich oder klicke zum Durc
 Trage eine URL ein (z.B. `https://example.com`). Klicke auf 🌐 Laden. Der Inhalt wird heruntergeladen und indexiert.
 
 ### 7.3 Fragen stellen
-Nach dem Hochladen kannst du im Chat Fragen zum Dokument stellen. Das Modell nutzt den **RAG-Kontext** automatisch.
+Nach dem Hochladen kannst du im Chat Fragen zum Dokument stellen. Schalte dafür in der Chat-Leiste den Schalter **RAG** (Datenbank-Symbol) ein. Nur dann sucht Jarvis vor der Antwort in deinen Dokumenten und importierten Chats; ist er aus, bleibt der Kontext frei für normale Aufgaben wie „führe ls -la aus". Die Einstellung bleibt nach dem Neuladen erhalten.
+*   Jarvis nimmt nur Treffer, die wirklich nah an der Frage liegen, und nur so viel Text, wie in den Context des geladenen Modells passt (etwa ein Viertel davon).
+*   Wird der Prompt trotzdem zu groß, kürzt der **Context-Guard** ältere Nachrichten und schickt die Anfrage automatisch neu.
+*   Kleine Modelle (um 4B) geben mit RAG eher einen Überblick; für genaue Antworten aus vielen Treffern sind 9B–12B besser.
 
 *User:* Was sind die Hauptpunkte des Dokuments?
 *Jarvis:* Basierend auf dem Dokument sind die Hauptpunkte...
@@ -328,12 +335,16 @@ Im RAG-Tab findest du auch Debug-Tools:
 *   `query_rag_debug`: Debug: Was findet **RAG** für eine Frage?
 *   `rag_stats`: Statistiken (Anzahl Dokumente, Chunks).
 
-### 7.5 Chats aus ChatGPT oder Claude importieren
-Im RAG-Tab gibt es die Karte **Chats importieren**. Wähle dort das Export-ZIP oder die `conversations.json` deines ChatGPT- bzw. Claude-Datenexports (Copilot bietet keinen brauchbaren Export). Jarvis erkennt das Format automatisch.
+### 7.5 Chats aus ChatGPT, Claude oder der llama.cpp-Web-UI importieren
+Im RAG-Tab gibt es die Karte **Chats importieren**. Wähle dort das Export-ZIP oder die `conversations.json` deines ChatGPT- bzw. Claude-Datenexports oder den Export der llama.cpp-Web-UI (ZIP oder einzelne `.jsonl`-Datei). Copilot bietet keinen brauchbaren Export. Jarvis erkennt das Format automatisch.
+*   Beim llama.cpp-Export wird nur der sichtbare Text übernommen (ohne Tool-Ausgaben und Denkprozess). Soll ein llama.cpp-Chat im **Verlauf-Tab** weitergeführt werden, nutze dort den Import.
 *   Die Gespräche werden in Chunks zerlegt, mit Titel und Datum versehen und in den RAG eingebettet. Sie erscheinen **nicht** im Verlauf-Tab.
 *   Der Import läuft im Hintergrund, eine Fortschrittsanzeige zeigt Gespräche und Chunks.
 *   Ein erneuter Import überspringt bereits vorhandene Gespräche. Sehr kurze Gespräche (unter 40 Zeichen) werden ausgelassen.
 *   Ollama muss laufen (Embedding-Modell `nomic-embed-text`), sonst bricht der Import mit einer Meldung ab. Bei vielen Gesprächen dauert er entsprechend.
+
+### 7.7 Suchgenauigkeit (Embedding-Präfixe)
+Jarvis kennzeichnet Fragen und gespeicherte Texte für `nomic-embed-text` unterschiedlich (`search_query:` / `search_document:`), wie es das Modell vorsieht. Das verbessert die Trefferauswahl. Bestehende Einträge aus RAG, Gedächtnis und Skills wurden dafür beim ersten Start einmalig im Hintergrund neu eingebettet; vorher legt Jarvis die Sicherung `chroma_db_backup_vor_praefix/` an. Die Meldungen stehen in `start.log` („EMBED-MIGRATION: fertig …“). Läuft Ollama dabei nicht, wird es beim nächsten Start wiederholt. Die Sicherung kannst du löschen, sobald die Suche gut funktioniert.
 
 ### 7.6 Quellen aus dem RAG löschen
 Unter **Geladene Dokumente** steht jede Quelle (Datei, URL, Projekt) als eigene Zeile mit Chunk-Zahl. Das 🗑️-Symbol löscht die Quelle mit allen Chunks, nach einer Rückfrage.
@@ -565,7 +576,7 @@ Jarvis kann komplexe Aufgaben durch eine Abfolge von Schritten lösen:
 ## ❓ 14. FAQ (Häufige Fragen)
 
 **Brauche ich eine Internetverbindung?**
-Nein. Alle Funktionen laufen lokal. Die Trend- und Info-Tools greifen zwar auf Webseiten zu, aber das Modell selbst und alle Daten bleiben auf deinem Rechner.
+Nein. Modell, Embeddings, RAG, Gedächtnis und Verlauf laufen lokal, und auch die Oberfläche lädt nichts aus dem Internet (Tailwind, Font Awesome und Mermaid liegen in `static/vendor/`, die Token-Tabelle in `tiktoken_cache/`). Internet brauchen nur Websuche, Trend- und Info-Tools, Crawl4AI und MCP-Server im Netz.
 
 **Welches Modell soll ich verwenden?**
 Für die besten Ergebnisse empfehlen wir Modelle im **Q4_K_M** oder **Q5_K_M** Quantisierungsbereich. Qwen3.5-9B bietet gute Balance zwischen Qualität und Geschwindigkeit.
@@ -609,6 +620,9 @@ Prüfe im RAG-Tab:
 *   Ist das Dokument hochgeladen? (Nutze `list_documents`).
 *   Sind die Stats korrekt? (Nutze `rag_stats`).
 *   Ist **Ollama** mit `nomic-embed-text` gestartet?
+
+### Diagramm zeigt „⚠️ Diagramm-Fehler"
+Das Modell hat ungültigen Mermaid-Code geschrieben. Typische Fehler (fehlende Kopfzeile, Klammern im Knotentext, `end` als Klassenname, ausgedachte Diagrammtypen) repariert Jarvis automatisch. Was übrig bleibt, ist nicht zu retten, zum Beispiel Platzhalter statt Daten. Klick auf den Hinweis zeigt Fehlermeldung und Rohcode; bitte Jarvis dann, das Diagramm mit gültiger Mermaid-Syntax neu zu erstellen.
 
 ### App startet nicht
 ```bash

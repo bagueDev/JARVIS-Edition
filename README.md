@@ -913,7 +913,7 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 * **Websuche** – DuckDuckGo-Checkbox für aktuelle Informationen aktivieren; bei Projekt-Fragen deaktivieren.
 * **Multi-Step** – Jarvis macht nach dem Lesen automatisch weiter. Wenn nicht: "Mache weiter!" sagen.
 * **Historie-Komprimierung** – Automatisch ab dem eingestellten Schwellwert (Standard 70 %) aktiv. Keine Aktion nötig.
-* **Mermaid-Diagramme** – `create_diagram` für Flowcharts, Architektur und Sequenzdiagramme.
+* **Mermaid-Diagramme** – `create_diagram` für Flowcharts, Architektur und Sequenzdiagramme. Typische Modellfehler im Mermaid-Code (fehlende Kopfzeile, Klammern im Knotentext, `end` als Klassenname) repariert der Chat beim Anzeigen; was nicht zu retten ist, erscheint als aufklappbarer Hinweis mit Rohcode.
 * **Self-Learning** – `learn_skill` für gezieltes Training, `use_skill` zum Ausführen. (Auto-Pattern ist deaktiviert.)
 
 ---
