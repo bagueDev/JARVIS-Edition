@@ -203,6 +203,12 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 </tr>
 </table>
 
+### GPU & RAM im Blick (Setup-Tab)
+
+Die Karte „GPU & RAM“ zeigt alle 5 Sekunden VRAM (mit Last und Temperatur), Arbeitsspeicher und Swap – jeweils mit Aufteilung nach llama-server, Ollama und Sonstigem. Beim Swap zählt nicht der Füllstand, sondern ob gerade aktiv ausgelagert wird; ein alter, ruhender Swap-Bestand ist harmlos. Kurzfassung als Badges im Header (VRAM, RAM), ein Klick darauf öffnet den Setup-Tab.
+
+<img width="720" alt="Karte GPU & RAM im Setup-Tab" src="screenshots/gpu_ram.png" />
+
 ### Speicher-Prognose vor dem Laden (Setup-Tab)
 
 Bevor ein Modell geladen wird, rechnet Jarvis aus, ob es mit den gewählten Einstellungen in VRAM und RAM passt. Grundlage ist ein Trockenlauf mit `llama-fit-params` aus demselben llama.cpp-Build: Kontextlänge, KV-Cache-Typ (f16/q8_0/q4_0), Flash Attention, Batch, GPU-Layers und CPU-MoE fließen mit ein, ebenso Besonderheiten der Architektur (z. B. Hybrid-Modelle mit nur wenigen KV-Schichten). Der Speicher eines laufenden llama-server zählt als frei, da er beim Start beendet wird.
