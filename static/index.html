@@ -1077,6 +1077,10 @@
                                         <span>100=Diversity</span>
                                     </div>
                                 </div>
+                                <div class="text-xs text-gray-500 flex items-center justify-between gap-2">
+                                    <span id="sampling-source">Werte: Standard</span>
+                                    <button type="button" id="sampling-reset" onclick="resetModelSampling()" class="hidden text-blue-400 hover:text-blue-300 underline" title="Eigene Werte für dieses Modell löschen">Zurücksetzen</button>
+                                </div>
                             </div>
                         </div>
                         
@@ -2787,6 +2791,79 @@ loadTools();
             scheduleFitCheck(1500);    // nach dem Laden von Modell-Liste und Einstellungen
         }
 
+        // ============== SAMPLING PRO MODELL ==============
+        // Reihenfolge: eigene gespeicherte Werte > Empfehlung aus der GGUF-Datei > Jarvis-Standard
+        var SAMPLING_SLIDERS = {
+            temperature: ['param-temp', 'temp-val'],
+            repeat_penalty: ['param-rep', 'rep-val'],
+            top_p: ['param-topp', 'topp-val'],
+            top_k: ['param-topk', 'topk-val'],
+        };
+        var SAMPLING_DEFAULTS = {};
+        for (const [key, [id]] of Object.entries(SAMPLING_SLIDERS)) {
+            SAMPLING_DEFAULTS[key] = document.getElementById(id)?.defaultValue;
+        }
+        var samplingModel = null;
+        var samplingStatusModel = null;
+
+        function setSamplingSlider(key, value) {
+            const [id, labelId] = SAMPLING_SLIDERS[key];
+            const el = document.getElementById(id);
+            if (!el || value === undefined || value === null) return;
+            const v = Math.min(parseFloat(el.max), Math.max(parseFloat(el.min), Number(value)));
+            el.value = v;
+            document.getElementById(labelId).textContent = el.value;
+        }
+
+        async function applyModelSampling() {
+            try {
+                const data = await (await fetch('/api/model/sampling')).json();
+                if (!data.success) return;
+                samplingModel = data.model;
+                const gguf = data.gguf || {}, saved = data.saved || {};
+                for (const key of Object.keys(SAMPLING_SLIDERS)) {
+                    setSamplingSlider(key, key in saved ? saved[key] : key in gguf ? gguf[key] : SAMPLING_DEFAULTS[key]);
+                }
+                const src = document.getElementById('sampling-source');
+                const hasSaved = Object.keys(saved).length > 0, hasGguf = Object.keys(gguf).length > 0;
+                src.textContent = hasSaved ? `Werte: eigene für ${data.model}`
+                    : hasGguf ? 'Werte: Empfehlung aus der GGUF-Datei' : 'Werte: Standard (GGUF ohne Angaben)';
+                src.title = hasGguf ? 'GGUF: ' + Object.entries(gguf).map(([k, v]) => `${k}=${v}`).join(', ') : '';
+                document.getElementById('sampling-reset').classList.toggle('hidden', !hasSaved);
+            } catch (e) {
+                console.warn('Sampling-Werte nicht geladen:', e);
+            }
+        }
+
+        async function saveModelSampling() {
+            if (!samplingModel) return;
+            const values = {};
+            for (const [key, [id]] of Object.entries(SAMPLING_SLIDERS)) values[key] = document.getElementById(id).value;
+            const fd = new FormData();
+            fd.append('model', samplingModel);
+            fd.append('values', JSON.stringify(values));
+            try {
+                await fetch('/api/model/sampling', { method: 'POST', body: fd });
+                document.getElementById('sampling-source').textContent = `Werte: eigene für ${samplingModel}`;
+                document.getElementById('sampling-reset').classList.remove('hidden');
+            } catch (e) {
+                console.warn('Sampling-Werte nicht gespeichert:', e);
+            }
+        }
+
+        async function resetModelSampling() {
+            if (!samplingModel) return;
+            const fd = new FormData();
+            fd.append('model', samplingModel);
+            fd.append('reset', 'true');
+            await fetch('/api/model/sampling', { method: 'POST', body: fd });
+            await applyModelSampling();
+        }
+
+        for (const [id] of Object.values(SAMPLING_SLIDERS)) {
+            document.getElementById(id)?.addEventListener('change', saveModelSampling);
+        }
+
         // ============== SERVER ==============
         async function checkServerStatus() {
             const res = await fetch('/api/server-status');
@@ -2822,6 +2899,10 @@ loadTools();
         }
         
         function updateServerIndicator(status) {
+            if ((status.running || status.connected) && status.model && status.model !== samplingStatusModel) {
+                samplingStatusModel = status.model;
+                applyModelSampling();
+            }
             const indicator = document.getElementById('server-indicator');
             const ollamaIndicator = document.getElementById('ollama-indicator');
             const modelIndicator = document.getElementById('model-indicator');
@@ -3039,6 +3120,8 @@ loadTools();
                     status.textContent = '✓ ' + data.message + kvInfo + mtpInfo + specOk + moeOk;
                     status.className = 'ml-3 text-sm text-green-400';
                     document.getElementById('model-name').value = data.model || model;
+                    samplingStatusModel = data.model || model;
+                    applyModelSampling();
                     // Update server URL input as well
                     document.getElementById('server-url').value = 'http://localhost:8080/#/';
                 } else {

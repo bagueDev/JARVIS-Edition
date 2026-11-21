@@ -293,6 +293,14 @@ Hier kannst du die Generierungsparameter anpassen.
 | **Top P** | 0.0 - 1.0 | Nucleus Sampling. Niedriger = fokussierter, Höher = vielfältiger. Standard: 0.9 |
 | **Top K** | 0 - 100 | Anzahl der Token die betrachtet werden. 0=Alle, 40=Standard, 100=Mehr Vielfalt |
 
+#### Werte pro Modell
+Beim Laden eines Modells stellt Jarvis Temperature, Repeat Penalty, Top P und Top K automatisch ein. Die Werte kommen aus drei Quellen:
+1.  **Eigene Werte:** Du hast für dieses Modell schon einmal einen Regler verändert. Jarvis merkt sich die Werte pro Modell (in `config.json` unter `model_sampling`).
+2.  **Empfehlung aus der GGUF-Datei:** Viele Quantisierungen, etwa von Unsloth („UD“), enthalten die empfohlenen Werte des Herstellers, z. B. Qwen top_k 20, Gemma top_k 64, LFM Temperatur 0,1. Dann musst du nicht auf Hugging Face nachschauen.
+3.  **Standard:** Hat die Datei keine Angaben, gelten die Jarvis-Standardwerte (0,7 / 1,0 / 0,9 / 40).
+
+Unter den Reglern steht, woher die Werte kommen. Fährst du mit der Maus darüber, siehst du die GGUF-Angaben. **Zurücksetzen** löscht deine eigenen Werte für das Modell und holt die Empfehlung zurück. Werte wie `min_p`, die Jarvis nicht mitschickt, nimmt der llama-server direkt aus der GGUF-Datei.
+
 ### Presets
 Wähle ein Preset aus dem Dropdown für schnelle Voreinstellungen:
 *   **Standard Assistent**: Ausgewogene Einstellungen

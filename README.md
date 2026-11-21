@@ -899,6 +899,8 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 | 40 | Standard (empfohlen) |
 | 60-100 | Mehr Varianz/Diversity |
 
+**Werte pro Modell:** Beim Laden eines Modells übernimmt Jarvis die empfohlenen Sampling-Werte aus den GGUF-Metadaten (`general.sampling.*`), sofern vorhanden. Eigene Änderungen an den Reglern merkt es sich pro Modell. „Zurücksetzen“ holt die Empfehlung zurück. Endpunkte: `GET/POST /api/model/sampling`.
+
 **Empfehlung für Tool-Calling:** 40-64
 
 ---

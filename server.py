@@ -594,6 +594,63 @@ async def root():
 
 # === Server & Model ===
 
+SAMPLING_FIELDS = ("temperature", "top_p", "top_k", "repeat_penalty")
+
+
+def _current_model_path():
+    """Pfad des laufenden Modells: aus der Kommandozeile des llama-servers, sonst Modellname + Modellordner."""
+    argv = running_llama_cmd()
+    if argv and "-m" in argv and argv.index("-m") + 1 < len(argv):
+        return argv[argv.index("-m") + 1]
+    name = backend.llama_model_name
+    if not name:
+        return None
+    return name if os.path.isabs(name) else os.path.join(load_config().get("model_dir", backend.default_model_dir), name)
+
+
+def _clean_sampling(values: dict) -> dict:
+    out = {}
+    for k in SAMPLING_FIELDS:
+        try:
+            if values.get(k) is not None:
+                out[k] = int(values[k]) if k == "top_k" else round(float(values[k]), 3)
+        except (TypeError, ValueError):
+            pass
+    return out
+
+
+@app.get("/api/model/sampling")
+async def model_sampling():
+    """Sampling-Werte fürs laufende Modell: eigene gespeicherte (saved) und empfohlene aus der GGUF-Datei (gguf)."""
+    import gguf_meta
+    path = _current_model_path()
+    if not path:
+        return {"success": False, "error": "Kein Modell geladen"}
+    model = os.path.basename(path)
+    gguf = await asyncio.to_thread(gguf_meta.read_sampling, path)
+    saved = (load_config().get("model_sampling") or {}).get(model) or {}
+    return {"success": True, "model": model, "gguf": gguf, "saved": _clean_sampling(saved)}
+
+
+@app.post("/api/model/sampling")
+async def save_model_sampling(model: str = Form(), values: str = Form("{}"), reset: bool = Form(False)):
+    """Merkt sich die Regler-Werte für ein Modell (reset=true löscht sie wieder)."""
+    model = os.path.basename(model or "")
+    if not model:
+        return {"success": False, "error": "Kein Modell angegeben"}
+    try:
+        cleaned = _clean_sampling(json.loads(values or "{}"))
+    except (ValueError, AttributeError):
+        return {"success": False, "error": "Ungültige Werte"}
+    all_saved = dict(load_config().get("model_sampling") or {})
+    if reset:
+        all_saved.pop(model, None)
+    elif cleaned:
+        all_saved[model] = cleaned
+    save_config({"model_sampling": all_saved})
+    return {"success": True, "model": model, "saved": all_saved.get(model, {})}
+
+
 @app.get("/api/server-status")
 async def server_status():
     """Get llama-server and Ollama status"""
