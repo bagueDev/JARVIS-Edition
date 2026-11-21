@@ -61,3 +61,6 @@ startup.out
 
 # Exporte mit privaten Unterhaltungen (z. B. aus der llama.cpp-Web-UI)
 *_conversations.zip
+
+# Lokale Modell-Tests (nicht im Repo)
+LLMTest/
