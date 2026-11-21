@@ -77,3 +77,72 @@ def test_launch_uses_chosen_template(tmp_path, monkeypatch):
     assert len(cmds) == 2
     assert "--jinja" in cmds[0] and "--chat-template-file" not in cmds[0]
     assert "--jinja" in cmds[1] and cfg["chat_template"] == "default"      # gespeicherte Wahl bleibt "default"
+
+
+def _launch_env(tmp_path, monkeypatch, cfg, running_model=None, running_cmd=None):
+    """Start-Endpunkt ohne echten Prozess: gibt (client, gestartete Befehle, beendet-Flags) zurück."""
+    import subprocess
+    import requests
+    from fastapi.testclient import TestClient
+    import server
+    for name in ("glm.gguf", "Qwen3-8B.gguf"):
+        (tmp_path / name).write_bytes(b"x")
+    monkeypatch.setattr(server, "load_config", lambda: dict(cfg))
+    monkeypatch.setattr(server, "save_config", lambda d: cfg.update(d))
+    monkeypatch.setattr(server, "resolve_llama_server_path", lambda: str(tmp_path / "glm.gguf"))
+    monkeypatch.setattr(server, "running_llama_cmd", lambda port=8080: running_cmd)
+
+    class Resp:
+        status_code = 200
+        def json(self):
+            return {"data": [{"id": running_model}]}
+
+    def fake_get(*a, **k):
+        if running_model is None:
+            raise requests.ConnectionError()
+        return Resp()
+    monkeypatch.setattr(requests, "get", fake_get)
+    kills = []
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: kills.append(a) or subprocess.CompletedProcess(a, 0, "", ""))
+    cmds = []
+
+    def fake_popen(cmd, *a, **k):
+        cmds.append(cmd)
+        raise RuntimeError("nicht wirklich starten")
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    client = TestClient(server.app, base_url="http://localhost", client=("127.0.0.1", 50000))
+    return client, cmds, kills
+
+
+def test_template_only_for_matching_model(tmp_path, monkeypatch):
+    """Qwen-Fix nur bei Qwen-Modellen; GLM bekommt trotz gespeicherter Qwen-Wahl die GGUF-Vorlage."""
+    import pytest
+    pytest.importorskip("httpx")
+    cfg = {"chat_template": "qwen"}
+    client, cmds, _ = _launch_env(tmp_path, monkeypatch, cfg)
+    for model in ("glm.gguf", "Qwen3-8B.gguf"):
+        client.post("/api/launch-server", data={"model": model, "folder": str(tmp_path), "chat_template": "qwen"})
+    assert "--jinja" in cmds[0] and "--chat-template-file" not in cmds[0]
+    assert "--chat-template-file" in cmds[1] and cmds[1][cmds[1].index("--chat-template-file") + 1].endswith("qwen_fixed.jinja")
+    assert cfg["chat_template"] == "qwen"                      # Wahl bleibt gespeichert
+
+
+def test_same_model_restarts_only_when_settings_change(tmp_path, monkeypatch):
+    import pytest
+    pytest.importorskip("httpx")
+    data = {"model": "glm.gguf", "folder": str(tmp_path), "chat_template": "default", "context": 8192}
+    # 1. Befehl ermitteln, den Jarvis bauen würde
+    client, cmds, _ = _launch_env(tmp_path, monkeypatch, {})
+    client.post("/api/launch-server", data=data)
+    built = cmds[0]
+    # 2. läuft genau so -> nur verbinden, nichts beenden
+    client, cmds, kills = _launch_env(tmp_path, monkeypatch, {}, running_model=str(tmp_path / "glm.gguf"), running_cmd=built)
+    r = client.post("/api/launch-server", data=data).json()
+    assert r.get("connected") and not cmds and not kills
+    # 3. anderer Kontext -> neu starten
+    client, cmds, kills = _launch_env(tmp_path, monkeypatch, {}, running_model="glm.gguf", running_cmd=built)
+    client.post("/api/launch-server", data={**data, "context": 16384})
+    assert len(cmds) == 1 and kills and cmds[0][cmds[0].index("-c") + 1] == "16384"
+    # 4. laufende Kommandozeile unbekannt (z. B. fremd gestartet) -> wie bisher nur verbinden
+    client, cmds, kills = _launch_env(tmp_path, monkeypatch, {}, running_model="glm.gguf", running_cmd=None)
+    assert client.post("/api/launch-server", data=data).json().get("connected") and not cmds

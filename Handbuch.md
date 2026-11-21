@@ -258,6 +258,12 @@ In der MTP-Card kannst du zusätzlich **Batch Size** und **Ubatch Size** einstel
 
 💡 **Persistenz:** Die Werte werden in `config.json` gespeichert und beim nächsten Server-Start automatisch übernommen.
 
+#### Chat-Template
+*   **Default:** llama.cpp nimmt die Gesprächsvorlage aus der GGUF-Datei (`--jinja`). Das ist für die meisten Modelle richtig.
+*   **Qwen CLI Fix / Gemma CLI Fix:** Angepasste Vorlagen für die Zusammenarbeit mit Claude Code. Sie greifen **nur**, wenn der Dateiname des Modells „qwen“ bzw. „gemma“ enthält. Bei allen anderen Modellen, zum Beispiel GLM, nimmt Jarvis trotzdem die Vorlage aus dem GGUF. Eine falsche Vorlage führt zu wirren Antworten.
+
+**Einstellungen ändern:** Klickst du auf „Starten“, während dasselbe Modell schon läuft, vergleicht Jarvis die Einstellungen (Template, Kontext, KV-Cache, Batch, CPU-MoE, Flags …). Sind sie gleich, verbindet es sich nur. Haben sie sich geändert, startet es den Server mit den neuen Werten neu. Ein Server, den Jarvis nicht selbst erkennen kann, wird wie bisher nur verbunden.
+
 #### CPU-MoE, HugePages (mlock) und zusätzliche Flags
 *   **CPU-MoE (`--n-cpu-moe N`):** Nur für Mixture-of-Experts-Modelle. Die Experten-Gewichte der ersten **N** Layer liegen im System-RAM statt im VRAM (Feld *MoE-Layer*, Standard 15). Das spart VRAM und lässt größere MoE-Modelle auf kleinen Karten laufen, kostet aber etwas Geschwindigkeit. Dichte Modelle ignorieren die Option; unterstützt die `llama-server`-Binary sie nicht, wird sie übersprungen.
 *   **HugePages (mlock):** Schaltet `--load-mode mmap+mlock` ein. Das Modell wird per mmap geladen und im RAM fest „gepinnt", sodass das Betriebssystem es nicht auslagern kann. Das vermeidet Ruckler durch Swapping, belegt aber dauerhaft RAM. Trotz des Namens richtet die Option keine Linux-HugePages ein. Voraussetzung ist ein ausreichendes Memlock-Limit (`ulimit -l`, sonst `CAP_IPC_LOCK` bzw. root); ist das Limit 0, fällt Jarvis auf `--load-mode none` zurück. Bei zu knappem RAM kann der Start scheitern, daher nur bei genug freiem Arbeitsspeicher aktivieren.

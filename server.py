@@ -280,6 +280,33 @@ if os.path.exists(STATIC_DIR):
 # ============== GLOBAL STATE ==============
 llama_server_process = None
 
+
+def template_for_model(chat_template: str, model: str) -> str:
+    """Fix-Vorlage (qwen/gemma) nur für passende Modelle; sonst "" = Vorlage aus dem GGUF (--jinja)."""
+    if chat_template in ("qwen", "gemma") and chat_template not in os.path.basename(model or "").lower():
+        print(f"[Server] Chat-Template '{chat_template}' passt nicht zu {os.path.basename(model)} – nutze Vorlage aus dem GGUF")
+        return ""
+    return chat_template if chat_template in ("qwen", "gemma") else ""
+
+
+def running_llama_cmd(port: int = 8080):
+    """Kommandozeile des laufenden llama-servers auf dem Port (aus /proc), oder None."""
+    try:
+        pids = [d for d in os.listdir("/proc") if d.isdigit()]
+    except OSError:
+        return None
+    for pid in pids:
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                argv = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+        except OSError:
+            continue
+        if argv and os.path.basename(argv[0]) == "llama-server" and "--port" in argv:
+            i = argv.index("--port")
+            if i + 1 < len(argv) and argv[i + 1] == str(port):
+                return argv
+    return None
+
 def get_llama_server_status():
     """Check if llama-server is running"""
     global llama_server_process
@@ -736,41 +763,6 @@ async def launch_server(
         if not llama_server_supports("--model-draft"):
             return {"success": False, "error": "Diese llama-server-Version unterstützt kein Speculative Decoding (--model-draft fehlt)"}
 
-    # Check what model is currently running
-    current_model = None
-    try:
-        resp = req.get("http://127.0.0.1:8080/v1/models", timeout=5)
-        if resp.status_code == 200:
-            data = resp.json()
-            models = data.get("data", [])
-            if models:
-                current_model = models[0].get("id")
-    except:
-        pass
-    
-    # If same model is already running, just connect
-    if current_model == model:
-        backend.llama_server_url = "http://127.0.0.1:8080"
-        backend.llama_model_name = model
-        return {
-            "success": True,
-            "message": f"Modell {model} bereits geladen",
-            "pid": None,
-            "connected": True,
-            "model": model
-        }
-    
-    # Different model requested - kill existing server first
-    try:
-        # Kill by port first
-        subprocess.run("fuser -k 8080/tcp 2>/dev/null || true", shell=True, timeout=5)
-        time.sleep(1)
-        # Then kill any remaining llama-server processes
-        subprocess.run("pkill -9 -f 'llama-server' 2>/dev/null || true", shell=True, timeout=5)
-        time.sleep(2)
-    except Exception as e:
-        print(f"[Server] Warning: Error killing old server: {e}")
-    
     try:
         # Start llama-server with new model
         # Priority: env var -> config.json -> Binary im Projektordner -> PATH (z.B. systemweite Installation)
@@ -796,8 +788,9 @@ async def launch_server(
         # Leer = nicht mitgeschickt -> gespeicherte Wahl; "default" = Vorlage aus dem GGUF (--jinja)
         if not chat_template:
             chat_template = load_config().get("chat_template", "")
-        if chat_template in ("qwen", "gemma"):
-            template_file = os.path.join(os.path.dirname(__file__), f"{chat_template}_fixed.jinja")
+        applied_template = template_for_model(chat_template, model)
+        if applied_template:
+            template_file = os.path.join(os.path.dirname(__file__), f"{applied_template}_fixed.jinja")
             if os.path.exists(template_file):
                 cmd += ["--chat-template-file", template_file]
             else:
@@ -881,6 +874,46 @@ async def launch_server(
                 cmd += shlex.split(extra_flags)
             except ValueError as e:
                 return {"success": False, "error": f"Zusätzliche Flags ungültig (Anführungszeichen?): {e}"}
+
+        # Check what model is currently running
+        current_model = None
+        try:
+            resp = req.get("http://127.0.0.1:8080/v1/models", timeout=5)
+            if resp.status_code == 200:
+                data = resp.json()
+                models = data.get("data", [])
+                if models:
+                    current_model = os.path.basename(models[0].get("id") or "") or None
+        except:
+            pass
+    
+        # Gleiches Modell mit gleichen Einstellungen läuft schon -> nur verbinden.
+        # Andere Einstellungen (Template, Kontext, ...) -> neu starten. Unbekannte Kommandozeile -> verbinden wie bisher.
+        same_model = current_model == os.path.basename(model)
+        running = running_llama_cmd() if same_model else None
+        if same_model and (running is None or running[1:] == cmd[1:]):
+            backend.llama_server_url = "http://127.0.0.1:8080"
+            backend.llama_model_name = model
+            return {
+                "success": True,
+                "message": f"Modell {model} bereits geladen",
+                "pid": None,
+                "connected": True,
+                "model": model
+            }
+    
+        if same_model:
+            print("[Server] Gleiches Modell, aber geänderte Einstellungen – starte neu")
+        # Anderes Modell oder andere Einstellungen - alten Server beenden
+        try:
+            # Kill by port first
+            subprocess.run("fuser -k 8080/tcp 2>/dev/null || true", shell=True, timeout=5)
+            time.sleep(1)
+            # Then kill any remaining llama-server processes
+            subprocess.run("pkill -9 -f 'llama-server' 2>/dev/null || true", shell=True, timeout=5)
+            time.sleep(2)
+        except Exception as e:
+            print(f"[Server] Warning: Error killing old server: {e}")
 
         print(f"[Server] Launching: {' '.join(cmd)}")
         
