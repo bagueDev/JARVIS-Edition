@@ -793,6 +793,7 @@ async def launch_server(
         ]
         
         # Chat-Template: Fix-Vorlagen (Qwen/Gemma) für Claude-Code-Kompatibilität
+        # Leer = nicht mitgeschickt -> gespeicherte Wahl; "default" = Vorlage aus dem GGUF (--jinja)
         if not chat_template:
             chat_template = load_config().get("chat_template", "")
         if chat_template in ("qwen", "gemma"):

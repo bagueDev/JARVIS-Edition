@@ -54,8 +54,8 @@ class JarvisConfig(BaseModel):
     @field_validator("chat_template")
     @classmethod
     def _template(cls, v: str) -> str:
-        if v not in ("", "qwen", "gemma"):
-            raise ValueError("erlaubt: '', 'qwen', 'gemma'")
+        if v not in ("", "default", "qwen", "gemma"):
+            raise ValueError("erlaubt: '', 'default', 'qwen', 'gemma'")
         return v
 
     @field_validator("kokoro_url")

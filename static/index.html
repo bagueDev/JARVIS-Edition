@@ -540,7 +540,7 @@
                                         <label class="block text-sm text-gray-400 mb-2">Chat-Template</label>
                                         <div class="flex items-center space-x-4">
                                             <label class="flex items-center cursor-pointer">
-                                                <input type="radio" name="chat-template" value="" checked class="mr-1.5 w-3.5 h-3.5 accent-blue-500">
+                                                <input type="radio" name="chat-template" value="default" checked class="mr-1.5 w-3.5 h-3.5 accent-blue-500">
                                                 <span class="text-sm text-gray-300">Default</span>
                                             </label>
                                             <label class="flex items-center cursor-pointer">
@@ -2983,7 +2983,7 @@ loadTools();
             }
             const batchSize = document.getElementById('batch-size').value;
             const ubatchSize = document.getElementById('ubatch-size').value;
-            const chatTemplate = document.querySelector('input[name="chat-template"]:checked')?.value || '';
+            const chatTemplate = document.querySelector('input[name="chat-template"]:checked')?.value || 'default';
             const compactPct = document.getElementById('compact-pct').value;
             const cpuMoe = document.getElementById('cpu-moe').checked;
             const nCpuMoe = document.getElementById('n-cpu-moe').value;
