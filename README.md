@@ -948,7 +948,7 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 
 **⚡ Gebündelte Embeddings & Handbuch**
 - Embeddings werden gebündelt über Ollama (`/api/embed`, 16 Texte pro Aufruf) berechnet – beim Chat-Import und beim Hinzufügen von Dokumenten zum RAG. Im Test rund 4–5× schneller bei identischen Vektoren. Ältere Ollama-Versionen ohne `/api/embed` fallen automatisch auf Einzelaufrufe zurück; bei Fehlern wird weiterhin abgebrochen statt Nullvektoren zu speichern.
-- Das Handbuch wird nur noch als `Handbuch.md` gepflegt. Die alte HTML-Fassung liegt unverändert in `legacy/` und wird nicht mehr aktualisiert.
+- Das Handbuch wird nur noch als `Handbuch.md` gepflegt. Die alte HTML-Fassung ist entfernt.
 
 **🔒 Zugriffsschutz ohne Login**
 - Neue IP-Freigabeliste (Standard: Localhost + Heimnetz) und Origin-/Host-Prüfung für HTTP und WebSocket (`access_guard.py`); der offene CORS-Zugriff (`*`) wurde entfernt. Optionale Config-Schlüssel: `allowed_ips`, `allowed_hosts`, `allowed_origins`.
@@ -967,10 +967,10 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 
 **🧠 Gemeinsames Gedächtnis & Embeddings**
 - Jarvis-Chat und MCP-Server (llama.cpp-UI) nutzen jetzt **ein** Gedächtnis: Die MCP-Tools `save_/search_/list_/get_/delete_memory` gehen über die Jarvis-API (`/api/memory/*`), `server.py` muss dafür laufen.
-- Neue Collection `memory_v2` mit Cosine-Abstand; `legacy/migrate_memory.py` übernimmt die alten Einträge aus Chat und MCP (neu eingebettet, Duplikate entfernt).
+- Neue Collection `memory_v2` mit Cosine-Abstand; `migrate_memory.py` (mit 3.2 entfernt) übernimmt die alten Einträge aus Chat und MCP (neu eingebettet, Duplikate entfernt).
 - Embeddings: Ollama `nomic-embed-text` ist jetzt Pflicht und wird von `start.sh` mitgestartet. Fällt Ollama aus, gibt es eine Fehlermeldung statt gespeicherter Nullvektoren.
-- RAG-Dokumente und Projekt-Index liegen jetzt in `rag_v2` (Cosine-Abstand). `legacy/migrate_rag.py` hat den alten Bestand neu eingebettet: 761 → 273 Chunks (Nullvektoren behoben, Duplikate und `backup/`-Dateien entfernt). Das Indexieren bricht bei Ollama-Ausfall mit Fehlermeldung ab.
-- Skills liegen jetzt ebenfalls zentral in `skills_v2` (Cosine, 768 Dimensionen) und werden von Chat und MCP über die Jarvis-API (`/api/skills/*`) geteilt. `legacy/migrate_skills.py` hat die beiden alten Bestände zusammengeführt (12 Skills). Behebt zudem einen Dimensionsfehler beim Ausführen selbstgelernter Skills im Chat.
+- RAG-Dokumente und Projekt-Index liegen jetzt in `rag_v2` (Cosine-Abstand). `migrate_rag.py` (mit 3.2 entfernt) hat den alten Bestand neu eingebettet: 761 → 273 Chunks (Nullvektoren behoben, Duplikate und `backup/`-Dateien entfernt). Das Indexieren bricht bei Ollama-Ausfall mit Fehlermeldung ab.
+- Skills liegen jetzt ebenfalls zentral in `skills_v2` (Cosine, 768 Dimensionen) und werden von Chat und MCP über die Jarvis-API (`/api/skills/*`) geteilt. `migrate_skills.py` (mit 3.2 entfernt) hat die beiden alten Bestände zusammengeführt (12 Skills). Behebt zudem einen Dimensionsfehler beim Ausführen selbstgelernter Skills im Chat.
 - Hinweis: Die Skills `hf_hyperframes*` und `hf_gsap` stammen noch aus der entfernten Hyperframes-Anbindung und sind veraltet.
 
 **📏 Context-Guard & Token-Zählung**

@@ -1722,8 +1722,8 @@ class LLMBackend:
         try:
             self.chroma_client = chromadb.PersistentClient(path=self.chroma_path)
             # Try to get existing collection, otherwise create
-            # rag_v2: Cosine-Abstand (statt L2). Die alte "rag_collection" bleibt als Backup
-            # und wird per legacy/migrate_rag.py übernommen.
+            # rag_v2: Cosine-Abstand (statt L2). Die alte "rag_collection" bleibt als Backup.
+            # (übernommen mit dem früheren migrate_rag.py)
             self.collection = self.chroma_client.get_or_create_collection(
                 name="rag_v2", metadata={"hnsw:space": "cosine"})
             self._chroma_initialized = True
@@ -1745,7 +1745,7 @@ class LLMBackend:
             if self.chroma_client is None:
                 return None
             # memory_v2: Cosine-Abstand (statt L2) für nomic-embed-text. Die alte "memory_collection"
-            # bleibt als Backup unangetastet und wird per legacy/migrate_memory.py übernommen.
+            # bleibt als Backup unangetastet (übernommen mit dem früheren migrate_memory.py).
             self._memory_collection = self.chroma_client.get_or_create_collection(
                 name="memory_v2", metadata={"hnsw:space": "cosine"})
             self._memory_initialized = True
@@ -1785,7 +1785,7 @@ class LLMBackend:
                 return None
             try:
                 # skills_v2: nomic-Embeddings (768) + Cosine. Alte "jarvis_skills" bleibt als Backup
-                # und wird per legacy/migrate_skills.py übernommen.
+                # (übernommen mit dem früheren migrate_skills.py)
                 self._skills_collection = self.chroma_client.get_or_create_collection(
                     name="skills_v2", metadata={"hnsw:space": "cosine"})
             except Exception:
