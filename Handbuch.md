@@ -1,4 +1,4 @@
-# 🤖 Jarvis Edition – Benutzerhandbuch V3.1
+# 🤖 Jarvis Edition – Benutzerhandbuch V3.2
 
 ## 📑 Inhaltsverzeichnis
 
@@ -38,7 +38,7 @@
 
 ---
 
-# 🤖 Jarvis Edition – Benutzerhandbuch V3.1
+# 🤖 Jarvis Edition – Benutzerhandbuch V3.2
 
 ## 💡 1. Überblick
 
@@ -779,7 +779,7 @@ Der MCP-Server hat dieselben Sicherheitsmechanismen wie Jarvis:
 💡 **Gut zu wissen:** Der MCP-Server läuft unabhängig vom Chat. Du kannst Jarvis normal weiter nutzen, während andere AI-Apps auf die Tools zugreifen.
 
 ---
-**Jarvis Edition – Benutzerhandbuch V3.1**
+**Jarvis Edition – Benutzerhandbuch V3.2**
 Letzte Aktualisierung: November 2026
 Entwickelt von bagueDev
 Weitere Informationen und Updates: `/home/Dokumente/Jarvis/README.md`

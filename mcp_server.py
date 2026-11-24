@@ -2301,7 +2301,7 @@ def vincent_status() -> str:
             "patch_file", "scan_folder",
             "create_diagram"
         ],
-        "version": "3.1"
+        "version": "3.2"
     }, indent=2)
 
 # ========== TRENDS & INFO TOOLS ==========
