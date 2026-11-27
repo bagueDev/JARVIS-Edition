@@ -205,15 +205,16 @@ Bestimmte Kurzbefehle werden im Chat ohne Modell direkt ausgeführt:
 💡 **Gut zu wissen:** Die Erkennung ist bewusst konservativ: Nur kurze Kommandos (**max. 80 Zeichen**) werden direkt geroutet – normale Sätze laufen wie gewohnt über das Modell. Exakte Tool-Namen (z.B. `list_memory`) werden ebenfalls direkt erkannt.
 
 ### 4.6 Token-Monitoring (`llama.cpp`)
-In der linken Sidebar, unter den Chatverläufen, siehst du die **Token-Boxen**. Diese zeigen Echtzeit-Informationen während der Generierung:
+In der Header-Leiste stehen vier Werte. Die Token-Zahlen und die Geschwindigkeit kommen direkt von llama-server:
 
-| Box | Bedeutung |
+| Anzeige | Bedeutung |
 | :--- | :--- |
-| 🚀 **Speed** | Tokens pro Sekunde. Farbe: 🟢 ≥10/s, 🟡 5-10/s, 🔴 <5/s |
-| 📥 **In** | Input-Tokens (deine Frage + System-Prompt + Kontext) |
-| 📤 **Out** | Output-Tokens (generierte Antwort) |
-| 📊 **Total** | Gesamttokens für diese Anfrage |
+| 📥 **In** | Prompt der letzten Anfrage (Frage, System-Prompt, Verlauf, Tool-Definitionen), also der belegte Context. `(neu 827)` ist der Teil, der neu verarbeitet wurde; der Rest kam aus dem Cache |
+| 📤 **Out** | Erzeugte Tokens des ganzen Auftrags, über alle Tool-Runden (inklusive Denkprozess und Tool-Aufrufe) |
+| 🚀 **Speed** | Schreibgeschwindigkeit in Tokens pro Sekunde, ohne Prompt-Verarbeitung und Tools |
 | ⏱️ **Zeit** | Dauer der aktuellen Anfrage |
+
+Während der Antwort ist Speed eine laufende Messung; am Ende steht der Wert des Servers. Schickt ein Server keine Zahlen, zeigt die Statuszeile `Tokens (geschätzt)`.
 | 🕐 **Gesamt** | Kumulative Zeit aller Anfragen in dieser Session |
 | ✏️ **Modus** | Aktueller Tool-Use-Modus: `edit` (schreiben erlaubt) oder `readonly` |
 

@@ -11,8 +11,10 @@ class FakeResponse:
     status_code = 200
     text = ""
 
-    def __init__(self, calls, text):
+    def __init__(self, calls, text, stats=None, stream_options=None):
         self.calls, self.answer = calls, text
+        # "usage"/"timings" wie von llama-server; None = Server schickt keine Zahlen
+        self.stats, self.stream_options = stats, stream_options or {}
         # eine Runde als Cut([...]) simuliert den Abbruch am Antwortlimit
         self.finish = "length" if isinstance(calls, Cut) else None
 
@@ -30,7 +32,7 @@ class FakeResponse:
         if self.calls:
             message["tool_calls"] = [
                 {"type": "function", "function": {"name": n, "arguments": self._args(a)}} for n, a in self.calls]
-        return {"choices": [{"message": message, "finish_reason": self.finish}]}
+        return {"choices": [{"message": message, "finish_reason": self.finish}], **(self.stats or {})}
 
     def iter_lines(self):
         deltas = [{"tool_calls": [{"index": i, "function": {"name": n, "arguments": self._args(a)}}]}
@@ -41,6 +43,9 @@ class FakeResponse:
             yield b"data: " + json.dumps({"choices": [{"delta": delta}]}).encode()
         if self.finish:
             yield b"data: " + json.dumps({"choices": [{"delta": {}, "finish_reason": self.finish}]}).encode()
+        # llama-server: eigener letzter Block ohne "choices", nur wenn danach gefragt wurde
+        if self.stats and self.stream_options.get("include_usage"):
+            yield b"data: " + json.dumps({"choices": [], **self.stats}).encode()
         yield b"data: [DONE]"
 
 
@@ -49,17 +54,28 @@ class Cut(list):
 
 
 class FakeLLM:
-    """Antwortet der Reihe nach mit den Tool-Aufrufen aus `rounds`, danach mit "Fertig."."""
+    """Antwortet der Reihe nach mit den Tool-Aufrufen aus `rounds`, danach mit "Fertig.".
+
+    `stats` enthält je Anfrage die Zahlen des Servers (siehe `server_stats`)."""
 
     def __init__(self, rounds):
         self.rounds = list(rounds)
         self.requests = []
+        self.stats = []
 
     def post(self, url, payload, *args, **kwargs):
         self.requests.append(json.loads(json.dumps(payload)))
-        if self.rounds:
-            return FakeResponse(self.rounds.pop(0), "")
-        return FakeResponse([], "Fertig.")
+        calls, text = (self.rounds.pop(0), "") if self.rounds else ([], "Fertig.")
+        stats = self.stats.pop(0) if self.stats else None
+        return FakeResponse(calls, text, stats, payload.get("stream_options"))
+
+
+def server_stats(prompt, new, out, ms):
+    """Zahlen einer Anfrage in der Form, die llama-server liefert."""
+    return {"usage": {"prompt_tokens": prompt, "completion_tokens": out, "total_tokens": prompt + out},
+            "timings": {"prompt_n": new, "cache_n": prompt - new, "predicted_n": out, "predicted_ms": ms,
+                        # der echte Server rechnet ohne das erste Token
+                        "predicted_per_second": (out - 1) * 1000 / ms}}
 
 
 def make_backend(tmp_path, monkeypatch, rounds, confirm=False):

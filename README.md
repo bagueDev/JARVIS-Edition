@@ -306,7 +306,10 @@ Während einer Konversation siehst du:
 2. **Progress-Bar** – Fortschrittsbalken mit Token-Count und Speed (t/s)
 3. **Tool-Status** – Gelbe Anzeige "🔧 Lese Datei: ..." wenn Tools ausgeführt werden
 4. **Tool-Use Modal** – Popup-Fenster mit Tool-Details (Echtzeit-Feedback, klickbar zum Schließen)
-5. **Stats-Leiste** – In/Out Tokens, Speed und Zeit in der Header-Leiste
+5. **Stats-Leiste** – In, Out, Speed und Zeit in der Header-Leiste, mit den Zahlen von llama-server:
+   - **In** – Prompt der letzten Anfrage, also der belegte Context. `15835 (neu 827)` heißt: 827 Tokens wurden neu verarbeitet, der Rest kam aus dem Cache
+   - **Out** – erzeugte Tokens des ganzen Auftrags, über alle Tool-Runden
+   - **Speed** – reine Schreibgeschwindigkeit, ohne Prompt-Verarbeitung und Tools
 
 ---
 

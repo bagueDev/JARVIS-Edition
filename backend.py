@@ -423,6 +423,52 @@ def _sync_browser_click(selector: str) -> str:
     return f"❌ {result.get('message', 'Fehler')}"
 
 
+class TokenStats:
+    """Token-Zahlen eines Auftrags über alle Tool-Runden, so wie llama-server sie meldet."""
+
+    def __init__(self):
+        self.input = 0          # Prompt der letzten Anfrage, also der belegte Context
+        self.new = None         # davon neu verarbeitet, der Rest kam aus dem Cache
+        self.output = 0         # erzeugte Tokens aller Anfragen
+        self.estimated = False  # True, wenn der Server keine Zahlen geschickt hat
+        self._timed_tokens = 0
+        self._seconds = 0.0
+
+    def add(self, usage, timings, estimate_input, estimate_output, seconds):
+        """Zählt eine Anfrage. `estimate_input` (Funktion), `estimate_output` und `seconds` sind
+        nur der Ersatz für Server ohne "usage"/"timings"."""
+        usage, timings = usage or {}, timings or {}
+        prompt = usage.get("prompt_tokens")
+        if prompt is None and "prompt_n" in timings and "cache_n" in timings:
+            prompt = timings["prompt_n"] + timings["cache_n"]
+        output = usage.get("completion_tokens", timings.get("predicted_n"))
+        if prompt is None or output is None:
+            self.estimated = True
+        self.input = estimate_input() if prompt is None else prompt
+        self.new = timings.get("prompt_n")
+        output = estimate_output if output is None else output
+        self.output += output
+        if timings.get("predicted_ms") and "predicted_n" in timings:
+            # reine Schreibzeit laut Server, ohne Prompt-Verarbeitung und Tools
+            took = timings["predicted_ms"] / 1000
+            # Rate des Servers übernehmen (er zählt das erste Token nicht mit), nach Zeit gewichtet
+            rate = timings.get("predicted_per_second")
+            self._timed_tokens += rate * took if rate else timings["predicted_n"]
+            self._seconds += took
+        else:
+            self._timed_tokens += output
+            self._seconds += seconds
+
+    @property
+    def speed(self) -> float:
+        return self._timed_tokens / self._seconds if self._seconds > 0 else 0.0
+
+    def text(self) -> str:
+        label = "Tokens (geschätzt)" if self.estimated else "Tokens"
+        new = "" if self.new is None else f" (neu {self.new})"
+        return f"{label}: In:{self.input}{new} Out:{self.output}"
+
+
 class BrokenToolCall(dict):
     """Argumente eines Tool-Aufrufs, der unvollständig ankam. Er wird nie ausgeführt;
     `message` geht stattdessen an das Modell und in den Chat."""
@@ -3560,6 +3606,10 @@ class LLMBackend:
             self._tools_tokens_cache = None
             print(f"--- TOKEN-KALIBRIERUNG: Faktor {self._tok_factor:.2f} (Server {real} vs. lokal {est}) ---")
 
+    def _estimate_prompt(self, messages: list, with_tools: bool) -> int:
+        """Geschätzte Prompt-Größe, falls der Server keine nennt."""
+        return sum(self._msg_tokens(m) for m in messages) + (self._tools_tokens() if with_tools else 0)
+
     def _tools_tokens(self) -> int:
         """Token-Zahl der Tool-Definitionen (werden bei jeder Anfrage mitgesendet)."""
         try:
@@ -3862,10 +3912,11 @@ class LLMBackend:
 
     # --- GENERATOR MIT FIXES ---
     # --- GENERATOR (FIX: Index -2 für User-Frage) ---
-    def _continue_with_tools(self, messages, history, system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, loop_count=0, approvals=None):
+    def _continue_with_tools(self, messages, history, system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, loop_count=0, approvals=None, stats=None):
         """Continue the conversation after tool results have been collected."""
         log_debug(f"_continue_with_tools START loop={loop_count}, msgs={len(messages)}")
         approvals = {} if approvals is None else approvals
+        stats = TokenStats() if stats is None else stats
         
         # Print last messages for debugging
         if messages and len(messages) >= 3:
@@ -3877,6 +3928,7 @@ class LLMBackend:
         # After tool at loop=0, we get loop=1, then STOP and let model respond
         if loop_count >= 25:
             log_debug(f"Tool loop limit reached (25), stopping - respond to user")
+            yield history, f"Abgebrochen: 25 Tool-Runden | {stats.text()}", current_filename, self.pending_download
             return
         if approvals.get("broken", 0) >= self.MAX_BROKEN_CALLS:
             # jeder weitere Versuch dauert lange und scheitert meist wieder
@@ -3884,7 +3936,7 @@ class LLMBackend:
             history[-1]['content'] += (
                 f"\n\n⚠️ Abgebrochen: Der Tool-Aufruf kam {self.MAX_BROKEN_CALLS}-mal unvollständig an. "
                 "Erhöhe „Max Tokens“ in den Einstellungen oder bitte um kleinere Schritte.")
-            yield history, "Abgebrochen: Aufruf unvollständig", current_filename, self.pending_download
+            yield history, f"Abgebrochen: Aufruf unvollständig | {stats.text()}", current_filename, self.pending_download
             return
         
         try:
@@ -3904,7 +3956,9 @@ class LLMBackend:
                 "repeat_penalty": float(rep_pen),
                 "top_p": float(top_p),
                 "top_k": int(top_k) if top_k and top_k > 0 else 0,
-                "tool_choice": "auto"
+                "tool_choice": "auto",
+                # ohne das schickt llama-server beim Streaming keine Token-Zahlen
+                "stream_options": {"include_usage": True}
             }
             
             if model_supports_tools:
@@ -3932,6 +3986,8 @@ class LLMBackend:
             finish_reason = None
             chunk_kinds = {}
             api_usage = None  # Store usage from API if available
+            api_timings = None
+            first_token = None
             reader = resp.iter_lines()
             tool_call_buffer = {}
 
@@ -3951,6 +4007,8 @@ class LLMBackend:
                     finish_reason = choice0.get('finish_reason') or finish_reason
                     if chunk.get('usage'):
                         api_usage = chunk['usage']
+                    if chunk.get('timings'):
+                        api_timings = chunk['timings']
                     for _k, _v in delta.items():
                         if _v:
                             chunk_kinds[_k] = chunk_kinds.get(_k, 0) + 1
@@ -3959,12 +4017,14 @@ class LLMBackend:
                         # Denk-Tokens nicht verwerfen (sonst bleibt die Anzeige bei Reasoning-Modellen leer)
                         partial_reasoning += reasoning_piece
                         token_count += 1
-                        tps = token_count / max(time.time() - start_time, 0.001)
+                        first_token = first_token or time.time()
+                        tps = (token_count - 1) / max(time.time() - first_token, 0.001)
                         yield history, f"Denke nach... ({tps:.1f} t/s)", current_filename, self.pending_download
                     content = delta.get('content')
                     if content:
                         token_count += 1
-                        tps = token_count / max(time.time() - start_time, 0.001)
+                        first_token = first_token or time.time()
+                        tps = (token_count - 1) / max(time.time() - first_token, 0.001)
                         text_tc, cleaned = self._extract_tool_calls(content)
                         if text_tc:
                             partial_text += cleaned
@@ -3997,8 +4057,11 @@ class LLMBackend:
                             # Store raw args, validate JSON later when complete
                 except json.JSONDecodeError:
                     pass
-                    
-                tps = token_count / max(time.time() - start_time, 0.001)
+
+            estimate_out = self._count_tokens(
+                partial_reasoning + partial_text + "".join(t["arguments"] for t in tool_call_buffer.values()))
+            stats.add(api_usage, api_timings, lambda: self._estimate_prompt(messages, model_supports_tools),
+                      estimate_out, time.time() - (first_token or time.time()))
             native_tc = self._parse_native_calls(tool_call_buffer, finish_reason, max_tok)
             text_tc, cleaned = self._extract_tool_calls(partial_text)
             all_tc = native_tc + text_tc
@@ -4043,7 +4106,7 @@ class LLMBackend:
                     yield history, f"✅ {tool_name} abgeschlossen", current_filename, self.pending_download
                 
                 # Simple MCP-style: After tool-execution, continue once (loop_count+1)
-                for item in self._continue_with_tools(messages, history, system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, loop_count + 1, approvals):
+                for item in self._continue_with_tools(messages, history, system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, loop_count + 1, approvals, stats):
                     yield item
                 return
 
@@ -4060,20 +4123,9 @@ class LLMBackend:
                     note += " - nur der Denkprozess ist vorhanden"
                 history[-1]['content'] += f"\n\n{note}. Bitte die Frage noch einmal senden."
 
-            # Use API usage if available, otherwise fall back to estimated
-            if api_usage:
-                api_prompt = api_usage.get('prompt_tokens', 0)
-                api_completion = api_usage.get('completion_tokens', 0)
-                api_total = api_usage.get('total_tokens', 0)
-                in_tokens = api_prompt if api_prompt else self.session_input_tokens
-                out_tokens = api_completion if api_completion else token_count
-                total_tokens = api_total if api_total else in_tokens + out_tokens
-                token_info = f"API: In:{in_tokens} Out:{out_tokens} Total:{total_tokens}"
-            else:
-                token_info = f"Tokens: In:{self.session_input_tokens} Out:{self.session_output_tokens} Total:{self.session_input_tokens+self.session_output_tokens}"
-            
-            self.session_output_tokens = token_count
-            self.total_output_tokens += token_count
+            self.session_input_tokens = stats.input
+            self.session_output_tokens = stats.output
+            self.total_output_tokens += stats.output
             elapsed = time.time() - self.chat_start_time
             self.total_session_time += elapsed
             self._save_persisted_settings()  # Save session time
@@ -4084,7 +4136,7 @@ class LLMBackend:
                 total_time_str = f"{mins}:{secs:02d}"
             else:
                 total_time_str = f"{int(self.total_session_time)}s"
-            base_status = f"Fertig ({tps:.1f} t/s) | {token_info} | Zeit: {elapsed:.1f}s | Gesamt: {total_time_str} | Modus: {self.tool_mode}"
+            base_status = f"Fertig ({stats.speed:.1f} t/s) | {stats.text()} | Zeit: {elapsed:.1f}s | Gesamt: {total_time_str} | Modus: {self.tool_mode}"
             
             print(f"--- DEBUG _continue_with_tools: DONE, yielding final status")
             yield history, base_status, current_filename, self.pending_download
@@ -4106,6 +4158,7 @@ class LLMBackend:
     def generate_chat(self, history, system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, image_path=None, speak_active=False, search_active=False, compact_pct=0.0, context_size=0, rag_active=False):
         tool_loop_count = 0  # Track tool loop iterations        
         approvals = {}  # im Chat erteilte Erlaubnisse, gelten nur für diesen Auftrag
+        stats = TokenStats()
         if self.current_model is None and not self.llama_server_url:
             history[-1]['content'] = "⚠️ Bitte lade zuerst ein Modell oder starte llama-server."
             yield history, "Fehler: Kein Modell", current_filename, None
@@ -4286,7 +4339,6 @@ class LLMBackend:
         # 4. Generierung via llama-server (HTTP)
         start_time = time.time()
         self.chat_start_time = start_time
-        token_count = 0
 
         try:
             url = f"{self.llama_server_url}/v1/chat/completions"
@@ -4318,10 +4370,10 @@ class LLMBackend:
             partial_text = ""
             partial_reasoning = ""
             tool_call_buffer = {}
-            api_usage = None
             finish_reason = None
             
             log_debug(f"About to send request to {url}")
+            sent = time.time()
             try:
                 resp = self._post_chat(url, payload, messages, max_tok, stream=False, with_tools=model_supports_tools)
             except requests.exceptions.RequestException as e:
@@ -4341,8 +4393,13 @@ class LLMBackend:
             chunk = resp.json()
             
             # Extract usage info if available
-            if 'usage' in chunk:
-                api_usage = chunk['usage']
+            api_usage = chunk.get('usage')
+            answer = (chunk.get('choices') or [{}])[0].get('message', {})
+            estimate_out = self._count_tokens("".join(
+                str(answer.get(k) or "") for k in ("content", "reasoning_content", "tool_calls")))
+            stats.add(api_usage, chunk.get('timings'),
+                      lambda: self._estimate_prompt(messages, model_supports_tools),
+                      estimate_out, time.time() - sent)
             
             if 'choices' in chunk and len(chunk['choices']) > 0:
                 message = chunk['choices'][0].get('message', {})
@@ -4354,7 +4411,6 @@ class LLMBackend:
                 
                 if content:
                     partial_text = content
-                    token_count = len(content.split())  # rough estimate
                 if reasoning:
                     partial_reasoning = reasoning
                 
@@ -4365,9 +4421,8 @@ class LLMBackend:
                     self._ensure_assistant_msg(history)
                     history[-1]['content'] = cleaned_content or partial_reasoning
                 
-                tps = 10.0  # estimate
                 elapsed = time.time() - start_time
-                status_msg = f"Generiere... ({tps:.1f} t/s) | Tokens: In:{self.session_input_tokens} Out:{token_count} Total:{self.session_input_tokens+token_count} | Zeit: {elapsed:.1f}s | Modus: {self.tool_mode}"
+                status_msg = f"Generiere... ({stats.speed:.1f} t/s) | {stats.text()} | Zeit: {elapsed:.1f}s | Modus: {self.tool_mode}"
                 yield history, status_msg, current_filename, self.pending_download
                 
                 # Extract tool calls from message
@@ -4387,7 +4442,6 @@ class LLMBackend:
             
             log_debug(f"Response parsed. tool_call_buffer={tool_call_buffer}")
 
-            tps = token_count / (time.time() - start_time)
             log_debug(f"TOOL_CALL_BUFFER: {tool_call_buffer}")
             native_tool_calls = self._parse_native_calls(tool_call_buffer, finish_reason, max_tok)
 
@@ -4466,7 +4520,7 @@ class LLMBackend:
                     yield history, f"✅ {tool_name} abgeschlossen", current_filename, self.pending_download
 
                 # auch nach Fehlern weiter, damit das Modell sich korrigieren kann (Obergrenze dort)
-                continuation = self._continue_with_tools(messages, history, final_system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, tool_loop_count + 1, approvals)
+                continuation = self._continue_with_tools(messages, history, final_system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, tool_loop_count + 1, approvals, stats)
                 for item in continuation:
                     yield item
                 return
@@ -4477,20 +4531,9 @@ class LLMBackend:
                 final_text = final_text.strip() + f"\n\n<details>\n<summary>🧠 Denkprozess (klicken zum Öffnen)</summary>\n\n{partial_reasoning.strip()}\n\n</details>"
                 partial_text = final_text
             
-            # Use API usage if available, otherwise fall back to estimated
-            if api_usage:
-                api_prompt = api_usage.get('prompt_tokens', 0)
-                api_completion = api_usage.get('completion_tokens', 0)
-                api_total = api_usage.get('total_tokens', 0)
-                in_tokens = api_prompt if api_prompt else self.session_input_tokens
-                out_tokens = api_completion if api_completion else token_count
-                total_tokens = api_total if api_total else in_tokens + out_tokens
-                token_info = f"API: In:{in_tokens} Out:{out_tokens} Total:{total_tokens}"
-            else:
-                token_info = f"Tokens: In:{self.session_input_tokens} Out:{self.session_output_tokens} Total:{self.session_input_tokens+self.session_output_tokens}"
-            
-            self.session_output_tokens = token_count
-            self.total_output_tokens += token_count
+            self.session_input_tokens = stats.input
+            self.session_output_tokens = stats.output
+            self.total_output_tokens += stats.output
             
             # Prepare final status message with timing
             elapsed = time.time() - self.chat_start_time
@@ -4503,7 +4546,7 @@ class LLMBackend:
                 total_time_str = f"{mins}:{secs:02d}"
             else:
                 total_time_str = f"{int(self.total_session_time)}s"
-            base_status = f"Fertig ({tps:.1f} t/s) | {token_info} | Zeit: {elapsed:.1f}s | Gesamt: {total_time_str} | Modus: {self.tool_mode}"
+            base_status = f"Fertig ({stats.speed:.1f} t/s) | {stats.text()} | Zeit: {elapsed:.1f}s | Gesamt: {total_time_str} | Modus: {self.tool_mode}"
             if speak_active:
                 # Speak only the original generated text (without tool results) to avoid speaking tool JSON
                 yield history, f"{base_status} - Lese vor... 🔊", current_filename, self.pending_download

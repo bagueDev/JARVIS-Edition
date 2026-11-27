@@ -55,6 +55,7 @@ def test_launch_uses_chosen_template(tmp_path, monkeypatch):
     import requests
     from fastapi.testclient import TestClient
     import server
+    monkeypatch.chdir(tmp_path)      # der Start-Endpunkt schreibt llama_server.log in den aktuellen Ordner
     (tmp_path / "glm.gguf").write_bytes(b"x")
     cfg = {"chat_template": "qwen"}
     monkeypatch.setattr(server, "load_config", lambda: dict(cfg))
@@ -85,6 +86,7 @@ def _launch_env(tmp_path, monkeypatch, cfg, running_model=None, running_cmd=None
     import requests
     from fastapi.testclient import TestClient
     import server
+    monkeypatch.chdir(tmp_path)      # sonst wird die echte llama_server.log geleert
     for name in ("glm.gguf", "Qwen3-8B.gguf"):
         (tmp_path / name).write_bytes(b"x")
     monkeypatch.setattr(server, "load_config", lambda: dict(cfg))

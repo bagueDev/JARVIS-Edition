@@ -291,9 +291,9 @@
                                 <input type="checkbox" id="tts-toggle" class="w-4 h-4">
                                 <i class="fas fa-volume-up"></i>
                             </label>
-                            <div>In: <span id="stat-in" class="text-gray-200">0</span></div>
-                            <div>Out: <span id="stat-out" class="text-gray-200">0</span></div>
-                            <div>Speed: <span id="stat-speed" class="text-gray-200">0/s</span></div>
+                            <div title="Prompt der letzten Anfrage (belegter Context). „neu“ musste verarbeitet werden, der Rest kam aus dem Cache.">In: <span id="stat-in" class="text-gray-200">0</span></div>
+                            <div title="Erzeugte Tokens des ganzen Auftrags, über alle Tool-Runden.">Out: <span id="stat-out" class="text-gray-200">0</span></div>
+                            <div title="Schreibgeschwindigkeit des Modells, ohne Prompt-Verarbeitung und Tools.">Speed: <span id="stat-speed" class="text-gray-200">0/s</span></div>
                             <div>Zeit: <span id="stat-time" class="text-gray-200">0s</span></div>
                         </div>
                     </div>
@@ -4436,9 +4436,10 @@ loadTools();
         function parseStatus(status) {
             if (!status) return;
             const inM = status.match(/In:(\d+)/);
+            const newM = status.match(/In:\d+ \(neu (\d+)\)/);
             const outM = status.match(/Out:(\d+)/);
             const spM = status.match(/\((\d+\.?\d*)\s*t\/s\)/);
-            if (inM) document.getElementById('stat-in').textContent = inM[1];
+            if (inM) document.getElementById('stat-in').textContent = inM[1] + (newM ? ` (neu ${newM[1]})` : '');
             if (outM) document.getElementById('stat-out').textContent = outM[1];
             if (spM) document.getElementById('stat-speed').textContent = spM[1] + '/s';
         }
@@ -4446,7 +4447,8 @@ loadTools();
         function parseProgressStatus(status) {
             if (!status) return;
             const maxTok = parseInt(document.getElementById('param-max').value) || 2048;
-            const outM = status.match(/Out:(\d+)/);
+            // Der Balken vergleicht eine Antwort mit "Max Tokens"; "Out" am Ende ist die Summe aller Runden
+            const outM = status.startsWith('Generiere') && status.match(/Out:(\d+)/);
             const tpsM = status.match(/\((\d+\.?\d*)\s*t\/s\)/);
             
             if (outM) {
