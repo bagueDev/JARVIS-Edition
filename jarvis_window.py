@@ -1,9 +1,10 @@
 #!/usr/bin/python3
 """Öffnet Jarvis in einem eigenen App-Fenster (ohne Adressleiste).
 
-Nutzt GTK3 + WebKit2GTK aus dem System (Ubuntu: python3-gi, gir1.2-webkit2-4.0), also keine
-zusätzlichen pip-Pakete. Bewusst mit dem System-Python starten (/usr/bin/python3), nicht mit
-der .venv. Aufruf: /usr/bin/python3 jarvis_window.py [URL]
+Nutzt GTK3 + WebKit2GTK aus dem System (Ubuntu: python3-gi und gir1.2-webkit2-4.1, ersatzweise
+4.0), also keine zusätzlichen pip-Pakete. Bewusst mit dem System-Python starten
+(/usr/bin/python3), nicht mit der .venv. Aufruf: /usr/bin/python3 jarvis_window.py [URL]
+Mit --check wird nur geprüft, ob die Pakete vorhanden sind (Exit-Code 0).
 
 Mikrofon: wird nur der Jarvis-Seite für die Spracheingabe erlaubt.
 
@@ -19,7 +20,16 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
-gi.require_version("WebKit2", "4.0")
+# Neuere Systeme (z. B. Ubuntu 24.04) haben nur noch 4.1, ältere oft nur 4.0; die API ist gleich
+WEBKIT_VERSIONS = ("4.1", "4.0")
+for _version in WEBKIT_VERSIONS:
+    try:
+        gi.require_version("WebKit2", _version)
+        break
+    except ValueError:
+        pass
+else:
+    sys.exit("WebKit2GTK fehlt: gir1.2-webkit2-4.1 (oder 4.0) installieren.")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, WebKit2  # noqa: E402
 
 # Fenster-Klasse = Name der .desktop-Datei, damit Dock/Taskleiste das Fenster dem Starter zuordnen
@@ -157,5 +167,5 @@ def main():
     Gtk.main()
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[1:] != ["--check"]:
     main()

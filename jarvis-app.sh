@@ -26,7 +26,7 @@ if ! alive; then
 fi
 
 # Eigenes Fenster (GTK/WebKit des Systems); ohne das: normaler Browser (dann bleibt der Server an)
-if /usr/bin/python3 -c 'import gi; gi.require_version("WebKit2","4.0")' 2>/dev/null; then
+if /usr/bin/python3 jarvis_window.py --check 2>/dev/null; then
     /usr/bin/python3 jarvis_window.py "$URL"
 else
     xdg-open "$URL"

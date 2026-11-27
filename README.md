@@ -77,6 +77,8 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_ser
 | **Ein GGUF-Modell** | z. B. Qwen3 9B Q5_K_M oder Gemma 4 26B |
 | **Ollama** | Embedding-Modell `nomic-embed-text` für RAG |
 
+> **Python-Version und Ubuntu 26.04:** Getestet ist Jarvis mit Python 3.10 unter Ubuntu 22.04. Mit Python 3.14 (Standard in Ubuntu 26.04) scheitert derzeit `pip install -r requirements.txt`; ein möglicher, noch nicht getesteter Ausweg ist eine Umgebung mit Python 3.12, z. B. mit [uv](https://docs.astral.sh/uv/): `uv venv --seed --python 3.12 .venv` (ersetzt den ersten Befehl in Schritt 2). Unter Ubuntu 26.04 schlägt außerdem Schritt 4 fehl, weil Playwright den Browser dort erst ab Version 1.61 installiert; Video-Tool und Browser-Funktionen stehen dann nicht zur Verfügung.
+
 ### Schritte
 
 ```bash
@@ -179,7 +181,7 @@ Das Skript startet Ollama (Embeddings) + Web-UI. Der MCP-Server und das Modell w
 ./jarvis-app.sh           # oder direkt starten
 ```
 
-Der Starter startet den Server (falls er noch nicht läuft), wartet bis er bereit ist und öffnet Jarvis in einem eigenen Fenster ohne Adressleiste und mit dem Jarvis-Icon. Das Fenster nutzt GTK3 + WebKit2GTK des Systems (Ubuntu: `python3-gi`, `gir1.2-webkit2-4.0`), es sind keine pip-Pakete nötig; ohne diese Pakete öffnet sich stattdessen der Standardbrowser. Externe Links werden im Standardbrowser geöffnet. Für die [Spracheingabe](#spracheingabe-whisper) gibt das Fenster der Jarvis-Seite das Mikrofon frei. **Textgröße (z. B. bei 4K):** `Strg` + `+`/`−` oder `Strg` + Mausrad vergrößert und verkleinert die ganze Oberfläche (50–250 %), `Strg` + `0` setzt auf 100 % zurück; die App merkt sich den Wert. Schließt du das Fenster, beendet die App den Server samt Modell (`llama-server`) und einem im UI gestarteten MCP-Server – aber nur, wenn sie ihn selbst gestartet hat. Lief Jarvis schon vorher (z. B. per `./start.sh`), bleibt es unangetastet. Zeigt die Taskleiste statt des Jarvis-Icons ein allgemeines Symbol, `./install_launcher.sh` einfach erneut ausführen (es legt das Icon auch ins Icon-Theme des Benutzers). Entfernen: `./install_launcher.sh --remove`.
+Der Starter startet den Server (falls er noch nicht läuft), wartet bis er bereit ist und öffnet Jarvis in einem eigenen Fenster ohne Adressleiste und mit dem Jarvis-Icon. Das Fenster nutzt GTK3 + WebKit2GTK des Systems (Ubuntu: `python3-gi` und `gir1.2-webkit2-4.1`, auf älteren Systemen genügt `gir1.2-webkit2-4.0`), es sind keine pip-Pakete nötig; ohne diese Pakete öffnet sich stattdessen der Standardbrowser. Externe Links werden im Standardbrowser geöffnet. Für die [Spracheingabe](#spracheingabe-whisper) gibt das Fenster der Jarvis-Seite das Mikrofon frei. **Textgröße (z. B. bei 4K):** `Strg` + `+`/`−` oder `Strg` + Mausrad vergrößert und verkleinert die ganze Oberfläche (50–250 %), `Strg` + `0` setzt auf 100 % zurück; die App merkt sich den Wert. Schließt du das Fenster, beendet die App den Server samt Modell (`llama-server`) und einem im UI gestarteten MCP-Server – aber nur, wenn sie ihn selbst gestartet hat. Lief Jarvis schon vorher (z. B. per `./start.sh`), bleibt es unangetastet. Zeigt die Taskleiste statt des Jarvis-Icons ein allgemeines Symbol, `./install_launcher.sh` einfach erneut ausführen (es legt das Icon auch ins Icon-Theme des Benutzers). Entfernen: `./install_launcher.sh --remove`.
 
 ### Manuell: Custom UI
 
