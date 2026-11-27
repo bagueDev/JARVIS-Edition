@@ -5,9 +5,6 @@
 
 cd "$(dirname "$(readlink -f "$0")")"
 
-# Hinweis: Der MCP-Server wird hier bewusst NICHT gestartet. Er wird bei Bedarf im Jarvis-UI
-# gestartet (Tab MCP -> Starten), z. B. für die llama.cpp WebUI.
-
 # Ollama starten (liefert die Embeddings für RAG/Gedächtnis: nomic-embed-text)
 echo "🧠 Starte Ollama (Embeddings)..."
 if ! command -v ollama >/dev/null 2>&1; then

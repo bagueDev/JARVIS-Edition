@@ -193,7 +193,7 @@ SYSTEM_PRESETS = {
     "Bild-Analyst": "Beschreibe das Bild detailliert auf Deutsch. Erwaehne Farben, Objekte und Texte.",
     "Python Coder": "Du bist ein Experte fuer Python-Programmierung.",
     "Kurz & Knapp": "Fasse dich extrem kurz.",
-    "Einfach (MCP-Style)": (
+    "Einfach": (
         "Du bist ein hilfreicher Assistent. Antworte auf Deutsch.\n\n"
         "Tool-Nutzung:\n"
         "- Wenn du Dateien lesen/schreiben musst, nutze die verfügbaren Tools\n"
@@ -205,7 +205,7 @@ SYSTEM_PRESETS = {
     ),
 }
 
-# ========== BROWSER-SUBPROZESS (geteilt mit MCP-VINCENT) ==========
+# ========== BROWSER-SUBPROZESS ==========
 import threading
 import socket
 import ipaddress
@@ -2429,7 +2429,7 @@ class LLMBackend:
         except Exception as e:
             return f"❌ Fehler beim Auflisten: {e}"
 
-    # ---- Strukturierte Memory-API (von server.py /api/memory/* und dem MCP-Server genutzt) ----
+    # ---- Strukturierte Suche (von /api/memory/search genutzt) ----
     def memory_query(self, query: str, limit: int = 5) -> list:
         collection = self._init_memory()
         if collection is None:
@@ -2444,33 +2444,7 @@ class LLMBackend:
         return [{"id": i, "text": d, "meta": m or {}, "distance": dist}
                 for i, d, m, dist in zip(ids, docs, metas, dists)]
 
-    def memory_list(self, limit: int = 50) -> list:
-        collection = self._init_memory()
-        if collection is None:
-            raise RuntimeError("Memory-Kollektion nicht verfügbar.")
-        res = collection.get(include=["documents", "metadatas"], limit=max(1, min(int(limit), 1000)))
-        return [{"id": i, "text": d, "meta": m or {}}
-                for i, d, m in zip(res.get("ids", []), res.get("documents", []), res.get("metadatas", []))]
-
-    def memory_get(self, memory_id: str):
-        collection = self._init_memory()
-        if collection is None:
-            raise RuntimeError("Memory-Kollektion nicht verfügbar.")
-        res = collection.get(ids=[memory_id], include=["documents", "metadatas"])
-        if not res.get("ids"):
-            return None
-        return {"id": res["ids"][0], "text": res["documents"][0], "meta": (res["metadatas"][0] or {})}
-
-    def memory_delete(self, memory_id: str) -> bool:
-        collection = self._init_memory()
-        if collection is None:
-            raise RuntimeError("Memory-Kollektion nicht verfügbar.")
-        if not collection.get(ids=[memory_id]).get("ids"):
-            return False
-        collection.delete(ids=[memory_id])
-        return True
-
-    # ---- Skills-API (von server.py /api/skills/* und dem MCP-Server genutzt) ----
+    # ---- Skill-Speicher ----
     @staticmethod
     def _skill_embed_text(document: str, meta: dict) -> str:
         """Text, der für das Skill-Embedding genutzt wird: Beschreibung + Keywords + Tool."""
@@ -2494,13 +2468,6 @@ class LLMBackend:
         col.upsert(ids=ids, embeddings=embs, documents=documents,
                    metadatas=[m or {"_": ""} for m in metadatas])
 
-    def skills_get(self, ids: list = None) -> dict:
-        col = self._init_skills()
-        if col is None:
-            raise RuntimeError("Skills-Kollektion nicht verfügbar.")
-        r = col.get(ids=ids, include=["documents", "metadatas"]) if ids else col.get(include=["documents", "metadatas"])
-        return {"ids": r.get("ids", []), "documents": r.get("documents", []), "metadatas": r.get("metadatas", [])}
-
     def skills_query(self, text: str, n_results: int = 1) -> list:
         col = self._init_skills()
         if col is None:
@@ -2509,12 +2476,6 @@ class LLMBackend:
                       include=["documents", "metadatas", "distances"])
         return [{"id": i, "document": d, "meta": m or {}, "distance": x}
                 for i, d, m, x in zip(r["ids"][0], r["documents"][0], r["metadatas"][0], r["distances"][0])]
-
-    def skills_delete(self, ids: list):
-        col = self._init_skills()
-        if col is None:
-            raise RuntimeError("Skills-Kollektion nicht verfügbar.")
-        col.delete(ids=ids)
 
     def warmup_rag(self) -> str:
         """Pre-load all ChromaDB data into RAM for faster queries."""
@@ -4105,7 +4066,7 @@ class LLMBackend:
                     print(f"--- DEBUG TOOL RESULT: {tool_name} = {result[:100]}...")
                     yield history, f"✅ {tool_name} abgeschlossen", current_filename, self.pending_download
                 
-                # Simple MCP-style: After tool-execution, continue once (loop_count+1)
+                # After tool-execution, continue once (loop_count+1)
                 for item in self._continue_with_tools(messages, history, system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, loop_count + 1, approvals, stats):
                     yield item
                 return

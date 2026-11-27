@@ -40,7 +40,7 @@ fi
 PID=$(ss -tlnp "sport = :7860" 2>/dev/null | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)
 if [ -n "$PID" ] && tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null | grep -q 'server.py' \
    && [ "$(readlink -f "/proc/$PID/cwd")" = "$HERE" ]; then
-    kill "$PID"                       # Server stoppt beim Beenden auch llama-server und MCP
+    kill "$PID"                       # Server stoppt beim Beenden auch llama-server
     for i in $(seq 1 20); do
         kill -0 "$PID" 2>/dev/null || break
         sleep 1

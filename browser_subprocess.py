@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Subprocess-based browser for Jarvis MCP server."""
+"""Subprocess-based browser für die Browser-Tools von Jarvis."""
 import sys
 import os
 

@@ -1,4 +1,4 @@
-"""Gemeinsame Schutzschicht für run_python (Chat in backend.py und MCP in mcp_server.py).
+"""Gemeinsame Schutzschicht für run_python (Chat in backend.py).
 
 Die Grenze ist die Sandbox (bubblewrap und ein seccomp-Filter, nur Linux): Der Code sieht vom
 Rechner nur das System und die Python-Pakete (nur lesbar), kann keine Dateien anlegen oder ändern,

@@ -39,7 +39,6 @@ A fully local, privacy-first AI assistant that combines the power of large langu
 - **Backend**: FastAPI + Python, modular design
 - **LLM Layer**: llama.cpp with NVIDIA CUDA GPU acceleration
 - **Memory**: ChromaDB for vector storage
-- **MCP**: Model Context Protocol for extensibility
 
 ### 5. **Multi-Model Support**
 - Works with Qwen, Gemma, Llama, and more
@@ -57,7 +56,7 @@ A fully local, privacy-first AI assistant that combines the power of large langu
 │   ┌──────────┬──────────┬──────────┬──────────┐                 │
 │   │  Chat    │ Memory   │ Verlauf  │ RAG      │                 │
 │   ├──────────┼──────────┼──────────┼──────────┤                 │
-│   │  MCP     │ Setup    │ Tools    │ Settings │                 │
+│   │ Overview │ Setup    │ Tools    │ Settings │                 │
 │   └──────────┴──────────┴──────────┴──────────┘                 │
 └───────────────────────────┬─────────────────────────────────────┘
                             │ WebSocket + REST
@@ -65,28 +64,28 @@ A fully local, privacy-first AI assistant that combines the power of large langu
 ┌─────────────────────────────────────────────────────────────────┐
 │                    SERVER.PY (FastAPI)                          │
 │   ┌─────────────┐  ┌─────────────┐  ┌─────────────┐           │
-│   │ Chat Handler │  │ MCP Manager │  │ API Routes  │           │
-│   │ (Streaming)  │  │ (Port 8000) │  │ (REST)      │           │
+│   │ Chat Handler │  │ LLM Manager │  │ API Routes  │           │
+│   │ (Streaming)  │  │ (Port 8080) │  │ (REST)      │           │
 │   └─────────────┘  └─────────────┘  └─────────────┘           │
 └───────────────────────────┬─────────────────────────────────────┘
                             │
-        ┌───────────────────┼───────────────────┐
-        ▼                   ▼                   ▼
-┌───────────────┐   ┌───────────────┐   ┌───────────────┐
-│ BACKEND.PY    │   │  LLAMA.SERVER │   │ MCP_SERVER.PY │
-│               │   │  (Port 8080) │   │  (Port 8000) │
-│ • Tool Use    │   │               │   │               │
-│ • RAG         │   │ • LLM Model   │   │ • 64 Tools   │
-│ • Memory      │   │ • Streaming   │   │ • File Ops    │
-│ • Chat Logic  │   │ • GPU Accel   │   │ • Web Search  │
-└───────────────┘   └───────────────┘   └───────────────┘
-        │                   │                   │
-        ▼                   ▼                   ▼
-┌───────────────┐   ┌───────────────┐   ┌───────────────┐
-│   ChromaDB    │   │   GPU (NVIDIA)   │   │ External      │
-│   Memory + RAG │   │   CUDA        │   │ MCP Servers   │
-│   (Local)      │   │               │   │ (Context7,etc)│
-└───────────────┘   └───────────────┘   └───────────────┘
+        ┌───────────────────┤
+        ▼                   ▼
+┌───────────────┐   ┌───────────────┐
+│ BACKEND.PY    │   │  LLAMA.SERVER │
+│               │   │  (Port 8080)  │
+│ • Tool Use    │   │               │
+│ • RAG         │   │ • LLM Model   │
+│ • Memory      │   │ • Streaming   │
+│ • Chat Logic  │   │ • GPU Accel   │
+└───────────────┘   └───────────────┘
+        │                   │
+        ▼                   ▼
+┌───────────────┐   ┌───────────────┐
+│   ChromaDB    │   │ GPU (NVIDIA)  │
+│  Memory + RAG │   │   CUDA        │
+│   (Local)     │   │               │
+└───────────────┘   └───────────────┘
 ```
 
 ### Data Flow
@@ -251,7 +250,6 @@ User Input
 | UI | ✅ Modern, responsive | ⚠️ Often basic |
 | Memory | ✅ Persistent, semantic | ⚠️ Session only |
 | Tool-Use | ✅ 71 integrated tools | ⚠️ Varies |
-| MCP Support | ✅ Own MCP server (64 tools) | ⚠️ Varies |
 | Streaming | ✅ Real-time feedback | ⚠️ Block-based |
 
 ---
@@ -272,7 +270,7 @@ python3 server.py
 http://localhost:7860
 ```
 
-Then load a model in the **Setup** tab. The MCP server can be started in the **MCP** tab.
+Then load a model in the **Setup** tab.
 
 ### Requirements
 - Python 3.10+
@@ -287,7 +285,7 @@ Then load a model in the **Setup** tab. The MCP server can be started in the **M
 
 | Metric | Value |
 |--------|-------|
-| **Tools Available** | 71 (64 via MCP) |
+| **Tools Available** | 71 |
 | **Lines of Code** | ~8000 (backend.py) |
 | **Memory Type** | ChromaDB Vector Store |
 | **UI Framework** | Tailwind CSS + Vanilla JS |
@@ -343,10 +341,10 @@ def save_memory(self, fact, importance):
 **Jarvis is not just an AI assistant.**
 
 It's a proof-of-concept that local AI can be:
-- **Powerful** - 71 chat tools (backend) + 64 MCP tools, RAG, memory
+- **Powerful** - 71 chat tools, RAG, memory
 - **Private** - Model and data stay local
 - **Aware** - Remembers and understands your context
-- **Extensible** - MCP for external tools
+- **Extensible** - Add your own tools in the backend
 - **Transparent** - You see everything
 
 The goal is an AI that feels like having a knowledgeable colleague who:
@@ -370,11 +368,8 @@ def my_custom_tool(self, arg1, arg2):
     return result
 ```
 
-### Connect External MCP Servers
-```python
-# MCP tab in the UI stores the link; connect it in the llama.cpp web UI
-URL: https://mcp.context7.com/mcp
-```
+### MCP
+Jarvis ships no MCP server. For MCP use the separate project [V.I.N.C.E.N.T.](https://github.com/bagueDev/V.I.N.CENT).
 
 ### Add New Models
 ```bash
@@ -395,7 +390,6 @@ Built with ❤️ by **bagueDev** - [github.com/bagueDev](https://github.com/bag
 | **llama.cpp** | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | LLM inference engine with GPU support |
 | **ChromaDB** | [github.com/chroma-core/chroma](https://github.com/chroma-core/chroma) | Vector database for memory & RAG |
 | **FastAPI** | [fastapi.tiangolo.com](https://fastapi.tiangolo.com) | Web framework |
-| **MCP SDK** | [github.com/modelcontextprotocol/sdk](https://github.com/modelcontextprotocol/sdk) | Model Context Protocol |
 | **Tailwind CSS** | [tailwindcss.com](https://tailwindcss.com) | UI styling |
 
 ### External Services

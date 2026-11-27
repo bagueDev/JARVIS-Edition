@@ -259,8 +259,8 @@
                 <button onclick="switchTab('settings')" class="tab-btn px-3 py-3 text-xs md:text-sm font-medium hover:text-blue-400 transition whitespace-nowrap" data-tab="settings">
                     <i class="fas fa-sliders-h mr-1 md:mr-2"></i><span class="hidden md:inline">Settings</span>
                 </button>
-                <button onclick="switchTab('mcp')" class="tab-btn px-3 py-3 text-xs md:text-sm font-medium hover:text-purple-400 transition whitespace-nowrap" data-tab="mcp">
-                    <i class="fas fa-plug mr-1 md:mr-2"></i><span class="hidden md:inline">MCP</span>
+                <button onclick="switchTab('overview')" class="tab-btn px-3 py-3 text-xs md:text-sm font-medium hover:text-purple-400 transition whitespace-nowrap" data-tab="overview" title="Tool-Übersicht">
+                    <i class="fas fa-toolbox mr-1 md:mr-2"></i><span class="hidden md:inline">Tool-Übersicht</span>
                 </button>
                 <button onclick="switchTab('about')" class="tab-btn px-3 py-3 text-xs md:text-sm font-medium hover:text-cyan-400 transition whitespace-nowrap" data-tab="about">
                     <i class="fas fa-info-circle mr-1 md:mr-2"></i><span class="hidden md:inline">About</span>
@@ -841,7 +841,7 @@
                                 <label class="block text-sm text-gray-400 mb-2">Modus</label>
                                 <div class="flex space-x-4">
                                     <label class="flex items-center cursor-pointer">
-                                        <input type="radio" name="tool-mode" value="read" class="mr-2">
+                                        <input type="radio" name="tool-mode" value="read_only" class="mr-2">
                                         <i class="fas fa-eye mr-1 text-blue-400"></i>Read Only
                                     </label>
                                     <label class="flex items-center cursor-pointer">
@@ -1195,7 +1195,7 @@
                                 <input type="checkbox" id="confirm-tools" class="w-4 h-4" onchange="saveConfirmSetting(this)">
                                 Jarvis fragt, bevor es Dateien ändert, löscht oder etwas ausführt
                             </label>
-                            <p class="text-xs text-gray-500 mt-3">Im Chat erscheinen dann <b>Ausführen</b> und <b>Ablehnen</b>, mit Vorschau der Änderung (Diff), des Befehls oder des Codes. Danach arbeitet Jarvis weiter. Lesen und Suchen läuft ohne Rückfrage. <code>node</code> fragt immer, auch wenn der Schalter aus ist. Gilt nicht für externe MCP-Clients.</p>
+                            <p class="text-xs text-gray-500 mt-3">Im Chat erscheinen dann <b>Ausführen</b> und <b>Ablehnen</b>, mit Vorschau der Änderung (Diff), des Befehls oder des Codes. Danach arbeitet Jarvis weiter. Lesen und Suchen läuft ohne Rückfrage. <code>node</code> fragt immer, auch wenn der Schalter aus ist.</p>
                         </div>
 
                         <!-- Chat Management -->
@@ -1236,58 +1236,9 @@
                     </div>
                 </div>
                 
-                <!-- MCP TAB -->
-                <div id="tab-mcp" class="tab-content hidden">
+                <!-- TOOL-ÜBERSICHT TAB -->
+                <div id="tab-overview" class="tab-content hidden">
                     <div class="max-w-2xl space-y-6">
-                        <!-- MCP Server Status -->
-                        <div class="bg-gray-800 rounded-lg p-6">
-                            <h3 class="text-lg font-semibold mb-4 flex items-center">
-                                <i class="fas fa-server mr-2 text-purple-400"></i>MCP Server
-                            </h3>
-                            
-                            <div id="mcp-status-display" class="mb-4 p-4 bg-gray-700 rounded-lg">
-                                <div class="flex items-center justify-between">
-                                    <div>
-                                        <span class="text-gray-400">Status:</span>
-                                        <span id="mcp-status-text" class="ml-2 font-semibold">Lädt...</span>
-                                    </div>
-                                    <div id="mcp-status-indicator" class="w-4 h-4 rounded-full bg-gray-500"></div>
-                                </div>
-                                <div id="mcp-url-display" class="mt-2 text-sm text-gray-400 hidden">
-                                    URL: <span id="mcp-url" class="text-blue-400"></span>
-                                </div>
-                            </div>
-                            
-                            <div class="flex gap-3">
-                                <button onclick="startMcpServer()" class="flex-1 px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
-                                    <i class="fas fa-play mr-2"></i>Server starten
-                                </button>
-                                <button onclick="stopMcpServer()" class="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 rounded font-semibold">
-                                    <i class="fas fa-stop mr-2"></i>Server stoppen
-                                </button>
-                            </div>
-                        </div>
-                        
-                        <!-- MCP Info -->
-                        <div class="bg-gray-800 rounded-lg p-6">
-                            <h3 class="text-lg font-semibold mb-4 flex items-center">
-                                <i class="fas fa-info-circle mr-2 text-blue-400"></i>Was ist MCP?
-                            </h3>
-                            
-                            <p class="text-gray-300 mb-4">
-                                Model Context Protocol (MCP) ermöglicht es, Jarvis-Tools in anderen AI-Anwendungen zu nutzen.
-                            </p>
-                            
-                            <div class="bg-gray-700 rounded-lg p-4 mb-4">
-                                <h4 class="text-sm font-semibold text-purple-400 mb-2">Verwendung mit llama.cpp:</h4>
-                                <ol class="text-sm text-gray-300 space-y-1 list-decimal list-inside">
-                                    <li>llama.cpp WebUI öffnen (Port 8080)</li>
-                                    <li>In den MCP-Einstellungen: <code class="bg-gray-600 px-1 rounded">http://localhost:8000/mcp</code> eintragen</li>
-                                    <li>Tools werden automatisch geladen</li>
-                                </ol>
-                            </div>
-                        </div>
-                        
                         <!-- Verfügbare Tools -->
                         <div class="bg-gray-800 rounded-lg p-6">
                             <h3 class="text-lg font-semibold mb-4 flex items-center">
@@ -1462,22 +1413,16 @@ function getToolIcon(name) {
 loadTools();
 </script>
                         
-                        <!-- Konfiguration -->
+                        <!-- MCP für andere Programme -->
                         <div class="bg-gray-800 rounded-lg p-6">
-                            <h3 class="text-lg font-semibold mb-4 flex items-center">
-                                <i class="fas fa-file-code mr-2 text-gray-400"></i>llama.cpp Config
+                            <h3 class="text-lg font-semibold mb-3 flex items-center">
+                                <i class="fas fa-plug mr-2 text-purple-400"></i>Tools in anderen Programmen (MCP)
                             </h3>
-                            
-                            <p class="text-sm text-gray-400 mb-3">
-                                Füge diese URL in deinem llama.cpp WebUI unter MCP Server ein:
+                            <p class="text-sm text-gray-400">
+                                Diese Tools nutzt Jarvis im eigenen Chat. Einen MCP-Server für andere Programme
+                                (z. B. die llama.cpp WebUI) bietet das separate Projekt
+                                <a href="https://github.com/bagueDev/V.I.N.CENT" target="_blank" class="text-cyan-400 hover:text-cyan-300">V.I.N.C.E.N.T.</a>
                             </p>
-                            
-                            <div class="bg-gray-700 rounded p-3 font-mono text-sm">
-                                <span id="mcp-config-url" class="text-blue-400">http://localhost:8000/mcp</span>
-                                <button onclick="copyMcpUrl()" class="ml-2 px-2 py-1 bg-blue-600 hover:bg-blue-700 rounded text-xs">
-                                    <i class="fas fa-copy"></i> Kopieren
-                                </button>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -1538,7 +1483,7 @@ loadTools();
                                 </div>
                                 <div class="flex items-center">
                                     <i class="fas fa-check text-green-400 mr-2"></i>
-                                    <span class="text-gray-300">MCP-Support</span>
+                                    <span class="text-gray-300">Spracheingabe</span>
                                 </div>
                                 <div class="flex items-center">
                                     <i class="fas fa-check text-green-400 mr-2"></i>
@@ -1592,13 +1537,6 @@ loadTools();
                                         <span class="text-gray-400 text-sm ml-2">Websuche</span>
                                     </div>
                                 </a>
-                                <a href="https://github.com/modelcontextprotocol/sdk" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
-                                    <i class="fas fa-plug text-purple-400 w-8"></i>
-                                    <div>
-                                        <span class="text-white font-medium">MCP SDK</span>
-                                        <span class="text-gray-400 text-sm ml-2">Model Context Protocol</span>
-                                    </div>
-                                </a>
                                 <a href="https://fastapi.tiangolo.com" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
                                     <i class="fas fa-server text-orange-400 w-8"></i>
                                     <div>
@@ -1627,14 +1565,7 @@ loadTools();
                                         <span class="text-gray-400 text-sm ml-2">Web Scraping & Crawling</span>
                                     </div>
                                 </a>
-                                <a href="https://mcp.context7.com/mcp" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
-                                    <i class="fas fa-book text-blue-400 w-8"></i>
-                                    <div>
-                                        <span class="text-white font-medium">Context7</span>
-                                        <span class="text-gray-400 text-sm ml-2">Code-Dokumentation</span>
-                                    </div>
-                                </a>
-                            </div>
+                                                            </div>
                         </div>
                         
                         <!-- Philosophy -->
@@ -1711,7 +1642,7 @@ loadTools();
             if (tab === 'verlauf') {
                 loadVerlauf();
             }
-            if (tab === 'mcp') {
+            if (tab === 'overview') {
                 loadTools();
             }
             if (tab === 'setup') {
@@ -4681,88 +4612,8 @@ loadTools();
             activeToasts = [];
         }
         
-        // ============== MCP SERVER ==============
-        let mcpStatusCheckInterval = null;
-        
-        async function checkMcpStatus() {
-            try {
-                const resp = await fetch('/api/mcp/status');
-                const data = await resp.json();
-                updateMcpStatus(data);
-            } catch (e) {
-                console.error('MCP Status Error:', e);
-            }
-        }
-        
-        function updateMcpStatus(data) {
-            const statusText = document.getElementById('mcp-status-text');
-            const statusIndicator = document.getElementById('mcp-status-indicator');
-            const urlDisplay = document.getElementById('mcp-url-display');
-            const urlSpan = document.getElementById('mcp-url');
-            const configUrl = document.getElementById('mcp-config-url');
-            
-            if (data.status === 'running') {
-                statusText.textContent = 'Online';
-                statusText.className = 'ml-2 font-semibold text-green-400';
-                statusIndicator.className = 'w-4 h-4 rounded-full bg-green-500';
-                urlDisplay.classList.remove('hidden');
-                urlSpan.textContent = data.url;
-                configUrl.textContent = data.url;
-            } else {
-                statusText.textContent = 'Offline';
-                statusText.className = 'ml-2 font-semibold text-red-400';
-                statusIndicator.className = 'w-4 h-4 rounded-full bg-red-500';
-                urlDisplay.classList.add('hidden');
-            }
-        }
-        
-        async function startMcpServer() {
-            try {
-                showToast('Starte MCP-Server...', 'info', 3000);
-                const resp = await fetch('/api/mcp/start', { method: 'POST' });
-                const data = await resp.json();
-                
-                if (data.success) {
-                    showToast(data.message, 'success');
-                    checkMcpStatus();
-                } else {
-                    showToast(data.message, 'error');
-                }
-            } catch (e) {
-                showToast('Fehler: ' + e.message, 'error');
-            }
-        }
-        
-        async function stopMcpServer() {
-            try {
-                showToast('Stoppe MCP-Server...', 'info', 3000);
-                const resp = await fetch('/api/mcp/stop', { method: 'POST' });
-                const data = await resp.json();
-                
-                showToast(data.message, data.success ? 'success' : 'warning');
-                checkMcpStatus();
-            } catch (e) {
-                showToast('Fehler: ' + e.message, 'error');
-            }
-        }
-        
-        function copyMcpUrl() {
-            const url = document.getElementById('mcp-config-url').textContent;
-            navigator.clipboard.writeText(url).then(() => {
-                showToast('URL kopiert!', 'success', 2000);
-            });
-        }
-        
-        function startMcpStatusCheck() {
-            checkMcpStatus();
-            if (!mcpStatusCheckInterval) {
-                mcpStatusCheckInterval = setInterval(checkMcpStatus, 5000);
-            }
-        }
-        
         // Call init on load
         init();
-        startMcpStatusCheck();
     </script>
      
     <!-- Tool Status Modal -->

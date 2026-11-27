@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Optional, List
 
 import uvicorn
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form, HTTPException, BackgroundTasks, Request
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form, HTTPException, BackgroundTasks
 from access_guard import AccessGuard
 from gpu_info import get_gpu_info
 from ram_info import get_ram_info
@@ -37,110 +37,6 @@ from backend import LLMBackend, KOKORO_VOICES, KOKORO_DEFAULT_VOICE
 backend = LLMBackend()
 backend._init_chroma()
 backend._init_memory()
-
-# ============== MCP SERVER MANAGEMENT ==============
-
-MCP_SERVER_PATH = os.path.join(os.path.dirname(__file__), "mcp_server.py")
-mcp_process = None
-mcp_port = 8000
-
-def is_port_open(port):
-    """Prüft ob ein TCP-Port auf 127.0.0.1 belegt ist."""
-    import socket
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.settimeout(0.5)
-            return s.connect_ex(("127.0.0.1", port)) == 0
-    except Exception:
-        return False
-
-def is_mcp_running():
-    """Prüft ob MCP-Server läuft (eigener Prozess oder Port 8000 belegt)."""
-    global mcp_process
-    if mcp_process is not None and mcp_process.poll() is None:
-        return True
-    return is_port_open(mcp_port)
-
-def get_mcp_status():
-    """Gibt MCP-Status zurück."""
-    if is_mcp_running():
-        return {
-            "status": "running",
-            "url": f"http://127.0.0.1:{mcp_port}/mcp",
-            "port": mcp_port
-        }
-    return {
-        "status": "stopped",
-        "url": None,
-        "port": mcp_port
-    }
-
-def start_mcp_server():
-    """Startet den MCP-Server."""
-    global mcp_process
-    
-    if is_mcp_running():
-        if mcp_process is None:
-            return {"success": True, "message": "MCP-Server läuft bereits (extern gestartet)", "url": f"http://127.0.0.1:{mcp_port}/mcp"}
-        return {"success": True, "message": "MCP-Server läuft bereits"}
-    
-    try:
-        python_exec = sys.executable
-        mcp_process = subprocess.Popen(
-            [python_exec, MCP_SERVER_PATH],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            cwd=os.path.dirname(__file__)
-        )
-        
-        import time
-        time.sleep(5)  # Warte auf Start (etwas länger für Stabilität)
-        
-        if is_mcp_running():
-            return {
-                "success": True,
-                "message": f"MCP-Server gestartet auf Port {mcp_port} (streamable-http)",
-                "url": f"http://127.0.0.1:{mcp_port}/mcp"
-            }
-        else:
-            # Process gestartet aber gestorben - Fehler abrufen
-            try:
-                stdout, stderr = mcp_process.communicate(timeout=2)
-                error_msg = stderr.decode() if stderr else stdout.decode()
-                return {"success": False, "message": f"MCP-Server Fehler: {error_msg[:200]}"}
-            except:
-                return {"success": False, "message": "MCP-Server konnte nicht gestartet werden"}
-    except Exception as e:
-        return {"success": False, "message": f"Fehler: {str(e)}"}
-
-def stop_mcp_server():
-    """Stoppt den MCP-Server."""
-    global mcp_process
-    
-    if not is_mcp_running():
-        return {"success": True, "message": "MCP-Server war nicht aktiv"}
-    
-    if mcp_process is not None and mcp_process.poll() is None:
-        try:
-            mcp_process.terminate()
-            mcp_process.wait(timeout=5)
-            mcp_process = None
-            return {"success": True, "message": "MCP-Server gestoppt"}
-        except Exception as e:
-            try:
-                mcp_process.kill()
-                mcp_process = None
-            except:
-                pass
-            return {"success": True, "message": "MCP-Server getötet"}
-    
-    # Extern gestartet (kein getrackter Prozess) - über Port beenden
-    try:
-        subprocess.run(f"fuser -k {mcp_port}/tcp", shell=True, timeout=5)
-        mcp_process = None
-        return {"success": True, "message": f"MCP-Server über Port {mcp_port} gestoppt"}
-    except Exception as e:
-        return {"success": False, "message": f"Fehler beim Stoppen: {str(e)}"}
 
 # Load config
 _CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config.json")
@@ -1301,19 +1197,6 @@ async def rag_import_chats(file: UploadFile = File(...)):
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-@app.post("/api/rag/search")
-async def rag_search(query: str = Form(), limit: int = Form(8), max_chars: int = Form(12000)):
-    """Semantische Suche in Dokumenten, URLs, importierten Chats und Projekt-RAG (z. B. für den MCP-Server)."""
-    query = (query or "").strip()
-    if not query:
-        return {"success": False, "error": "Leere Suchanfrage"}
-    try:
-        hits = await asyncio.to_thread(backend.search_rag, query, max(1, min(int(limit), 30)),
-                                       max(500, min(int(max_chars), 32000)))
-        return {"success": True, "hits": hits}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
 @app.get("/api/rag/embed-migration")
 async def embed_migration_status():
     """Fortschritt des einmaligen Neu-Einbettens mit nomic-Präfixen"""
@@ -1404,84 +1287,12 @@ async def memory_search(query: str = Form(), limit: int = Form(5)):
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-@app.get("/api/memory/list")
-async def memory_list(limit: int = 50):
-    """Alle Erinnerungen (strukturiert)"""
-    try:
-        return {"success": True, "items": backend.memory_list(limit)}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
-@app.get("/api/memory/item/{memory_id}")
-async def memory_get(memory_id: str):
-    try:
-        item = backend.memory_get(memory_id)
-        if item is None:
-            return {"success": False, "error": "not_found"}
-        return {"success": True, "item": item}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
-@app.delete("/api/memory/item/{memory_id}")
-async def memory_delete(memory_id: str):
-    try:
-        if not backend.memory_delete(memory_id):
-            return {"success": False, "error": "not_found"}
-        return {"success": True}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
-@app.get("/api/memory/stats")
-async def memory_stats():
-    """Get memory stats"""
-    try:
-        result = backend.get_memory_stats()
-        return {"success": True, "stats": result}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
 @app.post("/api/memory/warmup")
 async def memory_warmup():
     """Warmup RAG"""
     try:
         backend.warmup_rag()
         return {"success": True, "message": "RAM Warmup abgeschlossen"}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
-# === Skills (gemeinsamer Speicher für Chat und MCP) ===
-
-@app.post("/api/skills/get")
-async def skills_get(request: Request):
-    try:
-        body = await request.json()
-        return {"success": True, **backend.skills_get(body.get("ids"))}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
-@app.post("/api/skills/add")
-async def skills_add(request: Request):
-    try:
-        body = await request.json()
-        backend.skills_add(body["ids"], body["documents"], body.get("metadatas"))
-        return {"success": True}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
-@app.post("/api/skills/query")
-async def skills_query(request: Request):
-    try:
-        body = await request.json()
-        return {"success": True, "results": backend.skills_query(body["text"], body.get("n_results", 1))}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
-@app.post("/api/skills/delete")
-async def skills_delete(request: Request):
-    try:
-        body = await request.json()
-        backend.skills_delete(body["ids"])
-        return {"success": True}
     except Exception as e:
         return {"success": False, "error": str(e)}
 
@@ -2013,43 +1824,6 @@ async def get_server_logs():
     except Exception as e:
         return {"logs": f"Fehler beim Lesen der Logs: {str(e)}"}
 
-# ============== MCP SERVER ENDPOINTS ==============
-
-@app.get("/api/mcp/status")
-async def mcp_status():
-    """Gibt den Status des MCP-Servers zurück."""
-    return get_mcp_status()
-
-@app.post("/api/mcp/start")
-async def mcp_start():
-    """Startet den MCP-Server."""
-    result = start_mcp_server()
-    return result
-
-@app.post("/api/mcp/stop")
-async def mcp_stop():
-    """Stoppt den MCP-Server."""
-    result = stop_mcp_server()
-    return result
-
-@app.get("/api/mcp/config")
-async def mcp_config():
-    """Gibt die MCP-Konfiguration für llama.cpp zurück."""
-    status = get_mcp_status()
-    return {
-        "servers": {
-            "jarvis": {
-            "url": f"http://127.0.0.1:{mcp_port}/mcp",
-                "status": status["status"],
-                "tools": [
-                    "read_file", "write_file", "list_directory",
-                    "search_files", "get_file_info", "create_directory",
-                    "delete_file", "fetch_url", "run_python", "jarvis_status"
-                ]
-            }
-        }
-    }
-
 # ============== SHUTDOWN ==============
 
 def _stop_own_llama_server():
@@ -2072,30 +1846,11 @@ def _stop_own_llama_server():
     finally:
         llama_server_process = None
 
-def _stop_own_mcp_server():
-    """Beendet einen vom UI gestarteten MCP-Server (extern gestartete bleiben unangetastet)."""
-    global mcp_process
-    proc = mcp_process
-    if proc is None or proc.poll() is not None:
-        return
-    try:
-        proc.terminate()
-        proc.wait(timeout=5)
-    except Exception:
-        try:
-            proc.kill()
-        except Exception:
-            pass
-    finally:
-        mcp_process = None
-
 @app.on_event("shutdown")
 async def _on_shutdown():
-    _stop_own_mcp_server()
     _stop_own_llama_server()
 
 atexit.register(_stop_own_llama_server)
-atexit.register(_stop_own_mcp_server)
 
 # ============== START ==============
 

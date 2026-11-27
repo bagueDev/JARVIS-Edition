@@ -4,9 +4,9 @@
 
 # 🤖 Jarvis Edition – Lokale KI-Assistant mit RAG, ChromaDB & Tool-Use
 
-> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (71 Chat-Tools im Backend, 64 über MCP), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
+> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (71 Tools), Langzeit-Gedächtnis und Projekt-Analyse mit RAG – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
 
-Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_server.py` übernehmen Tool-Orchestrierung, Sicherheitsgates (Pfad-Checks, Read-Only-Modus, Command-Whitelist) und Kontext-Management rund um ein beliebiges lokales GGUF-Modell – das Modell selbst liefert nur die Inferenz, die Agentenfähigkeiten kommen aus dem Harness.
+Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` übernimmt Tool-Orchestrierung, Sicherheitsgates (Pfad-Checks, Read-Only-Modus, Command-Whitelist) und Kontext-Management rund um ein beliebiges lokales GGUF-Modell – das Modell selbst liefert nur die Inferenz, die Agentenfähigkeiten kommen aus dem Harness.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)
@@ -36,7 +36,7 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_ser
 - [🦙 llama-server manuell starten](#-llama-server-manuell-starten)
 - [⚙️ Konfiguration (config.json)](#️-konfiguration-configjson)
 - [🔌 API Endpoints](#-api-endpoints)
-- [🔗 MCP-Server (Model Context Protocol)](#-mcp-server-model-context-protocol)
+- [🔗 MCP: V.I.N.C.E.N.T.](#-mcp-vincent)
 - [📡 Netzwerk & Mobile](#-netzwerk--mobile)
 - [🛡️ Sicherheit](#️-sicherheit)
 - [💡 Tipps & Best Practices](#-tipps--best-practices)
@@ -56,7 +56,6 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_ser
 - **Browser-Automation** – Playwright-basiert mit `structured_snapshot` + Self-Healing `auto_click`
 - **Vor Aktionen nachfragen (optional)** – Jarvis zeigt Diff, Befehl oder Code und wartet auf **Ausführen** oder **Ablehnen**; danach arbeitet das Modell weiter
 - **Direkter Tool-Router** – Kurzkommandos wie `list memory` oder `merke: <fakt>` werden ohne Modell sofort ausgeführt
-- **MCP-Server** – Jarvis-Tools für andere AI-Apps (z. B. llama.cpp WebUI) via Model Context Protocol bereitstellen
 - **GPU-Beschleunigung** – Volle GPU-Nutzung über NVIDIA CUDA (llama.cpp; alternativ Vulkan für AMD), KV-Cache-Komprimierung für ~72% VRAM-Ersparnis
 - **llama.cpp-Flags ohne Terminal** – Alle Server-Parameter (Context, KV-Cache, GPU-Layers, Batch/Ubatch, MTP) werden im Setup-Tab als verständliche UI-Felder statt als CLI-Flags eingestellt
 - **LLM-agnostisch** – Beliebige GGUF-Modelle (Qwen3, Gemma 4, ...) über `llama-server`
@@ -167,7 +166,7 @@ Ein passendes GGUF-Modell besorgen: Auf **Hugging Face** nach `gguf textgen` suc
 
 ### Empfohlen: `start.sh`
 
-Das Skript startet Ollama (Embeddings) + Web-UI. Der MCP-Server und das Modell werden bei Bedarf im UI gestartet (MCP-Tab bzw. Setup-Tab):
+Das Skript startet Ollama (Embeddings) + Web-UI. Das Modell wird anschließend im UI gestartet (Setup-Tab):
 
 ```bash
 ./start.sh          # Qwen 3.5 9B (Standard)
@@ -183,7 +182,7 @@ Das Skript startet Ollama (Embeddings) + Web-UI. Der MCP-Server und das Modell w
 ./jarvis-app.sh           # oder direkt starten
 ```
 
-Der Starter startet den Server (falls er noch nicht läuft), wartet bis er bereit ist und öffnet Jarvis in einem eigenen Fenster ohne Adressleiste und mit dem Jarvis-Icon. Das Fenster nutzt GTK3 + WebKit2GTK des Systems (Ubuntu: `python3-gi` und `gir1.2-webkit2-4.1`, auf älteren Systemen genügt `gir1.2-webkit2-4.0`), es sind keine pip-Pakete nötig; ohne diese Pakete öffnet sich stattdessen der Standardbrowser. Externe Links werden im Standardbrowser geöffnet. Für die [Spracheingabe](#spracheingabe-whisper) gibt das Fenster der Jarvis-Seite das Mikrofon frei. **Textgröße (z. B. bei 4K):** `Strg` + `+`/`−` oder `Strg` + Mausrad vergrößert und verkleinert die ganze Oberfläche (50–250 %), `Strg` + `0` setzt auf 100 % zurück; die App merkt sich den Wert. Schließt du das Fenster, beendet die App den Server samt Modell (`llama-server`) und einem im UI gestarteten MCP-Server – aber nur, wenn sie ihn selbst gestartet hat. Lief Jarvis schon vorher (z. B. per `./start.sh`), bleibt es unangetastet. Zeigt die Taskleiste statt des Jarvis-Icons ein allgemeines Symbol, `./install_launcher.sh` einfach erneut ausführen (es legt das Icon auch ins Icon-Theme des Benutzers). Entfernen: `./install_launcher.sh --remove`.
+Der Starter startet den Server (falls er noch nicht läuft), wartet bis er bereit ist und öffnet Jarvis in einem eigenen Fenster ohne Adressleiste und mit dem Jarvis-Icon. Das Fenster nutzt GTK3 + WebKit2GTK des Systems (Ubuntu: `python3-gi` und `gir1.2-webkit2-4.1`, auf älteren Systemen genügt `gir1.2-webkit2-4.0`), es sind keine pip-Pakete nötig; ohne diese Pakete öffnet sich stattdessen der Standardbrowser. Externe Links werden im Standardbrowser geöffnet. Für die [Spracheingabe](#spracheingabe-whisper) gibt das Fenster der Jarvis-Seite das Mikrofon frei. **Textgröße (z. B. bei 4K):** `Strg` + `+`/`−` oder `Strg` + Mausrad vergrößert und verkleinert die ganze Oberfläche (50–250 %), `Strg` + `0` setzt auf 100 % zurück; die App merkt sich den Wert. Schließt du das Fenster, beendet die App den Server samt Modell (`llama-server`) – aber nur, wenn sie ihn selbst gestartet hat. Lief Jarvis schon vorher (z. B. per `./start.sh`), bleibt es unangetastet. Zeigt die Taskleiste statt des Jarvis-Icons ein allgemeines Symbol, `./install_launcher.sh` einfach erneut ausführen (es legt das Icon auch ins Icon-Theme des Benutzers). Entfernen: `./install_launcher.sh --remove`.
 
 ### Manuell: Custom UI
 
@@ -199,7 +198,7 @@ python3 server.py
 
 ## 🖥️ UI-Übersicht
 
-Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen Tab-Leiste liegen. Jeder Tab deckt einen Bereich ab – vom Chat über die Modell-Verwaltung bis zu RAG und MCP –, sodass alle Funktionen ohne Terminal erreichbar sind.
+Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen Tab-Leiste liegen. Jeder Tab deckt einen Bereich ab – vom Chat über die Modell-Verwaltung bis zu RAG und Tools –, sodass alle Funktionen ohne Terminal erreichbar sind.
 
 ### Tab-Struktur
 
@@ -212,7 +211,7 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 | **Memory** | Langzeit-Gedächtnis: Fakten speichern und durchsuchen |
 | **Verlauf** | Chat-Historie als Kanban (Spalte je Monat, Jahr wählbar) oder nach Priorität (Drag & Drop) oder als Liste; Priorität High/Medium/Low, eigene Tags (auch per KI vorgeschlagen), Anheften, Archiv, Filter, Suche in Inhalt/Titel/Tags, Umbenennen, Export (MD), Löschen und Mehrfachauswahl |
 | **Settings** | System-Prompt Vorlagen, Parameter (Temperature, Max Tokens, Top-K, etc.), Sprachausgabe und Spracheingabe |
-| **MCP** | MCP-Server Status, Start/Stop für Model Context Protocol |
+| **Tool-Übersicht** | Alle Tools, die Jarvis im Chat nutzen kann, nach Kategorien |
 
 <table>
 <tr>
@@ -221,7 +220,7 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 </tr>
 <tr>
 <td><img width="300" alt="Jarvis Edition Setup-Tab" src="screenshots/setup_tab.png" /></td>
-<td><img width="300" alt="Jarvis Edition MCP-Tab" src="screenshots/mcp_tab.png" /></td>
+<td><img width="300" alt="Jarvis Edition Tool-Übersicht" src="screenshots/tool_uebersicht.png" /></td>
 </tr>
 </table>
 
@@ -346,7 +345,7 @@ Jarvis:
 
 ### Offline-Betrieb
 
-Die Weboberfläche lädt nichts aus dem Internet: Tailwind CSS, Font Awesome, Mermaid und KaTeX liegen unter `static/vendor/` (Versionen und Lizenzen in `static/vendor/README.md`). Internet brauchen nur Funktionen, die es von Natur aus brauchen: Websuche (Tavily, DuckDuckGo), Crawl4AI und MCP-Server im Netz. Die Tabelle für das Token-Zählen (tiktoken `cl100k_base`) liegt in `tiktoken_cache/`, sonst würde sie beim ersten Start aus dem Internet geladen. Nach neuen Tailwind-Klassen in `static/index.html` einmal `tools/build_tailwind.sh` ausführen.
+Die Weboberfläche lädt nichts aus dem Internet: Tailwind CSS, Font Awesome, Mermaid und KaTeX liegen unter `static/vendor/` (Versionen und Lizenzen in `static/vendor/README.md`). Internet brauchen nur Funktionen, die es von Natur aus brauchen: Websuche (Tavily, DuckDuckGo) und Crawl4AI. Die Tabelle für das Token-Zählen (tiktoken `cl100k_base`) liegt in `tiktoken_cache/`, sonst würde sie beim ersten Start aus dem Internet geladen. Nach neuen Tailwind-Klassen in `static/index.html` einmal `tools/build_tailwind.sh` ausführen.
 
 ### RAG im Chat nur bei Bedarf
 
@@ -409,7 +408,7 @@ Bei Tool-Fehlern reagiert Jarvis intelligent:
 
 ## 🔧 Verfügbare Tools (71)
 
-Die komplette Tool-Liste wird dynamisch aus `backend.get_tools()` geladen (auch im Tools-Tab der UI und im MCP-Server). Aktuell laufende Liste: `GET /api/tools`.
+Die komplette Tool-Liste wird dynamisch aus `backend.get_tools()` geladen (auch für den Tab **Tool-Übersicht** der UI). Aktuell laufende Liste: `GET /api/tools`.
 
 ### Datei-Operationen
 
@@ -525,7 +524,7 @@ Die komplette Tool-Liste wird dynamisch aus `backend.get_tools()` geladen (auch 
 | `create_table_file` | Formatierte HTML-Tabellen aus strukturierten Daten | edit |
 | `run_command` | `ls`, `cat` (auch read_only), `mkdir`, `rm`, `ffmpeg` im erlaubten Ordner; `node` nur nach Bestätigung (Knopf im Chat, bei direkten Kommandos `/confirm`); keine Pipes oder Umleitungen | read_only, edit |
 | `jarvis_status` | Status von Jarvis (Tools, Skills, Memory, Modell) | read_only |
-| `render_video` | HTML-Animation als MP4-Video rendern (nur im Chat, nicht über MCP) | edit |
+| `render_video` | HTML-Animation als MP4-Video rendern | edit |
 
 ### Videos aus HTML (`render_video`)
 
@@ -708,7 +707,6 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | `/api/rag/embed-migration` | GET | Fortschritt des einmaligen Neu-Einbettens mit nomic-Präfixen |
 | `/api/rag/documents` | GET | Geladene Dokumente |
 | `/api/rag/stats` | GET | RAG-Statistiken |
-| `/api/rag/search` | POST | Semantische RAG-Suche (Felder `query`, `limit`, `max_chars`), liefert Treffer mit Quelle und Abstand – genutzt vom MCP-Tool `search_rag` |
 | `/api/rag/sources` | GET | RAG-Quellen mit Chunk-Zahl und Typ |
 | `/api/rag/delete-source` | POST | Alle Chunks einer Quelle löschen |
 | `/api/rag/delete-chat-imports` | POST | Alle importierten ChatGPT-/Claude-Gespräche löschen |
@@ -719,8 +717,6 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 |----------|---------|--------------|
 | `/api/memory/save` | POST | Fakt speichern |
 | `/api/memory/search` | POST | Erinnerungen durchsuchen |
-| `/api/memory/list` | POST | Alle Erinnerungen mit IDs auflisten |
-| `/api/memory/delete` | POST | Erinnerung löschen |
 | `/api/memory/warmup` | POST | RAM Warmup für schnellere Suche |
 
 ### Chat
@@ -760,14 +756,6 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | `/api/set-base` | POST | Base-Folder setzen |
 | `/api/set-confirm` | POST | „Vor Aktionen nachfragen“ ein- oder ausschalten (`enabled`) |
 
-### MCP
-
-| Endpoint | Methode | Beschreibung |
-|----------|---------|-------------|
-| `/api/mcp/status` | GET | MCP-Server Status (running/stopped) |
-| `/api/mcp/start` | POST | MCP-Server starten (Port 8000) |
-| `/api/mcp/stop` | POST | MCP-Server stoppen |
-
 ### Tools
 
 | Endpoint | Methode | Beschreibung |
@@ -776,84 +764,15 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 
 ---
 
-## 🔗 MCP-Server (Model Context Protocol)
+## 🔗 MCP: V.I.N.C.E.N.T.
 
-Jarvis kann als MCP-Server fungieren und seine Tools für andere AI-Anwendungen bereitstellen, z. B. llama.cpp WebUI.
+Jarvis bringt keinen eigenen MCP-Server mehr mit. Wer Tools per [Model Context Protocol](https://modelcontextprotocol.io) in anderen Programmen nutzen will (z. B. in der llama.cpp WebUI), nimmt das separate Projekt **[V.I.N.C.E.N.T.](https://github.com/bagueDev/V.I.N.CENT)**.
 
-### Was ist MCP?
+- Es wird getrennt von Jarvis installiert und gestartet, die Anleitung steht in dessen README.
+- Sein MCP-Server läuft standardmäßig unter `http://127.0.0.1:8000/mcp`.
+- Er hat ein eigenes Gedächtnis und eigenes RAG. Auf die Daten von Jarvis (Dokumente, Chats, Erinnerungen) greift er nicht zu.
 
-Das Model Context Protocol (MCP) ist ein offenes Protokoll von Anthropic, das KI-Anwendungen mit externen Tools und Datenquellen verbindet. Mit MCP können AI-Apps auf Tools eines anderen Systems zugreifen.
-
-### Architektur
-
-```
-┌─────────────────┐      ┌─────────────────┐      ┌─────────────────┐
-│   llama.cpp     │      │   Jarvis UI     │      │   MCP-Server    │
-│   WebUI         │─────▶│   (Frontend)   │      │   (Port 8000)   │
-│   + MCP Client  │      │                 │      │                 │
-└─────────────────┘      └─────────────────┘      └─────────────────┘
-                                │                         │
-                                │                         │
-                          ┌──────┴──────┐           ┌───────┴───────┐
-                          │  server.py  │           │ 64 Tools      │
-                          │  (FastAPI)  │           │ File/Web/Info │
-                          └─────────────┘           └───────────────┘
-```
-
-### Nutzung mit llama.cpp WebUI
-
-**Voraussetzung:** llama-server muss mit `--webui-mcp-proxy` Flag gestartet werden (ist in Jarvis automatisch aktiviert).
-
-**Schritte:**
-
-1. **MCP-Server starten**
-   - Öffne den **MCP-Tab** in Jarvis
-   - Klicke auf **▶ Server starten**
-   - Status zeigt "🟢 Läuft auf Port 8000"
-
-2. **MCP-Server in llama.cpp WebUI konfigurieren**
-   - Öffne die llama.cpp WebUI
-   - Gehe zu den MCP/Einstellungen
-   - Füge einen neuen MCP-Server hinzu mit der URL: `http://localhost:8000/mcp`
-
-3. **Tools verwenden**
-   - Alle Jarvis-Tools sind jetzt in llama.cpp WebUI verfügbar
-   - Das Modell kann Dateien lesen/schreiben, Web suchen, Tavily nutzen, Trends abrufen, etc.
-   - **RAG in llama.cpp:** Mit `search_rag` durchsucht das Modell dieselbe Wissensbasis wie der Jarvis-Chat (Dokumente, URLs, importierte Chats, Projekt-Code) – mit denselben Präfixen, demselben Relevanzfilter und Budget. `add_project_to_rag` und `clear_project_rag` laden bzw. löschen den Projekt-Code ebenfalls in Jarvis' RAG (`chroma_db/`). Es gibt also nur eine Datenbank. Dafür muss `server.py` laufen (`./start.sh`).
-
-### Externe MCP-Server
-
-Jarvis kann auch **externe MCP-Server** verbinden:
-
-| Server | URL | Beschreibung |
-|--------|-----|--------------|
-| **Context7** | `https://mcp.context7.com/mcp` | Code-Dokumentation (React, Node, Python, etc.) |
-| **Tavily** | `https://mcp.tavily.com/mcp?api_key=DEIN_KEY` | Websuche & News (benötigt API Key) |
-
-> **Hinweis:** Tavily MCP erwartet den API-Key als `Authorization: Bearer` Header. Für Tavily werden die integrierten Tools empfohlen (`tavily_search`, etc.).
-
-### mcp.json Konfiguration
-
-Die `mcp.json` Datei enthält die Server-Konfiguration für llama.cpp:
-
-```json
-{
-  "mcpServers": {
-    "Jarvis": {
-      "transport": "streamable-http",
-      "url": "http://localhost:8000/mcp"
-    }
-  }
-}
-```
-
-### Sicherheit
-
-Der MCP-Server:
-- Läuft nur lokal auf Port 8000
-- Hat denselben Prompt-Injection Schutz wie Jarvis
-- Blockiert gefährliche Befehle (rm -rf, dd, etc.)
-- Nur erlaubte Dateipfade sind zugänglich
+**llama.cpp WebUI:** Startet Jarvis den `llama-server`, ist `--webui-mcp-proxy` schon gesetzt. In den MCP-Einstellungen der WebUI trägst du die Adresse des Servers ein. Genauso lassen sich externe MCP-Server verbinden, z. B. Context7 (`https://mcp.context7.com/mcp`, Code-Dokumentation).
 
 ---
 
@@ -874,7 +793,6 @@ Die [Spracheingabe](#spracheingabe-whisper) geht über diese `http`-Adressen nic
 **Sicherheitshinweis:**
 - ⚠️ **Keine Anmeldung** (bewusst): Stattdessen schützt `access_guard.py` auf Netzwerk-Ebene (siehe unten). Wer im freigegebenen Netz ist, hat trotzdem vollen Zugriff auf Chat, Tools und den freigegebenen Ordner – nur in vertrauenswürdigen Netzen nutzen (kein öffentliches WLAN)
 - llama-server bleibt lokal (127.0.0.1) – nur Jarvis UI ist von außen erreichbar
-- MCP-Server bleibt lokal
 
 ### Zugriffsschutz ohne Login
 
@@ -892,7 +810,7 @@ Optional in `config.json` (Änderungen brauchen einen Neustart):
 | `allowed_hosts` | Zusätzliche Hostnamen, z. B. `["jarvis.lan"]` |
 | `allowed_origins` | Zusätzliche erlaubte Origins, z. B. `["https://jarvis.example"]` |
 
-Skripte ohne `Origin`-Header (curl, MCP-Server) sind nur von der IP-Freigabe betroffen.
+Skripte ohne `Origin`-Header (curl) sind nur von der IP-Freigabe betroffen.
 
 ### Mobile-Optimierung
 
@@ -915,11 +833,11 @@ Jarvis verfügt über einen integrierten Schutz gegen Prompt-Injection-Angriffe 
 
 ### Vor Aktionen nachfragen
 
-Schalter im Settings-Tab (`confirm_tools`, anfangs aus). Bevor Jarvis im Chat Dateien ändert oder löscht, Befehle oder Python ausführt oder im Browser klickt, zeigt eine Box die betroffene Datei mit Diff, Befehl oder Code. Erst **Ausführen** startet die Aktion; **Ablehnen** (mit optionalem Hinweis), **Stop** oder 10 Minuten ohne Antwort führen nichts aus. Für Umbauten lassen sich weitere Dateiänderungen eines Auftrags gemeinsam freigeben, Löschen und Ausführen fragen weiter. Lesen und Suchen läuft ohne Rückfrage, `node` fragt immer. Für externe MCP-Clients gilt der Schalter nicht. Details im [Handbuch](Handbuch.md#410-vor-aktionen-nachfragen).
+Schalter im Settings-Tab (`confirm_tools`, anfangs aus). Bevor Jarvis im Chat Dateien ändert oder löscht, Befehle oder Python ausführt oder im Browser klickt, zeigt eine Box die betroffene Datei mit Diff, Befehl oder Code. Erst **Ausführen** startet die Aktion; **Ablehnen** (mit optionalem Hinweis), **Stop** oder 10 Minuten ohne Antwort führen nichts aus. Für Umbauten lassen sich weitere Dateiänderungen eines Auftrags gemeinsam freigeben, Löschen und Ausführen fragen weiter. Lesen und Suchen läuft ohne Rückfrage, `node` fragt immer. Details im [Handbuch](Handbuch.md#410-vor-aktionen-nachfragen).
 
 ### run_python in der Sandbox
 
-Der Code aus `run_python` (Chat und MCP-Server) läuft in einer [bubblewrap](https://github.com/containers/bubblewrap)-Sandbox mit zusätzlichem seccomp-Filter:
+Der Code aus `run_python` läuft in einer [bubblewrap](https://github.com/containers/bubblewrap)-Sandbox mit zusätzlichem seccomp-Filter:
 
 - Vom Rechner sieht er nur das System (`/usr`) und die Python-Pakete, beides nur lesbar. Home-Ordner, Projekte, Chats und `config.json` sind nicht vorhanden.
 - Er kann keine Dateien anlegen oder ändern, hat kein Netz (auch nicht zu `localhost`), keine Umgebungsvariablen und sieht keine anderen Prozesse.
@@ -1147,7 +1065,6 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 | **llama.cpp** | [github.com/ggerganov/llama.cpp](https://github.com/ggerganov/llama.cpp) | LLM Inference Engine mit GPU-Support |
 | **ChromaDB** | [github.com/chroma-core/chroma](https://github.com/chroma-core/chroma) | Vektordatenbank für Memory & RAG |
 | **FastAPI** | [fastapi.tiangolo.com](https://fastapi.tiangolo.com) | Web Framework |
-| **MCP SDK** | [github.com/modelcontextprotocol/sdk](https://github.com/modelcontextprotocol/sdk) | Model Context Protocol |
 | **faster-whisper** (SYSTRAN) | [github.com/SYSTRAN/faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Spracheingabe, MIT |
 | **CTranslate2** (OpenNMT) | [github.com/OpenNMT/CTranslate2](https://github.com/OpenNMT/CTranslate2) | Rechenkern für faster-whisper, MIT |
 | **Whisper** (OpenAI) | [github.com/openai/whisper](https://github.com/openai/whisper) | Spracherkennungs-Modell, MIT |
@@ -1163,7 +1080,6 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 | **Playwright** | [playwright.dev](https://playwright.dev) | Browser Automatisierung |
 | **KaTeX** | [katex.org](https://katex.org) | Mathe-Formeln im Chat |
 | **Mermaid** | [mermaid.js.org](https://mermaid.js.org) | Diagramme as Code |
-| **Context7** | [mcp.context7.com](https://mcp.context7.com) | Bibliotheksdokumentation für LLMs |
 
 ### Lizenzen & Drittsoftware
 
@@ -1172,7 +1088,7 @@ Jarvis selbst steht unter der [MIT-Lizenz](LICENSE). Die folgenden Programme und
 - **llama.cpp (`llama-server`)**, **Ollama**, **Kokoro**, **Playwright**, **ChromaDB**, **FastAPI** und die übrigen Python-Pakete aus `requirements.txt` – die Lizenz steht im jeweiligen Projekt.
 - **Whisper-Modelle der Spracheingabe** (beim Download nach `whisper_models/`): die Umwandlungen [Systran/faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small) und [mobiuslabsgmbh/faster-whisper-large-v3-turbo](https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo) der OpenAI-Modelle, laut Modellseite jeweils MIT.
 - **Sprachmodelle (GGUF)** wie Qwen oder Gemma: Lizenz und Nutzungsbedingungen liegen beim jeweiligen Modell-Anbieter (z. B. auf der Modellseite bei Hugging Face). Bitte vor einer Weitergabe oder gewerblichen Nutzung prüfen.
-- **Externe Dienste** (Tavily, DuckDuckGo, Context7) unterliegen deren Nutzungsbedingungen. Für Tavily brauchst du einen eigenen API-Key in `config.json`.
+- **Externe Dienste** (Tavily, DuckDuckGo) unterliegen deren Nutzungsbedingungen. Für Tavily brauchst du einen eigenen API-Key in `config.json`.
 
 > **Hinweis:** Getestet ist Jarvis nur unter **Linux** (Ubuntu, NVIDIA-GPU). Windows und macOS sind ungetestet.
 

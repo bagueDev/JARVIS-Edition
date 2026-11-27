@@ -15,7 +15,6 @@ import pytest
 
 import chat_fakes
 import code_guard
-import mcp_server
 
 needs_sandbox = pytest.mark.skipif(code_guard.run_sandboxed("print(1)")[0] != "ok",
                                    reason="bubblewrap fehlt oder darf hier keine Sandbox starten")
@@ -234,14 +233,9 @@ def test_sandbox_that_cannot_start_is_reported(tmp_path, monkeypatch):
 
 
 @needs_sandbox
-@pytest.mark.parametrize("caller", ["chat", "mcp"])
-def test_chat_and_mcp_use_the_sandbox(tmp_path, monkeypatch, caller):
-    if caller == "chat":
-        be, _ = chat_fakes.make_backend(tmp_path, monkeypatch, [])
-        call = lambda code: be.execute_tool("run_python", {"code": code})
-    else:
-        monkeypatch.setattr(mcp_server, "_record_tool_call", lambda *a, **k: None)
-        call = mcp_server.run_python
+def test_chat_uses_the_sandbox(tmp_path, monkeypatch):
+    be, _ = chat_fakes.make_backend(tmp_path, monkeypatch, [])
+    call = lambda code: be.execute_tool("run_python", {"code": code})
     victim = tmp_path / "bleibt.txt"
     victim.write_text("wichtig", encoding="utf-8")
     assert "Output:\n4" in call("print(2 + 2)")

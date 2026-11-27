@@ -11,7 +11,7 @@ Gilt für HTTP und WebSocket.
 3. Host-Prüfung: Hostnamen müssen bekannt sein (localhost, IP-Adressen, Rechnername, `allowed_hosts`).
    Das schützt vor DNS-Rebinding.
 
-Anfragen ohne Origin-Header (curl, MCP-Server, Skripte) sind davon nicht betroffen, sie unterliegen
+Anfragen ohne Origin-Header (curl, Skripte) sind davon nicht betroffen, sie unterliegen
 nur der IP-Freigabe.
 """
 import ipaddress

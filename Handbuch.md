@@ -32,11 +32,7 @@
 15. [Troubleshooting](#15-troubleshooting)
 16. [Intelligentes Kontext-Management](#16-intelligentes-kontext-management)
 17. [Neue Features (April 2026)](#17-neue-features-april-2026)
-18. [MCP-Server (Model Context Protocol)](#18-mcp-server-model-context-protocol)
-    * [18.1 Was ist MCP?](#181-was-ist-mcp)
-    * [18.2 Nutzung mit llama.cpp WebUI](#182-nutzung-mit-llamacpp-webui)
-    * [18.3 Verfügbare MCP-Tools](#183-verfügbare-mcp-tools)
-    * [18.4 Sicherheit](#184-sicherheit)
+18. [MCP: V.I.N.C.E.N.T.](#-18-mcp-vincent)
 
 ---
 
@@ -115,7 +111,7 @@ python3 server.py
 ```
 Die App öffnet sich im Browser unter `http://127.0.0.1:7860`.
 
-⚠️ **Netzwerk-Hinweis:** Die Jarvis-Oberfläche lauscht auf `0.0.0.0` und ist damit im lokalen Netzwerk erreichbar (z. B. vom Smartphone über `http://<IP-des-PCs>:7860`). Es gibt **keine Anmeldung**: Jeder im selben Netz hat vollen Zugriff auf Chat, Tools und Dateien im freigegebenen Ordner. Nutze Jarvis nur in vertrauenswürdigen Netzen (kein öffentliches WLAN). `llama-server` und MCP-Server bleiben auf `127.0.0.1`. **Zugriffsschutz:** Jarvis lässt standardmäßig nur Localhost und dein Heimnetz zu (andere Adressen bekommen 403) und prüft bei Browser-Anfragen den `Origin`, damit fremde Webseiten nichts auslösen können. Details und Einstellungen (`allowed_ips`, `allowed_hosts`, `allowed_origins` in `config.json`) stehen in der README unter „Zugriffsschutz ohne Login".
+⚠️ **Netzwerk-Hinweis:** Die Jarvis-Oberfläche lauscht auf `0.0.0.0` und ist damit im lokalen Netzwerk erreichbar (z. B. vom Smartphone über `http://<IP-des-PCs>:7860`). Es gibt **keine Anmeldung**: Jeder im selben Netz hat vollen Zugriff auf Chat, Tools und Dateien im freigegebenen Ordner. Nutze Jarvis nur in vertrauenswürdigen Netzen (kein öffentliches WLAN). `llama-server` bleibt auf `127.0.0.1`. **Zugriffsschutz:** Jarvis lässt standardmäßig nur Localhost und dein Heimnetz zu (andere Adressen bekommen 403) und prüft bei Browser-Anfragen den `Origin`, damit fremde Webseiten nichts auslösen können. Details und Einstellungen (`allowed_ips`, `allowed_hosts`, `allowed_origins` in `config.json`) stehen in der README unter „Zugriffsschutz ohne Login".
 
 ### 3.2 Modell laden
 Es gibt zwei Möglichkeiten:
@@ -282,7 +278,7 @@ Unter dem Chat erscheint dann eine Box mit der betroffenen Datei und einer Vorsc
 **Gefragt wird bei:** Dateien und Ordnern anlegen, ändern, löschen oder herunterladen, Dokumente, Tabellen, Diagramm-Dateien und Videos erzeugen, `run_python`, `run_command` (außer `ls` und `cat`), Klicken und Tippen im Browser, Erinnerungen, Skills und Projekt-RAG löschen.
 **Nicht gefragt wird bei:** Lesen und Suchen, Erinnerungen speichern, Skills anlegen oder freigeben, Projekt ins RAG laden.
 
-💡 **Gut zu wissen:** `node` fragt immer, auch bei ausgeschaltetem Schalter. Im Modus `read_only` wird Schreibendes wie bisher abgelehnt. Direkte Chat-Kommandos (4.5) bestätigst du mit `/confirm`. Für externe MCP-Programme gilt der Schalter nicht. Ein bestätigter Befehl kann trotzdem noch vom Sicherheitsfilter blockiert werden. Behalte die Box im Blick, bevor du **Ausführen** klickst: `node`-Code kann alles, was dein Benutzerkonto darf. Python-Code läuft dagegen in einer Sandbox ohne Netz und ohne Zugriff auf deine Dateien (nur Linux, Paket `bubblewrap`; siehe README, Abschnitt „Sicherheit“).
+💡 **Gut zu wissen:** `node` fragt immer, auch bei ausgeschaltetem Schalter. Im Modus `read_only` wird Schreibendes wie bisher abgelehnt. Direkte Chat-Kommandos (4.5) bestätigst du mit `/confirm`. Ein bestätigter Befehl kann trotzdem noch vom Sicherheitsfilter blockiert werden. Behalte die Box im Blick, bevor du **Ausführen** klickst: `node`-Code kann alles, was dein Benutzerkonto darf. Python-Code läuft dagegen in einer Sandbox ohne Netz und ohne Zugriff auf deine Dateien (nur Linux, Paket `bubblewrap`; siehe README, Abschnitt „Sicherheit“).
 
 ---
 
@@ -325,7 +321,7 @@ In der MTP-Card kannst du zusätzlich **Batch Size** und **Ubatch Size** einstel
 *   **Zusätzliche Flags (optional):** Freies Textfeld für weitere `llama-server`-Flags, z. B. `--no-mmap --threads-batch 8`. Sie werden beim Start unverändert ans Ende der Kommandozeile angehängt und in `config.json` gemerkt. Doppelt gesetzte Flags können die Felder oben überschreiben oder einen Startfehler auslösen.
 
 ### 5.3 Persistenter Workspace
-Der gewählte Modell-Ordner und der Workspace bleiben nun dauerhaft gespeichert. Relative Dateinamen (wie `index.html`) werden automatisch im Workspace gesucht. Änderungen in der **Jarvis-UI** werden sofort vom **MCP-Server** (`llama.cpp`) übernommen.
+Der gewählte Modell-Ordner und der Workspace bleiben nun dauerhaft gespeichert. Relative Dateinamen (wie `index.html`) werden automatisch im Workspace gesucht.
 
 ⚖️ **Der Hardware "Sweet Spot" (Stabilität)**
 Wenn du große Modelle (**12B+**) auf einer 8GB Karte nutzt, kann der VRAM bei langen Chats vollaufen und zu Verbindungsabbrüchen führen.
@@ -639,13 +635,13 @@ Jarvis kann komplexe Aufgaben durch eine Abfolge von Schritten lösen:
 *   **Historie-Komprimierung:** Automatische Zusammenfassung der Chat-Historie ab einem einstellbaren Schwellwert (Standard 70 % des Contexts). Die letzten Nachrichten und die aktuelle Frage bleiben erhalten.
 *   **Multi-Step Detection:** Automatische Erkennung unvollständiger Aufgaben nach Tool-Ausführungen. Jarvis prüft nach jedem Tool, ob die ursprüngliche Aufgabe noch nicht abgeschlossen ist und führt sie automatisch fort.
 *   **Chat-Historie RAG:** Projekt-basierte Speicherung der Konversationshistorie in ChromaDB. Ermöglicht semantische Suche in alten Gesprächen und unbegrenzte Kontexthistorie ohne Token-Limit.
-*   **MCP (Model Context Protocol):** Ein offenes Protokoll von Anthropic, das KI-Anwendungen mit externen Tools und Datenquellen verbindet. Jarvis fungiert als MCP-Server und stellt seine **21 Tools** (Datei, Web, Trends, Info) für andere AI-Apps wie `llama.cpp` WebUI bereit.
+*   **MCP (Model Context Protocol):** Ein offenes Protokoll von Anthropic, das KI-Anwendungen mit externen Tools und Datenquellen verbindet. Jarvis selbst bringt keinen MCP-Server mit, siehe Kapitel 18.
 
 ---
 ## ❓ 14. FAQ (Häufige Fragen)
 
 **Brauche ich eine Internetverbindung?**
-Nein. Modell, Embeddings, RAG, Gedächtnis und Verlauf laufen lokal, und auch die Oberfläche lädt nichts aus dem Internet (Tailwind, Font Awesome und Mermaid liegen in `static/vendor/`, die Token-Tabelle in `tiktoken_cache/`). Internet brauchen nur Websuche, Trend- und Info-Tools, Crawl4AI und MCP-Server im Netz.
+Nein. Modell, Embeddings, RAG, Gedächtnis und Verlauf laufen lokal, und auch die Oberfläche lädt nichts aus dem Internet (Tailwind, Font Awesome und Mermaid liegen in `static/vendor/`, die Token-Tabelle in `tiktoken_cache/`). Internet brauchen nur Websuche, Trend- und Info-Tools und Crawl4AI.
 
 **Welches Modell soll ich verwenden?**
 Für die besten Ergebnisse empfehlen wir Modelle im **Q4_K_M** oder **Q5_K_M** Quantisierungsbereich. Qwen3.5-9B bietet gute Balance zwischen Qualität und Geschwindigkeit.
@@ -790,48 +786,16 @@ Bei Tool-Fehlern fragt Jarvis jetzt nach Alternativen:
 
 ---
 
-## 🌐 18. MCP-Server (Model Context Protocol)
+## 🌐 18. MCP: V.I.N.C.E.N.T.
 
-Jarvis kann als **MCP-Server** fungieren und seine Tools für andere KI-Anwendungen bereitstellen. Mit **MCP** können andere AI-Apps wie `llama.cpp` WebUI auf Jarvis-Tools zugreifen.
+Mit **MCP** (Model Context Protocol) können andere KI-Anwendungen wie die `llama.cpp` WebUI Tools nutzen. Jarvis bringt dafür keinen eigenen Server mehr mit. Nimm das separate Projekt **[V.I.N.C.E.N.T.](https://github.com/bagueDev/V.I.N.CENT)**.
 
-### 18.1 Was ist MCP?
-Das Model Context Protocol (MCP) ist ein offenes Protokoll von Anthropic, das KI-Anwendungen mit externen Tools und Datenquellen verbindet. Es ermöglicht:
-*   **Tool-Sharing:** Tools eines Systems für andere Apps verfügbar machen.
-*   **Standardisiertes Interface:** Einheitliche Kommunikation zwischen AI-Apps.
-*   **Erweiterbarkeit:** Neue Tools können einfach hinzugefügt werden.
+*   **Installation:** Getrennt von Jarvis, Anleitung in dessen README.
+*   **Adresse:** Standardmäßig `http://127.0.0.1:8000/mcp`.
+*   **Eigene Daten:** V.I.N.C.E.N.T. hat ein eigenes Gedächtnis und eigenes RAG. Auf die Daten von Jarvis greift es nicht zu.
+*   **llama.cpp WebUI:** Startet Jarvis den `llama-server`, ist `--webui-mcp-proxy` schon gesetzt. Trage die Adresse in den MCP-Einstellungen der WebUI ein.
 
-### 18.2 Nutzung mit `llama.cpp` WebUI
-Die einfachste Möglichkeit, MCP mit Jarvis zu nutzen, ist über die `llama.cpp` WebUI.
-
-**Voraussetzungen:**
-*   Jarvis muss mit dem Custom UI laufen (`server.py`).
-*   `llama-server` muss mit `--webui-mcp-proxy` Flag gestartet werden (Automatisch aktiviert in Jarvis).
-
-**Schritt für Schritt:**
-1. MCP-Server starten (im Jarvis-UI).
-2. Öffne die `llama.cpp` WebUI im Browser.
-3. Gehe zu MCP/Einstellungen $\rightarrow$ Füge neuen MCP-Server hinzu: Name: Jarvis, URL: `http://localhost:8000/mcp`, Transport: `streamable-http`.
-4. Tools verwenden: Alle **64 Jarvis-Tools** sind jetzt verfügbar.
-
-### 18.3 Verfügbare MCP-Tools
-Jarvis stellt 64 Tools über MCP bereit, darunter:
-*   **Datei-Operationen (11 Tools):** `read_file`, `write_file`, `append_to_file`, `patch_file`, etc.
-*   **Browser-Automation (14 Tools):** `browser_open`, `browser_navigate`, `browser_click`, etc.
-*   **Web & Suche (7 Tools):** `web_scrape`, `duckduckgo_search`, `tavily_search`, etc.
-*   **Trends (7 Tools):** `youtube_trending`, `github_trending`, `google_trends`, etc.
-*   **Info & Utilities (5 Tools):** `weather`, `jarvis_status`, `create_diagram`, etc.
-*   **Self-Learning & Skills (8 Tools):** `learn_skill`, `use_skill`, `list_skills`, etc.
-*   **Gedächtnis (5 Tools):** `save_memory`, `search_memory`, `list_memory`, etc. – das Gedächtnis ist **derselbe Speicher** wie im Jarvis-Chat und liegt im Jarvis-Server. Für diese Tools muss `server.py` laufen (`./start.sh`).
-*   **Projekt & RAG (4 Tools):** `analyze_project`, `add_project_to_rag`, `clear_project_rag`, `search_rag`. `search_rag` durchsucht dieselbe Wissensbasis wie der Jarvis-Chat: hochgeladene Dokumente, URLs, importierte Chats (ChatGPT, Claude, llama.cpp) und Projekt-Code. Es liefert nur Treffer, die wirklich zur Frage passen. Das Projekt-RAG landet ebenfalls im Jarvis-RAG, es gibt nur eine Datenbank. Auch diese Tools brauchen den laufenden `server.py`.
-
-### 18.4 Sicherheit
-Der MCP-Server hat dieselben Sicherheitsmechanismen wie Jarvis:
-*   **Lokaler Zugriff:** Nur `localhost` (Port 8000).
-*   **Prompt-Injection Schutz:** Gefährliche Befehle werden blockiert.
-*   **Path Safety:** Nur erlaubte Dateipfade sind zugänglich.
-*   **Command Blacklist:** `rm -rf`, `dd`, `sudo`, etc. sind verboten.
-
-💡 **Gut zu wissen:** Der MCP-Server läuft unabhängig vom Chat. Du kannst Jarvis normal weiter nutzen, während andere AI-Apps auf die Tools zugreifen.
+💡 **Gut zu wissen:** Welche Tools Jarvis selbst im Chat nutzt, zeigt der Tab **Tool-Übersicht**.
 
 ---
 **Jarvis Edition – Benutzerhandbuch V3.2**

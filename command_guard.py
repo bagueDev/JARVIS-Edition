@@ -1,4 +1,4 @@
-"""Prüfung der Argumente für das Tool run_command (Chat und MCP-Server).
+"""Prüfung der Argumente für das Tool run_command.
 
 run_command startet Programme ohne Shell. Hier wird zusätzlich geprüft, dass die Datei-Argumente
 im erlaubten Bereich liegen. Wie bei code_guard.py gilt: Das ist ein Schutz gegen Fehler des

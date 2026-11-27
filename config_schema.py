@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 
 class JarvisConfig(BaseModel):
-    # Unbekannte Keys (allowed_paths, mcp_port, default_model, ...) bleiben erlaubt
+    # Unbekannte Keys (allowed_paths, default_model, ...) bleiben erlaubt
     model_config = ConfigDict(extra="allow", validate_assignment=False)
 
     tool_mode: str = "edit"
@@ -43,7 +43,6 @@ class JarvisConfig(BaseModel):
     allowed_hosts: Optional[List[str]] = None
     allowed_origins: Optional[List[str]] = None
 
-    mcp_port: int = Field(8000, ge=1, le=65535)
     kokoro_url: str = "http://127.0.0.1:7865"
     kokoro_lang: str = "DE"
     kokoro_voice: Optional[str] = None
