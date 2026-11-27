@@ -15,6 +15,7 @@
     * [4.7 Thinking-Trennung](#47-thinking-trennung)
     * [4.8 Tool-Status](#48-tool-status)
     * [4.9 Spracheingabe](#49-spracheingabe-mikrofon)
+    * [4.10 Vor Aktionen nachfragen](#410-vor-aktionen-nachfragen)
 5. [Setup-Tab (Modell-Auswahl)](#5-setup-dashboard-20)
 6. [Parameter-Tab](#6-parameter-tab)
 7. [RAG-Tab (Dokumente)](#7-rag-tab-dokumente)
@@ -256,6 +257,31 @@ Du kannst deine Nachricht sprechen, statt sie zu tippen. Die Erkennung läuft mi
 
 Aufnahmen werden nicht gespeichert.
 
+### 4.10 Vor Aktionen nachfragen
+Jarvis kann vor jeder Änderung anhalten und auf dein Ja warten. Praktisch beim Debuggen und Refactoring: Du siehst jede Änderung, bevor sie passiert.
+
+**Einschalten:** Tab **Settings** → **Vor Aktionen nachfragen**. Der Schalter ist anfangs aus.
+
+Unter dem Chat erscheint dann eine Box mit der betroffenen Datei und einer Vorschau:
+
+| Aktion | Vorschau |
+|--------|----------|
+| Datei ändern oder neu schreiben | Unterschied zum bisherigen Inhalt (rot = entfällt, grün = neu) |
+| Datei löschen | Größe und Inhalt der Datei |
+| Befehl oder Python ausführen | Der vollständige Befehl bzw. Code |
+| Alles andere | Die Angaben, mit denen das Tool aufgerufen wird |
+
+*   **Ausführen:** Die Aktion läuft, danach arbeitet das Modell weiter.
+*   **Ablehnen:** Nichts passiert. Das Modell erfährt die Ablehnung und, wenn du etwas ins Feld daneben schreibst, auch deinen Hinweis (z. B. „erst die Tests anpassen“).
+*   **Weitere Dateiänderungen in diesem Auftrag ohne Rückfrage:** Für längere Umbauten. Gilt nur für Schreiben, Ändern und Anhängen im erlaubten Ordner und nur bis zur fertigen Antwort. Löschen, Ausführen und `config.json` fragen weiterhin.
+*   **Stop**, **Neuer Chat** oder 10 Minuten ohne Antwort: Die Aktion wird nicht ausgeführt.
+*   Wird die Datei geändert, während die Box offen ist (z. B. in deinem Editor), überschreibt Jarvis nichts, sondern meldet das dem Modell.
+
+**Gefragt wird bei:** Dateien und Ordnern anlegen, ändern, löschen oder herunterladen, Dokumente, Tabellen, Diagramm-Dateien und Videos erzeugen, `run_python`, `run_command` (außer `ls` und `cat`), Klicken und Tippen im Browser, Erinnerungen, Skills und Projekt-RAG löschen.
+**Nicht gefragt wird bei:** Lesen und Suchen, Erinnerungen speichern, Skills anlegen oder freigeben, Projekt ins RAG laden.
+
+💡 **Gut zu wissen:** `node` fragt immer, auch bei ausgeschaltetem Schalter. Im Modus `read_only` wird Schreibendes wie bisher abgelehnt. Direkte Chat-Kommandos (4.5) bestätigst du mit `/confirm`. Für externe MCP-Programme gilt der Schalter nicht. Ein bestätigter Befehl kann trotzdem noch vom Sicherheitsfilter blockiert werden. Behalte die Box im Blick, bevor du **Ausführen** klickst: Python- und `node`-Code kann alles, was dein Benutzerkonto darf.
+
 ---
 
 ## ⚙️ 5. Setup-Dashboard 2.0
@@ -403,7 +429,7 @@ Der **Tools-Tab** ermöglicht erweiterte Funktionen wie Dateiverarbeitung und Pr
 *   `read_only`: Nur Dateien lesen, keine Änderungen.
 *   `edit`: Dateien lesen **UND** schreiben/bearbeiten.
 
-⚠️ **Achtung:** Im `edit`-Modus kann das Modell Dateien erstellen, ändern und löschen. Jarvis hat jedoch einen integrierten **Prompt-Injection Schutz**.
+⚠️ **Achtung:** Im `edit`-Modus kann das Modell Dateien erstellen, ändern und löschen. Jarvis hat jedoch einen integrierten **Prompt-Injection Schutz**. Wenn du vorher gefragt werden willst, schalte [Vor Aktionen nachfragen](#410-vor-aktionen-nachfragen) ein.
 
 ### 8.2 Prompt-Injection Schutz
 Jarvis verfügt über einen integrierten Schutz gegen schädliche Prompts:
@@ -553,11 +579,11 @@ Jarvis kann komplexe Aufgaben durch eine Abfolge von Schritten lösen:
 
 ### Code debuggen
 1. Scanne den Projekt-Ordner im Tools-Tab.
-2. Setze den Modus auf **"edit"**.
+2. Setze den Modus auf **"edit"** und schalte bei Bedarf [Vor Aktionen nachfragen](#410-vor-aktionen-nachfragen) ein.
 3. Frage: "Analysiere das Projekt in `/pfad/` und finde Fehler".
 4. Jarvis liest die Dateien und identifiziert Probleme.
 5. Frage: "Behebe den Fehler in `test.py`".
-6. Jarvis wendet den Fix an.
+6. Jarvis wendet den Fix an. Mit eingeschalteter Rückfrage siehst du vorher den Unterschied und kannst ablehnen.
 
 ### Dokument analysieren
 1. Lade das Dokument im RAG-Tab hoch (PDF, DOCX, XLSX, PPTX, TXT, MD).
@@ -632,7 +658,7 @@ Mögliche Ursachen:
 Ja! Nutze den **RAG-Tab** für Dokumente (PDF, DOCX, XLSX, PPTX, TXT, MD, HTML, CSV, JSON) oder Web-URLs. Diese werden lokal indexiert.
 
 **Wie sicher ist Jarvis?**
-Alle Daten bleiben lokal. Der erlaubte Ordner begrenzt den Dateizugriff. Im `read_only`-Modus können keine Dateien geändert werden. Backups werden automatisch in `.backups/` erstellt.
+Alle Daten bleiben lokal. Der erlaubte Ordner begrenzt den Dateizugriff. Im `read_only`-Modus können keine Dateien geändert werden. Mit [Vor Aktionen nachfragen](#410-vor-aktionen-nachfragen) passiert eine Änderung erst nach deinem Ja. Backups werden automatisch in `.backups/` erstellt.
 
 ---
 

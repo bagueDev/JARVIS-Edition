@@ -328,6 +328,28 @@
                         </div>
                     </div>
                     
+                    <!-- Rückfrage vor einer Aktion -->
+                    <div id="confirm-panel" class="hidden flex-shrink-0 mx-6 mb-4 p-4 bg-gray-800 border border-yellow-500 rounded-lg" role="alertdialog" aria-labelledby="confirm-title">
+                        <div id="confirm-title" class="font-semibold text-yellow-400"></div>
+                        <div id="confirm-target" class="text-xs text-gray-300 font-mono break-all mt-1"></div>
+                        <pre id="confirm-detail" class="mt-2 p-3 bg-gray-900 rounded text-xs font-mono overflow-auto whitespace-pre-wrap break-all" style="max-height: 35vh"></pre>
+                        <label id="confirm-allow-row" class="hidden items-center gap-2 mt-3 text-sm text-gray-300 cursor-pointer">
+                            <input type="checkbox" id="confirm-allow-edits" class="w-4 h-4">
+                            Weitere Dateiänderungen in diesem Auftrag ohne Rückfrage (Löschen und Ausführen fragt weiter)
+                        </label>
+                        <div class="flex flex-wrap items-center gap-3 mt-3">
+                            <button type="button" onclick="answerConfirm(true)" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded font-semibold">
+                                <i class="fas fa-check mr-2"></i>Ausführen
+                            </button>
+                            <button type="button" onclick="answerConfirm(false)" class="px-4 py-2 bg-red-600 hover:bg-red-700 rounded font-semibold">
+                                <i class="fas fa-times mr-2"></i>Ablehnen
+                            </button>
+                            <input type="text" id="confirm-note" maxlength="2000" placeholder="Bei Ablehnung: was soll anders werden? (optional)"
+                                class="flex-1 px-3 py-2 bg-gray-700 border border-gray-600 rounded text-sm focus:outline-none focus:border-blue-500" style="min-width: 14rem">
+                        </div>
+                        <p class="text-xs text-gray-500 mt-2">Ohne Antwort wird nach 10 Minuten abgelehnt.</p>
+                    </div>
+                    
                     <!-- Input Area -->
                     <div class="flex-shrink-0 p-6 pt-0 space-y-4">
                         <!-- Image Preview -->
@@ -1162,6 +1184,18 @@
                                 <i class="fas fa-download mr-2"></i>Modell herunterladen
                             </button>
                             <p class="text-xs text-gray-500 mt-3">Im Chat <kbd>2× Strg</kbd> drücken (oder 🎤 anklicken), sprechen, noch einmal <kbd>2× Strg</kbd>: Der Text landet im Eingabefeld und wird nicht automatisch gesendet. <kbd>Esc</kbd> verwirft die Aufnahme. Läuft lokal auf der CPU, der VRAM bleibt frei; Aufnahmen werden nicht gespeichert.</p>
+                        </div>
+
+                        <!-- Vor Aktionen nachfragen -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-user-check mr-2 text-yellow-400"></i>Vor Aktionen nachfragen
+                            </h3>
+                            <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+                                <input type="checkbox" id="confirm-tools" class="w-4 h-4" onchange="saveConfirmSetting(this)">
+                                Jarvis fragt, bevor es Dateien ändert, löscht oder etwas ausführt
+                            </label>
+                            <p class="text-xs text-gray-500 mt-3">Im Chat erscheinen dann <b>Ausführen</b> und <b>Ablehnen</b>, mit Vorschau der Änderung (Diff), des Befehls oder des Codes. Danach arbeitet Jarvis weiter. Lesen und Suchen läuft ohne Rückfrage. <code>node</code> fragt immer, auch wenn der Schalter aus ist. Gilt nicht für externe MCP-Clients.</p>
                         </div>
 
                         <!-- Chat Management -->
@@ -2515,6 +2549,89 @@ loadTools();
             if (config.compact_pct !== undefined) {
                 document.getElementById('compact-pct').value = config.compact_pct;
             }
+            document.getElementById('confirm-tools').checked = config.confirm_tools === true;
+        }
+
+        // ============== VOR AKTIONEN NACHFRAGEN ==============
+        let pendingConfirm = null;
+
+        async function saveConfirmSetting(box) {
+            const wanted = box.checked;
+            try {
+                const form = new FormData();
+                form.append('enabled', wanted);
+                const data = await (await fetch('/api/set-confirm', { method: 'POST', body: form })).json();
+                if (!data.success) throw new Error(data.error);
+                box.checked = data.confirm_tools;
+                showToast(data.confirm_tools ? 'Jarvis fragt jetzt vor Aktionen nach' : 'Rückfragen ausgeschaltet', 'success');
+            } catch (e) {
+                console.error('Einstellung nicht gespeichert:', e);
+                box.checked = !wanted;
+                showToast('Einstellung konnte nicht gespeichert werden', 'error');
+            }
+        }
+
+        // Alles aus der Anfrage stammt vom Modell oder aus Dateien: nur als Text einsetzen, nie als HTML
+        function showConfirmPanel(request) {
+            closeToolModal();
+            hideAllIndicators();
+            pendingConfirm = request;
+            document.getElementById('confirm-title').textContent = `⏸️ ${request.title} (${request.tool})`;
+            document.getElementById('confirm-target').textContent = request.target || '';
+            const detail = document.getElementById('confirm-detail');
+            detail.textContent = '';
+            if (request.kind === 'diff') {
+                String(request.detail || '').split('\n').forEach((line, i, all) => {
+                    const row = document.createElement('span');
+                    row.textContent = line + (i < all.length - 1 ? '\n' : '');
+                    if (line.startsWith('+++') || line.startsWith('---')) row.className = 'text-gray-500';
+                    else if (line.startsWith('+')) row.className = 'text-green-400';
+                    else if (line.startsWith('-')) row.className = 'text-red-400';
+                    else if (line.startsWith('@@')) row.className = 'text-blue-400';
+                    detail.appendChild(row);
+                });
+            } else {
+                detail.textContent = request.detail || '';
+            }
+            const allow = document.getElementById('confirm-allow-row');
+            allow.classList.toggle('hidden', !request.can_allow_edits);
+            allow.classList.toggle('flex', !!request.can_allow_edits);
+            document.getElementById('confirm-allow-edits').checked = false;
+            document.getElementById('confirm-note').value = '';
+            document.getElementById('confirm-panel').classList.remove('hidden');
+            detail.scrollTop = 0;
+            const messages = document.getElementById('chat-messages');
+            messages.scrollTop = messages.scrollHeight;
+            // Meldung nur, wenn man gerade in einem anderen Tab ist; sonst verdeckt sie die Knöpfe
+            if (document.getElementById('tab-chat').classList.contains('hidden')) {
+                showToast('Jarvis wartet im Chat auf deine Bestätigung', 'warning', 6000);
+            } else {
+                playToastSound();
+            }
+        }
+
+        function hideConfirmPanel() {
+            pendingConfirm = null;
+            document.getElementById('confirm-panel').classList.add('hidden');
+        }
+
+        function answerConfirm(approved) {
+            const request = pendingConfirm;
+            if (!request) return;
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                hideConfirmPanel();
+                showToast('Verbindung getrennt, nichts wurde ausgeführt', 'error', 8000);
+                return;
+            }
+            ws.send(JSON.stringify({
+                type: 'confirm_response',
+                id: request.id,
+                approved: approved,
+                allow_edits: approved && request.can_allow_edits && document.getElementById('confirm-allow-edits').checked,
+                note: approved ? '' : document.getElementById('confirm-note').value
+            }));
+            hideConfirmPanel();
+            if (approved) showToolModal(`🔧 ${request.tool} wird ausgeführt...`);
         }
         
 
@@ -3804,6 +3921,7 @@ loadTools();
         
         // ============== CHAT ==============
         function newChat() {
+            if (pendingConfirm) stopChat();     // offene Rückfrage gehört zum alten Chat
             chatHistory = [];
             currentChatFile = null;
             renderChat();
@@ -3961,8 +4079,12 @@ loadTools();
                     document.getElementById('tool-indicator-text').textContent = data.status;
                     showToolModal(data.status);
                     break;
+                case 'confirm_request':
+                    showConfirmPanel(data);
+                    break;
                 case 'tool_result':
                     closeToolModal();
+                    hideConfirmPanel();
                     // Sync history if provided
                     if (data.history) {
                         chatHistory = data.history;
@@ -4339,6 +4461,7 @@ loadTools();
         }
         
         function hideAllIndicators() {
+            hideConfirmPanel();
             document.getElementById('thinking-indicator').classList.add('hidden');
             document.getElementById('progress-container').classList.add('hidden');
             document.getElementById('tool-indicator').classList.add('hidden');
@@ -4412,6 +4535,7 @@ loadTools();
         }
 
         async function loadChat(filename) {
+            if (pendingConfirm) stopChat();     // offene Rückfrage gehört zum alten Chat
             const res = await fetch(`/api/chat/${filename}`);
             const data = await res.json();
             chatHistory = data.history || [];

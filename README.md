@@ -54,6 +54,7 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_ser
 - **Langzeit-Gedächtnis** – Fakten in ChromaDB speichern und per Vektorsuche wiederfinden (via Ollama `nomic-embed-text`)
 - **RAG** – PDF-, DOCX-, XLSX-, PPTX-, TXT-/MD-/HTML-/CSV-Dokumente oder Web-URLs einlesen und über den Chat befragen
 - **Browser-Automation** – Playwright-basiert mit `structured_snapshot` + Self-Healing `auto_click`
+- **Vor Aktionen nachfragen (optional)** – Jarvis zeigt Diff, Befehl oder Code und wartet auf **Ausführen** oder **Ablehnen**; danach arbeitet das Modell weiter
 - **Direkter Tool-Router** – Kurzkommandos wie `list memory` oder `merke: <fakt>` werden ohne Modell sofort ausgeführt
 - **MCP-Server** – Jarvis-Tools für andere AI-Apps (z. B. llama.cpp WebUI) via Model Context Protocol bereitstellen
 - **GPU-Beschleunigung** – Volle GPU-Nutzung über NVIDIA CUDA (llama.cpp; alternativ Vulkan für AMD), KV-Cache-Komprimierung für ~72% VRAM-Ersparnis
@@ -518,7 +519,7 @@ Die komplette Tool-Liste wird dynamisch aus `backend.get_tools()` geladen (auch 
 | `run_python` | Python-Code ausführen (safety limited, max 8000 Zeichen) | read_only, edit |
 | `create_diagram` | Mermaid-Diagramme generieren (Architecture, Flowchart, Mindmap, …) | read_only, edit |
 | `create_table_file` | Formatierte HTML-Tabellen aus strukturierten Daten | edit |
-| `run_command` | `ls`, `cat` (auch read_only), `mkdir`, `rm`, `ffmpeg` im erlaubten Ordner; `node` nur nach Bestätigung mit `/confirm`; keine Pipes oder Umleitungen | read_only, edit |
+| `run_command` | `ls`, `cat` (auch read_only), `mkdir`, `rm`, `ffmpeg` im erlaubten Ordner; `node` nur nach Bestätigung (Knopf im Chat, bei direkten Kommandos `/confirm`); keine Pipes oder Umleitungen | read_only, edit |
 | `jarvis_status` | Status von Jarvis (Tools, Skills, Memory, Modell) | read_only |
 | `render_video` | HTML-Animation als MP4-Video rendern (nur im Chat, nicht über MCP) | edit |
 
@@ -662,6 +663,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | `batch_size` | Batch-Größe für das Modell (`-b`, wird an llama-server übergeben) | `512` |
 | `ubatch_size` | Micro-Batch-Größe (`-ub`, wird an llama-server übergeben) | `64` |
 | `tavily_api_key` | API Key für Tavily AI Websuche | - |
+| `confirm_tools` | Vor Aktionen nachfragen (Schalter im Settings-Tab) | `false` |
 | `stt_model` | Sprachmodell der Spracheingabe (`large-v3-turbo` oder `small`) | `large-v3-turbo` |
 | `stt_language` | Gesprochene Sprache (`de`, `en`, `auto`) | `de` |
 
@@ -752,6 +754,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | `/api/config` | GET | Aktuelle Konfiguration |
 | `/api/set-mode` | POST | Tool-Modus setzen |
 | `/api/set-base` | POST | Base-Folder setzen |
+| `/api/set-confirm` | POST | „Vor Aktionen nachfragen“ ein- oder ausschalten (`enabled`) |
 
 ### MCP
 
@@ -905,6 +908,10 @@ Skripte ohne `Origin`-Header (curl, MCP-Server) sind nur von der IP-Freigabe bet
 ## 🛡️ Sicherheit
 
 Jarvis verfügt über einen integrierten Schutz gegen Prompt-Injection-Angriffe (Sicherheitsstufe 2).
+
+### Vor Aktionen nachfragen
+
+Schalter im Settings-Tab (`confirm_tools`, anfangs aus). Bevor Jarvis im Chat Dateien ändert oder löscht, Befehle oder Python ausführt oder im Browser klickt, zeigt eine Box die betroffene Datei mit Diff, Befehl oder Code. Erst **Ausführen** startet die Aktion; **Ablehnen** (mit optionalem Hinweis), **Stop** oder 10 Minuten ohne Antwort führen nichts aus. Für Umbauten lassen sich weitere Dateiänderungen eines Auftrags gemeinsam freigeben, Löschen und Ausführen fragen weiter. Lesen und Suchen läuft ohne Rückfrage, `node` fragt immer. Für externe MCP-Clients gilt der Schalter nicht. Details im [Handbuch](Handbuch.md#410-vor-aktionen-nachfragen).
 
 ### Blockierte Befehle
 

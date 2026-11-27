@@ -364,6 +364,26 @@ def _with_safety_suffix(prompt: str) -> str:
         return prompt
     return prompt + SAFETY_SUFFIX
 
+async def ask_user_to_confirm(websocket: WebSocket, request: dict) -> dict:
+    """Schickt eine Rückfrage an die Oberfläche und wartet auf die Antwort. Ohne klares Ja: abgelehnt."""
+    await websocket.send_json({"type": "confirm_request",
+                               **{k: v for k, v in request.items() if k != "decision"}})
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + backend.CONFIRM_TTL_SECONDS
+    while True:
+        try:
+            text = await asyncio.wait_for(websocket.receive_text(), timeout=max(0.0, deadline - loop.time()))
+        except asyncio.TimeoutError:
+            return {"approved": False, "note": "Keine Antwort in der vorgesehenen Zeit."}
+        try:
+            data = json.loads(text)
+        except ValueError:
+            continue
+        if (isinstance(data, dict) and data.get("type") == "confirm_response"
+                and data.get("id") == request["id"]):
+            return {"approved": data.get("approved") is True, "note": str(data.get("note") or ""),
+                    "allow_edits": data.get("allow_edits") is True}
+
 @app.websocket("/ws/chat")
 async def websocket_chat(websocket: WebSocket):
     print("[WS] New connection")
@@ -553,9 +573,20 @@ flowchart TD
                                 "type": "generating",
                                 "status": status
                             })
+                        
+                        # Rückfrage vor einer Aktion: das Tool läuft erst nach der Antwort weiter
+                        if len(item) > 4:
+                            try:
+                                item[4]["decision"] = await ask_user_to_confirm(websocket, item[4])
+                            except Exception:
+                                # Verbindung weg (Stop gedrückt): nichts ausführen, Chat sauber beenden
+                                await asyncio.to_thread(gen.close)
+                                raise WebSocketDisconnect()
                             
                     except StopIteration:
                         break
+                    except WebSocketDisconnect:
+                        raise
                     except Exception as e:
                         print(f"[WS] Stream error: {e}")
                         break
@@ -564,6 +595,8 @@ flowchart TD
                     "type": "done",
                     "status": "Fertig"
                 })
+            except WebSocketDisconnect:
+                raise
             except Exception as e:
                 print(f"[WS] Generate error: {e}")
                 await websocket.send_json({
@@ -1181,7 +1214,8 @@ async def get_config():
         "llama_cpp_dir": config.get("llama_cpp_dir"),
         "chat_template": config.get("chat_template", ""),
         "context": config.get("context", 32768),
-        "compact_pct": config.get("compact_pct", 70)
+        "compact_pct": config.get("compact_pct", 70),
+        "confirm_tools": backend._confirm_enabled()
     }
 
 @app.post("/api/set-base")
@@ -1195,6 +1229,15 @@ async def set_tool_mode(mode: str = Form()):
     """Set tool mode (read/edit)"""
     backend.set_tool_mode(mode)
     return {"success": True, "tool_mode": backend.tool_mode}
+
+@app.post("/api/set-confirm")
+async def set_confirm_tools(enabled: bool = Form()):
+    """"Vor Aktionen nachfragen" ein- oder ausschalten (wirkt sofort)."""
+    try:
+        save_config({"confirm_tools": enabled})
+    except OSError as e:
+        return {"success": False, "error": str(e), "confirm_tools": backend._confirm_enabled()}
+    return {"success": True, "confirm_tools": backend._confirm_enabled()}
 
 # === RAG ===
 

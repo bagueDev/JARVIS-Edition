@@ -9,6 +9,8 @@ import time
 import shlex  # <--- NEU: Für sichere Shell-Befehle
 import html
 import base64
+import difflib     # Vorschau vor dem Bestätigen
+import hashlib
 import subprocess  # Für Sprachausgabe
 import requests
 import re          # Für das Filtern der  \i Tags
@@ -3315,13 +3317,14 @@ class LLMBackend:
 
     def _strip_ui_markup(self, text):
         """Entfernt reine UI-Dekoration aus früheren Assistant-Antworten, bevor sie wieder ans Modell gehen:
-        <details>-Blöcke (Tool-Ergebnisse, Denkprozess) und die Statuszeilen '_🔧 x wird ausgeführt..._'.
+        <details>-Blöcke (Tool-Ergebnisse, Denkprozess) und die Statuszeilen '_🔧 x wird ausgeführt..._'
+        bzw. '_⏸️ x: Bestätigung angefragt_'.
         Sonst ahmt das Modell diese Blöcke nach (Fake-Tool-Text statt echtem Tool-Aufruf/Antwort) und der
         Verlauf wird durch alte Tool-Ausgaben unnötig groß. Der Chat in der UI bleibt unverändert."""
         if not isinstance(text, str) or not text:
             return text
         text = re.sub(r"<details[\s\S]*?</details>", "", text, flags=re.IGNORECASE)
-        text = re.sub(r"(?m)^[ \t]*_[^\n]*wird ausgeführt\.\.\._[ \t]*$", "", text)
+        text = re.sub(r"(?m)^[ \t]*_[^\n]*(?:wird ausgeführt\.\.\.|: Bestätigung angefragt)_[ \t]*$", "", text)
         text = re.sub(r"\n{3,}", "\n\n", text).strip()
         return text
 
@@ -3850,9 +3853,10 @@ class LLMBackend:
 
     # --- GENERATOR MIT FIXES ---
     # --- GENERATOR (FIX: Index -2 für User-Frage) ---
-    def _continue_with_tools(self, messages, history, system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, loop_count=0):
+    def _continue_with_tools(self, messages, history, system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, loop_count=0, approvals=None):
         """Continue the conversation after tool results have been collected."""
         log_debug(f"_continue_with_tools START loop={loop_count}, msgs={len(messages)}")
+        approvals = {} if approvals is None else approvals
         
         # Print last messages for debugging
         if messages and len(messages) >= 3:
@@ -4002,23 +4006,26 @@ class LLMBackend:
                 for i, (tool_name, args) in enumerate(all_tc):
                     # Yield tool status before execution
                     elapsed = time.time() - self.chat_start_time if self.chat_start_time else 0
-                    tool_status = f"🔧 {tool_name} wird ausgeführt..."
+                    tool_status = self._tool_status_line(tool_name, args, approvals)
                     if history and isinstance(history[-1], dict):
                         history[-1]['content'] += f"\n\n_{tool_status}_"
                     yield history, f"🔧 Tool: {tool_name}...", current_filename, self.pending_download
-                    result = self.execute_tool(tool_name, args)
+                    result, declined = yield from self._run_tool_gated(
+                        tool_name, args, history, current_filename, approvals)
                     messages.append({
                         "role": "tool", 
                         "tool_call_id": f"call_{tool_name}_{i}", 
                         "name": tool_name, 
                         # Prio 1/P2: Tool-Output als UNTRUSTED DATA markieren (UI-Anzeige bleibt roh)
-                        "content": self._mark_untrusted(result, f"tool:{tool_name}") if result else ""
+                        # eine Ablehnung kommt vom Benutzer und darf befolgt werden
+                        "content": result if declined or not result
+                        else self._mark_untrusted(result, f"tool:{tool_name}")
                     })
                     # Tool-Result als einklappbaren Block formatieren
                     result_preview = result[:300] + "..." if len(result) > 300 else result
                     result_block = f"""
 <details>
-<summary>🔧 **{tool_name}** ✅ ({len(result)} Zeichen)</summary>
+<summary>🔧 **{tool_name}** {"🛑 nicht ausgeführt" if declined else "✅"} ({len(result)} Zeichen)</summary>
 
 ```
 {result}
@@ -4030,7 +4037,7 @@ class LLMBackend:
                     yield history, f"✅ {tool_name} abgeschlossen", current_filename, self.pending_download
                 
                 # Simple MCP-style: After tool-execution, continue once (loop_count+1)
-                for item in self._continue_with_tools(messages, history, system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, loop_count + 1):
+                for item in self._continue_with_tools(messages, history, system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, loop_count + 1, approvals):
                     yield item
                 return
 
@@ -4092,6 +4099,7 @@ class LLMBackend:
 
     def generate_chat(self, history, system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, image_path=None, speak_active=False, search_active=False, compact_pct=0.0, context_size=0, rag_active=False):
         tool_loop_count = 0  # Track tool loop iterations        
+        approvals = {}  # im Chat erteilte Erlaubnisse, gelten nur für diesen Auftrag
         if self.current_model is None and not self.llama_server_url:
             history[-1]['content'] = "⚠️ Bitte lade zuerst ein Modell oder starte llama-server."
             yield history, "Fehler: Kein Modell", current_filename, None
@@ -4356,8 +4364,9 @@ class LLMBackend:
                 
                 # Extract tool calls from message
                 tc_list = message.get('tool_calls', [])
-                for tc in tc_list:
-                    idx = tc.get('index', 0)
+                for position, tc in enumerate(tc_list):
+                    # llama-server schickt ohne Streaming keinen "index": sonst bliebe nur der letzte Aufruf
+                    idx = tc.get('index', position)
                     if idx not in tool_call_buffer:
                         tool_call_buffer[idx] = {"name": "", "arguments": ""}
                     if tc.get('function', {}).get('name'):
@@ -4401,13 +4410,13 @@ class LLMBackend:
             all_tool_calls = []
             for tc in reasoning_tool_calls:
                 all_tool_calls.append(tc)
-            for name, args in native_tool_calls:
-                if args is not None:
-                    if not any(n == name for n, _ in all_tool_calls):
-                        all_tool_calls.append((name, args))
-            for name, args in content_tool_calls:
-                if not any(n == name for n, _ in all_tool_calls):
-                    all_tool_calls.append((name, args))
+            # Dasselbe Tool aus zwei Quellen zählt einmal; mehrere Aufrufe aus einer Quelle
+            # (z. B. drei patch_file beim Refactoring) laufen alle, nur exakt gleiche nicht
+            for source in (native_tool_calls, content_tool_calls):
+                earlier_names = {n for n, _ in all_tool_calls}
+                for call in source:
+                    if call[1] is not None and call[0] not in earlier_names and call not in all_tool_calls:
+                        all_tool_calls.append(call)
             
             log_debug(f"ALL_TOOL_CALLS: {all_tool_calls}")
 
@@ -4464,12 +4473,13 @@ class LLMBackend:
                     
                     # Yield tool status before execution
                     elapsed = time.time() - self.chat_start_time if self.chat_start_time else 0
-                    tool_status = f"🔧 {tool_name} wird ausgeführt..."
+                    tool_status = self._tool_status_line(tool_name, args, approvals)
                     if history:
                         self._ensure_assistant_msg(history)
                         history[-1]['content'] += f"\n\n_{tool_status}_"
                     yield history, f"🔧 Tool: {tool_name}...", current_filename, self.pending_download
-                    result = self.execute_tool(tool_name, args)
+                    result, declined = yield from self._run_tool_gated(
+                        tool_name, args, history, current_filename, approvals)
                     messages.append({"role": "tool", "tool_call_id": tool_call_id, "name": tool_name, "content": result if result else ""})
                     tool_results.append(result)
                     tools_executed += 1
@@ -4477,7 +4487,7 @@ class LLMBackend:
                     result_preview = result[:300] + "..." if len(result) > 300 else result
                     result_block = f"""
 <details>
-<summary>🔧 **{tool_name}** ✅ ({len(result)} Zeichen)</summary>
+<summary>🔧 **{tool_name}** {"🛑 nicht ausgeführt" if declined else "✅"} ({len(result)} Zeichen)</summary>
 
 ```
 {result}
@@ -4493,7 +4503,7 @@ class LLMBackend:
                 # If all tools were skipped, model doesn't understand requirements - stop loop
                 if tools_executed > 0 and tools_skipped == 0:
                     log_debug(f"Tools executed: {tools_executed}, continuing loop")
-                    continuation = self._continue_with_tools(messages, history, final_system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, tool_loop_count + 1)
+                    continuation = self._continue_with_tools(messages, history, final_system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, tool_loop_count + 1, approvals)
                     for item in continuation:
                         yield item
                 else:
@@ -4915,9 +4925,14 @@ class LLMBackend:
     CONFIRM_TOOLS = {
         "write_file", "delete_file", "patch_file", "create_document",
         "append_to_file", "create_table_file", "web_to_file", "fetch_and_save",
-        "run_python", "run_command", "render_video",
+        "run_python", "run_command", "render_video", "save_file", "download_file",
+        "create_directory", "create_diagram", "delete_memory", "delete_skill",
+        "clear_project_rag", "browser_click", "auto_click", "browser_type",
     }
     CONFIRM_TTL_SECONDS = 600
+    # Nur diese lassen sich im Chat für den Rest eines Auftrags freigeben; Löschen und Ausführen nie
+    FILE_EDIT_TOOLS = {"write_file", "patch_file", "append_to_file"}
+    PREVIEW_LIMIT = 60000
 
     # Schreibende/veraendernde Tools - im read_only-Modus weder ausfuehrbar noch
     # Teil des an das Modell gesendeten Tool-Schemas (spart Tokens bei jeder Anfrage).
@@ -4955,6 +4970,236 @@ class LLMBackend:
             return shlex.split(str((args or {}).get("command", "")))[0]
         except (ValueError, IndexError):
             return ""
+
+    def _needs_confirm(self, tool_name: str, args: dict) -> bool:
+        """Muss der Benutzer diesen Aufruf bestätigen? Aufrufe, die ohnehin abgelehnt werden, nicht."""
+        args = args or {}
+        if self.tool_mode == "read_only" and tool_name in self.WRITE_TOOLS:
+            return False
+        if tool_name == "run_command":
+            command = self._command_name(args)
+            if command not in self.RUN_COMMANDS or command in self.READ_ONLY_COMMANDS:
+                return False                    # ls und cat lesen nur
+            if self.tool_mode == "read_only":
+                return False
+            # node führt beliebigen Code aus: immer bestätigen, auch ohne confirm_tools
+            return command == "node" or self._confirm_enabled()
+        if tool_name == "create_diagram" and not args.get("save_to"):
+            return False
+        return tool_name in self.CONFIRM_TOOLS and self._confirm_enabled()
+
+    def _target_path(self, tool_name: str, args: dict) -> str:
+        """Datei, die ein Datei-Tool anfassen würde (gleiche Auflösung wie in execute_tool)."""
+        if tool_name == "download_file":
+            name = str(args.get("filename") or "")
+            if not name or os.path.isabs(name):
+                return name
+            return os.path.join(self.allowed_base or BASE_DIR, name.replace("..", ""))
+        path = args.get("filepath") or args.get("path") or ""
+        if not path and tool_name in ("write_file", "delete_file", "patch_file"):
+            path = args.get("file_path") or ""
+        path = str(path)
+        scan_root = getattr(self, "scan_root", "")
+        if path and tool_name != "save_file" and not os.path.isabs(path) and scan_root and os.path.isdir(scan_root):
+            path = os.path.join(scan_root, path)
+        return path
+
+    def _safety_block(self, args: dict):
+        """Meldung, wenn der Sicherheitsfilter diesen Aufruf ablehnt, sonst None."""
+        # Prüfe paths auf Path Traversal und kritische System-Pfade
+        for arg_key in ['path', 'root_path', 'file_path', 'filepath', 'save_to', 'url', 'filename']:
+            if arg_key in args and args[arg_key]:
+                if not _is_path_safe(str(args[arg_key])):
+                    return f"❌ Sicherheitswarnung: Zugriff auf kritischen Pfad verweigert: {args[arg_key]}"
+
+        # Prüfe Content auf gefährliche Befehle
+        if 'content' in args and args['content']:
+            content = str(args['content'])
+            is_safe, reason = _check_content_safety(content)
+            if not is_safe:
+                log_security_event("BLOCKED_CONTENT", f"{reason}: {content[:100]}...")
+                return f"❌ Sicherheitswarnung: {reason}. Diese Aktion wurde blockiert."
+
+        # Prüfe New-Content auf Injection
+        if 'new_content' in args and args['new_content']:
+            new_content = str(args['new_content'])
+            is_safe, reason = _check_content_safety(new_content)
+            if not is_safe:
+                log_security_event("BLOCKED_CONTENT", f"{reason} in new_content")
+                return f"❌ Sicherheitswarnung: {reason}. Diese Aktion wurde blockiert."
+        return None
+
+    @staticmethod
+    def _read_text(path):
+        """Dateiinhalt für die Vorschau; None, wenn nicht vorhanden oder keine Textdatei."""
+        try:
+            if os.path.getsize(path) > 2_000_000:
+                return None
+            with open(path, "r", encoding="utf-8", newline="") as f:
+                return f.read().replace("\r\n", "\n")
+        except (OSError, UnicodeDecodeError):
+            return None
+
+    @staticmethod
+    def _file_stamp(path):
+        """Fingerabdruck einer Datei: hat sie sich geändert, während auf die Antwort gewartet wurde?"""
+        try:
+            digest = hashlib.sha256()
+            with open(path, "rb") as f:
+                for block in iter(lambda: f.read(1 << 20), b""):
+                    digest.update(block)
+            return digest.hexdigest()
+        except OSError:
+            return "-"
+
+    @staticmethod
+    def _diff(old: str, new: str, name: str) -> str:
+        def lines(text):
+            result = text.splitlines(keepends=True)
+            if result and not result[-1].endswith("\n"):
+                result[-1] += "\n\\ Kein Zeilenumbruch am Dateiende\n"
+            return result
+        return "".join(difflib.unified_diff(lines(old), lines(new), f"{name} (bisher)", f"{name} (neu)"))
+
+    def _preview_action(self, tool_name: str, args: dict) -> dict:
+        """Beschreibt, was ein Aufruf tun würde, ohne etwas auszuführen.
+
+        Rückgabe: title, target, detail, kind ("diff" oder "text"), stamp. Steht "error" darin,
+        würde der Aufruf ohnehin scheitern und es wird nicht nachgefragt.
+        """
+        args = args or {}
+        preview = {"title": tool_name, "target": "", "detail": "", "kind": "text", "stamp": ""}
+        blocked = self._safety_block(args)
+        if blocked:
+            return {**preview, "error": blocked}
+        file_tools = {"write_file": "Datei schreiben", "create_document": "Dokument erstellen",
+                      "save_file": "Datei speichern", "download_file": "Datei speichern",
+                      "append_to_file": "An Datei anhängen", "patch_file": "Datei ändern",
+                      "delete_file": "Datei löschen"}
+        if tool_name in file_tools:
+            path = self._target_path(tool_name, args)
+            if not path:
+                return {**preview, "error": f"❌ {tool_name} requires 'path' or 'filepath' argument."}
+            # nichts außerhalb des erlaubten Ordners lesen, auch nicht für die Vorschau
+            if not self._is_path_allowed(path):
+                return {**preview, "error": f"❌ Sicherheitswarnung: Pfad außerhalb des erlaubten Ordners: {path}"}
+            exists = os.path.isfile(path)
+            if tool_name in ("patch_file", "delete_file") and not exists:
+                return {**preview, "error": f"❌ File not found: {path}"}
+            if tool_name == "append_to_file" and not exists:
+                return {**preview, "error": f"❌ Datei existiert nicht: {path}. Nutze write_file um sie zu erstellen."}
+            old = self._read_text(path) if exists else ""
+            name = os.path.basename(path)
+            key = "new_content" if tool_name == "patch_file" else "content"
+            text = args.get(key) or ""
+            if args.get("base64_content") and tool_name != "download_file":
+                try:
+                    text = base64.b64decode(args["base64_content"]).decode("utf-8")
+                except Exception as e:
+                    return {**preview, "error": f"❌ Fehler beim Dekodieren von base64_content: {e}"}
+                is_safe, reason = _check_content_safety(text)
+                if not is_safe:
+                    return {**preview, "error": f"❌ Sicherheitswarnung: {reason}. Diese Aktion wurde blockiert."}
+            text = str(text)
+            if tool_name in ("append_to_file", "save_file", "download_file") and not text:
+                return {**preview, "error": f"❌ {tool_name} requires 'content' argument."}
+            if tool_name == "append_to_file" and len(text) > 16000:
+                return {**preview, "error": f"❌ Content zu groß ({len(text)} Zeichen). Max 16000 Zeichen, "
+                                            "bitte auf mehrere append_to_file-Aufrufe aufteilen."}
+            preview.update(title=file_tools[tool_name], target=os.path.abspath(path),
+                           stamp=os.path.abspath(path) + "|" + self._file_stamp(path))
+            if tool_name == "delete_file":
+                content = "(keine Textdatei oder sehr groß)" if old is None else old or "(leer)"
+                preview["detail"] = f"{os.path.getsize(path)} Bytes\n\n{content}"
+                preview["title"] = "Datei löschen (Sicherung in .backups/)"
+            elif tool_name == "patch_file":
+                if old is None:
+                    return {**preview, "detail": "(Datei zu groß oder keine Textdatei für eine Vorschau)\n"
+                                                 + json.dumps(args, ensure_ascii=False, indent=2)}
+                has_new = args.get("new_content") is not None or bool(args.get("base64_content"))
+                new, _, error = self._patch_content(
+                    old, has_new, text, str(args.get("search_text") or ""), args.get("replace_all", False),
+                    args.get("start_line"), args.get("end_line"))
+                if error:
+                    return {**preview, "error": error}
+                preview.update(kind="diff", detail=self._diff(old, new, name) or "(keine Änderung)")
+            elif old is None or (exists and path.lower().endswith(".docx")):
+                preview["title"] += " (vorhandene Datei wird überschrieben)"
+                preview["detail"] = text
+            else:
+                new = old + text if tool_name == "append_to_file" else text.replace("\r\n", "\n")
+                if not exists:
+                    preview["title"] += " (neue Datei)"
+                preview.update(kind="diff", detail=self._diff(old, new, name) or "(keine Änderung)")
+        elif tool_name == "run_command":
+            preview.update(title="Befehl ausführen", detail=str(args.get("command", "")),
+                           target=str(args.get("workdir") or self.allowed_base or BASE_DIR))
+        elif tool_name == "run_python":
+            preview.update(title="Python-Code ausführen", detail=str(args.get("code", "")))
+        else:
+            target = (args.get("html_path") or args.get("filename") or args.get("save_to")
+                      or args.get("path") or args.get("url") or "")
+            preview.update(target=str(target), detail=json.dumps(args, ensure_ascii=False, indent=2))
+        if len(preview["detail"]) > self.PREVIEW_LIMIT:
+            cut = len(preview["detail"]) - self.PREVIEW_LIMIT
+            preview["detail"] = (preview["detail"][:self.PREVIEW_LIMIT]
+                                 + f"\n… gekürzt: {cut} weitere Zeichen werden hier nicht angezeigt")
+        return preview
+
+    def _asks_first(self, tool_name: str, args: dict, approvals: dict) -> bool:
+        """Wird im Chat nachgefragt? Freigegebene Dateiänderungen laufen im erlaubten Ordner durch."""
+        if not self._needs_confirm(tool_name, args):
+            return False
+        if not (approvals.get("edits") and tool_name in self.FILE_EDIT_TOOLS):
+            return True
+        # Freigabe gilt nur im erlaubten Ordner (nicht automatisch für Jarvis' eigene Dateien) und
+        # nie für die Konfiguration: darüber ließe sich die Rückfrage abschalten
+        path = self._target_path(tool_name, args or {})
+        if not path or not self.allowed_base:
+            return True
+        target, base = os.path.realpath(path), os.path.realpath(self.allowed_base)
+        return os.path.commonpath([target, base]) != base or target == os.path.realpath(self._config_file)
+
+    def _tool_status_line(self, tool_name: str, args: dict, approvals: dict) -> str:
+        if self._asks_first(tool_name, args, approvals):
+            return f"⏸️ {tool_name}: Bestätigung angefragt"
+        return f"🔧 {tool_name} wird ausgeführt..."
+
+    def _run_tool_gated(self, tool_name, args, history, current_filename, approvals):
+        """Führt ein Tool im Chat aus und fragt vorher nach, wenn nötig. Mit `yield from` nutzen.
+
+        Für eine Rückfrage liefert der Generator ein fünftes Element (dict). Der Aufrufer setzt darin
+        "decision" ({"approved", "note", "allow_edits"}) und fährt dann fort. Ohne ausdrückliches
+        Ja wird nichts ausgeführt. Rückgabe: (Ergebnis, vom Benutzer abgelehnt).
+        """
+        if not self._needs_confirm(tool_name, args):
+            return self.execute_tool(tool_name, args), False
+        if not self._asks_first(tool_name, args, approvals):
+            return self.execute_tool(tool_name, args, _skip_confirm=True), False
+        preview = self._preview_action(tool_name, args)
+        if preview.get("error"):
+            return preview["error"], False
+        request = {"id": secrets.token_hex(4), "tool": tool_name, "title": preview["title"],
+                   "target": preview["target"], "detail": preview["detail"], "kind": preview["kind"],
+                   "can_allow_edits": tool_name in self.FILE_EDIT_TOOLS, "decision": None}
+        asked = time.time()
+        yield history, "⏸️ Warte auf deine Entscheidung", current_filename, self.pending_download, request
+        if getattr(self, "chat_start_time", None):
+            self.chat_start_time += time.time() - asked     # Wartezeit zählt nicht als Rechenzeit
+        decision = request.get("decision") or {}
+        if decision.get("approved") is not True:
+            result = (f"🛑 Vom Benutzer abgelehnt: {tool_name} wurde NICHT ausgeführt. Wiederhole den "
+                      "Aufruf nicht unverändert; frage nach oder schlage etwas anderes vor.")
+            note = str(decision.get("note") or "").strip()[:2000]
+            if note:
+                result += f"\nHinweis des Benutzers: {note}"
+            return result, True
+        if self._preview_action(tool_name, args).get("stamp") != preview["stamp"]:
+            return (f"❌ Nicht ausgeführt: {preview['target']} wurde geändert, während auf die "
+                    "Bestätigung gewartet wurde. Lies die Datei neu und versuche es dann erneut."), False
+        if decision.get("allow_edits") is True and tool_name in self.FILE_EDIT_TOOLS:
+            approvals["edits"] = True
+        return self.execute_tool(tool_name, args, _skip_confirm=True), False
 
     def _prune_confirms(self):
         """Entfernt abgelaufene Pending-Confirms."""
@@ -5079,15 +5324,31 @@ class LLMBackend:
 
     def _patch_file(self, path, has_new, new_content, search_text, replace_all, start_line, end_line) -> str:
         """Tool patch_file: Text ersetzen (auch über mehrere Zeilen) oder Zeilenbereich austauschen."""
-        # Ohne new_content nicht raten: sonst würde ein vergessener Parameter Zeilen löschen
-        if not has_new:
-            return "❌ patch_file requires 'new_content' (leerer Text \"\" löscht)."
-        # Modelle schicken Wahrheitswerte manchmal als Text
-        replace_all = str(replace_all).strip().lower() in ("true", "1", "yes")
         with open(path, 'r', encoding='utf-8', newline='') as f:
             raw = f.read()
         # Mit \n arbeiten, Windows-Zeilenenden beim Speichern wiederherstellen
         eol = "\r\n" if "\r\n" in raw else "\n"
+        content, result, error = self._patch_content(
+            raw, has_new, new_content, search_text, replace_all, start_line, end_line)
+        if error:
+            return error
+        self._make_backup(path)
+        with open(path, 'w', encoding='utf-8', newline='') as f:
+            f.write(content.replace("\n", eol))
+        self.scan_root = os.path.dirname(path) or "."
+        return f"{result} | Gespeichert: {path}"
+
+    @staticmethod
+    def _patch_content(raw, has_new, new_content, search_text, replace_all, start_line, end_line):
+        """Berechnet das Ergebnis von patch_file. Rückgabe: (neuer Inhalt, Meldung, Fehler)."""
+        def fail(message):
+            return None, None, message
+
+        # Ohne new_content nicht raten: sonst würde ein vergessener Parameter Zeilen löschen
+        if not has_new:
+            return fail("❌ patch_file requires 'new_content' (leerer Text \"\" löscht).")
+        # Modelle schicken Wahrheitswerte manchmal als Text
+        replace_all = str(replace_all).strip().lower() in ("true", "1", "yes")
         content, search_text, new_content = (
             t.replace("\r\n", "\n") for t in (raw, search_text, new_content))
         lines = content.splitlines(keepends=True)
@@ -5098,9 +5359,9 @@ class LLMBackend:
 
         if search_text:
             if search_text not in content:
-                return (f"❌ '{short(search_text)}' nicht in Datei gefunden!\n\nAktueller Datei-Inhalt:\n"
-                        f"```\n{content[:2000]}...\n```\nBitte lese die Datei zuerst mit read_file_full und "
-                        "verwende exakt den Text der in der Datei vorkommt.")
+                return fail(f"❌ '{short(search_text)}' nicht in Datei gefunden!\n\nAktueller Datei-Inhalt:\n"
+                            f"```\n{content[:2000]}...\n```\nBitte lese die Datei zuerst mit read_file_full und "
+                            "verwende exakt den Text der in der Datei vorkommt.")
             first_line = content[:content.index(search_text)].count("\n") + 1
             if new_content == "" and "\n" not in search_text:
                 # Einzeiliger Suchtext mit leerem Ersatz: ganze Zeile(n) löschen
@@ -5122,9 +5383,9 @@ class LLMBackend:
             try:
                 start, end = int(start_line), int(end_line)
             except (TypeError, ValueError):
-                return "❌ patch_file: 'start_line' und 'end_line' müssen beide als Zahl angegeben werden."
+                return fail("❌ patch_file: 'start_line' und 'end_line' müssen beide als Zahl angegeben werden.")
             if not (1 <= start <= end and start <= len(lines) + 1):
-                return f"❌ patch_file: Zeilen {start}-{end} passen nicht, die Datei hat {len(lines)} Zeilen."
+                return fail(f"❌ patch_file: Zeilen {start}-{end} passen nicht, die Datei hat {len(lines)} Zeilen.")
             if new_content and not new_content.endswith("\n"):
                 new_content += "\n"
             head = "".join(lines[:start - 1])
@@ -5136,13 +5397,8 @@ class LLMBackend:
             content = new_content if new_content.endswith("\n") else new_content + "\n"
             result = "✅ Datei durch neuen Inhalt ersetzt"
         else:
-            return "❌ patch_file requires 'search_text' or 'start_line'+'end_line' or 'new_content'."
-
-        self._make_backup(path)
-        with open(path, 'w', encoding='utf-8', newline='') as f:
-            f.write(content.replace("\n", eol))
-        self.scan_root = os.path.dirname(path) or "."
-        return f"{result} | Gespeichert: {path}"
+            return fail("❌ patch_file requires 'search_text' or 'start_line'+'end_line' or 'new_content'.")
+        return content, result, None
 
     def execute_tool(self, tool_name: str, args: dict, _skip_confirm: bool = False, _from_user: bool = False) -> str:
         """Execute a tool and return a human-readable result."""
@@ -5157,36 +5413,15 @@ class LLMBackend:
         if self.tool_mode == "read_only" and tool_name in self.WRITE_TOOLS:
             return "❌ Tool use in read-only mode: write/modify operations are disabled. Switch to edit mode first."
 
-        # Prio 1/P3: Confirm-Gate (Opt-in via confirm_tools) fuer gefaehrliche Tools
-        if not _skip_confirm and self._confirm_enabled() and tool_name in self.CONFIRM_TOOLS:
+        # Prio 1/P3: Confirm-Gate. Im Chat fragt _run_tool_gated vorher nach; hier landen
+        # direkte Befehle, die dann mit /confirm bestätigt werden.
+        if not _skip_confirm and self._needs_confirm(tool_name, args):
             return self._request_confirm(tool_name, args or {})
-        # node führt beliebigen Code aus: immer bestätigen, auch ohne confirm_tools
-        if (not _skip_confirm and tool_name == "run_command" and self.tool_mode != "read_only"
-                and self._command_name(args) == "node"):
-            return self._request_confirm(tool_name, args)
-        
+
         # ===== SICHERHEITS-PRÜFUNGEN (Prompt-Injection Schutz) =====
-        # Prüfe paths auf Path Traversal und kritische System-Pfade
-        for arg_key in ['path', 'root_path', 'file_path', 'filepath', 'save_to', 'url', 'filename']:
-            if arg_key in args and args[arg_key]:
-                if not _is_path_safe(str(args[arg_key])):
-                    return f"❌ Sicherheitswarnung: Zugriff auf kritischen Pfad verweigert: {args[arg_key]}"
-        
-        # Prüfe Content auf gefährliche Befehle
-        if 'content' in args and args['content']:
-            content = str(args['content'])
-            is_safe, reason = _check_content_safety(content)
-            if not is_safe:
-                log_security_event("BLOCKED_CONTENT", f"{reason}: {content[:100]}...")
-                return f"❌ Sicherheitswarnung: {reason}. Diese Aktion wurde blockiert."
-        
-        # Prüfe New-Content auf Injection
-        if 'new_content' in args and args['new_content']:
-            new_content = str(args['new_content'])
-            is_safe, reason = _check_content_safety(new_content)
-            if not is_safe:
-                log_security_event("BLOCKED_CONTENT", f"{reason} in new_content")
-                return f"❌ Sicherheitswarnung: {reason}. Diese Aktion wurde blockiert."
+        blocked = self._safety_block(args)
+        if blocked:
+            return blocked
         # ===== ENDE SICHERHEITS-PRÜFUNGEN =====
         
         try:
