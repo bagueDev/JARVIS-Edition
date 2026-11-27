@@ -19,7 +19,6 @@ psutil==7.2.2
 # Bei GPU-Build (NVIDIA CUDA): CMAKE_ARGS="-DGGML_CUDA=on" pip install llama-cpp-python==0.3.16
 llama-cpp-python==0.3.16
 chromadb==1.5.5
-sentence-transformers==5.4.1
 tiktoken==0.12.0
 
 # --- Spracheingabe (läuft auf der CPU; Modell-Download im Settings-Tab) ---
