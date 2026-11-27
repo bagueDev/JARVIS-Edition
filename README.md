@@ -321,7 +321,7 @@ Jarvis:
 
 ### Offline-Betrieb
 
-Die Weboberfläche lädt nichts aus dem Internet: Tailwind CSS, Font Awesome und Mermaid liegen unter `static/vendor/` (Versionen und Lizenzen in `static/vendor/README.md`). Internet brauchen nur Funktionen, die es von Natur aus brauchen: Websuche (Tavily, DuckDuckGo), Crawl4AI und MCP-Server im Netz. Die Tabelle für das Token-Zählen (tiktoken `cl100k_base`) liegt in `tiktoken_cache/`, sonst würde sie beim ersten Start aus dem Internet geladen. Nach neuen Tailwind-Klassen in `static/index.html` einmal `tools/build_tailwind.sh` ausführen.
+Die Weboberfläche lädt nichts aus dem Internet: Tailwind CSS, Font Awesome, Mermaid und KaTeX liegen unter `static/vendor/` (Versionen und Lizenzen in `static/vendor/README.md`). Internet brauchen nur Funktionen, die es von Natur aus brauchen: Websuche (Tavily, DuckDuckGo), Crawl4AI und MCP-Server im Netz. Die Tabelle für das Token-Zählen (tiktoken `cl100k_base`) liegt in `tiktoken_cache/`, sonst würde sie beim ersten Start aus dem Internet geladen. Nach neuen Tailwind-Klassen in `static/index.html` einmal `tools/build_tailwind.sh` ausführen.
 
 ### RAG im Chat nur bei Bedarf
 
@@ -919,6 +919,7 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 * **Websuche** – DuckDuckGo-Checkbox für aktuelle Informationen aktivieren; bei Projekt-Fragen deaktivieren.
 * **Multi-Step** – Jarvis macht nach dem Lesen automatisch weiter. Wenn nicht: "Mache weiter!" sagen.
 * **Historie-Komprimierung** – Automatisch ab dem eingestellten Schwellwert (Standard 70 %) aktiv. Keine Aktion nötig.
+* **Mathe-Formeln** – LaTeX im Chat (`$$…$$`, `$…$`, `\[…\]`, `\(…\)`) wird mit KaTeX dargestellt, auch offline.
 * **Mermaid-Diagramme** – `create_diagram` für Flowcharts, Architektur und Sequenzdiagramme. Typische Modellfehler im Mermaid-Code (fehlende Kopfzeile, Klammern im Knotentext, `end` als Klassenname) repariert der Chat beim Anzeigen; was nicht zu retten ist, erscheint als aufklappbarer Hinweis mit Rohcode.
 * **Self-Learning** – `learn_skill` für gezieltes Training, `use_skill` zum Ausführen. (Auto-Pattern ist deaktiviert.)
 
@@ -1090,6 +1091,7 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 | **DuckDuckGo** | [duckduckgo.com](https://duckduckgo.com) | Klassische Websuche |
 | **crawl4ai** | [github.com/crawl4ai/crawl4ai](https://github.com/crawl4ai/crawl4ai) | Web Scraping |
 | **Playwright** | [playwright.dev](https://playwright.dev) | Browser Automatisierung |
+| **KaTeX** | [katex.org](https://katex.org) | Mathe-Formeln im Chat |
 | **Mermaid** | [mermaid.js.org](https://mermaid.js.org) | Diagramme as Code |
 | **Context7** | [mcp.context7.com](https://mcp.context7.com) | Bibliotheksdokumentation für LLMs |
 

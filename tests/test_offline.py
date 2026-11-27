@@ -15,6 +15,15 @@ def test_frontend_loads_no_external_scripts_or_styles():
         assert os.path.isfile(os.path.join(ROOT, "static", path)), path
 
 
+def test_katex_fonts_are_bundled():
+    base = os.path.join(ROOT, "static", "vendor", "katex")
+    css = open(os.path.join(base, "katex.min.css"), encoding="utf-8").read()
+    fonts = re.findall(r"url\((fonts/[^)]+\.woff2)\)", css)
+    assert fonts
+    for path in fonts:
+        assert os.path.isfile(os.path.join(base, path)), path
+
+
 def test_tiktoken_works_from_bundled_cache():
     import backend  # setzt TIKTOKEN_CACHE_DIR
     import tiktoken

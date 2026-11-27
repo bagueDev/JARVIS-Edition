@@ -11,6 +11,8 @@
     <meta name="theme-color" content="#0a1220">
     <script src="/static/vendor/mermaid.min.js"></script>
     <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+    <script src="/static/vendor/katex/katex.min.js"></script>
     <style>
         /* Auswahlfelder: explizit dunkel. Kein `color-scheme: dark` setzen - WebKitGTK (App-Fenster)
            zeichnet die Felder dann weiß. */
@@ -193,6 +195,8 @@
         .kanban-card.kanban-selected { border-color: #3b82f6 !important; background: rgba(30, 58, 138, .35) !important; }
         #verlauf-list.flex::-webkit-scrollbar { height: 10px; }
         #verlauf-list.flex::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 5px; }
+        /* Lange Formeln im Chat seitlich scrollen statt die Blase zu sprengen */
+        .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
     </style>
     <!-- Tailwind fest gebaut (statt CDN), damit Jarvis offline läuft: siehe static/vendor/README.md -->
     <link rel="stylesheet" href="/static/vendor/tailwind.css">
@@ -3764,9 +3768,10 @@ loadTools();
 
         function cleanupMermaidLeftovers(id) {
             // mermaid.render legt Hilfselemente direkt in <body> an und lässt sie bei Fehlern stehen
-            // (die "Syntax error"-Bombe außerhalb des Chats). Gezielt und zusätzlich allgemein entfernen.
+            // (die "Syntax error"-Bombe außerhalb des Chats).
+            // Nur die eigenen entfernen: Beim Streamen laufen mehrere Renderings, und mermaid arbeitet
+            // schon am nächsten Diagramm – dessen Hilfselement zu löschen ergibt "null ... firstChild".
             [id, 'd' + id, 'i' + id].forEach(x => { const n = document.getElementById(x); if (n) n.remove(); });
-            document.querySelectorAll('body > [id^="dmmd"], body > svg[id^="mmd"], body > div[id^="dmermaid"]').forEach(n => n.remove());
         }
 
         // Typische Modellfehler in Mermaid-Code reparieren. Wird nur benutzt, wenn der Originalcode
@@ -3867,6 +3872,43 @@ loadTools();
             return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
+        // --- Mathe (KaTeX) ----------------------------------------------------------------------
+        // Erkennt $$..$$, \[..\], \(..\) und $..$. Inline-Code und \$ bleiben unangetastet.
+        // Einzelne $ nur ohne Leerzeichen innen und ohne Ziffer danach, damit Preise Text bleiben.
+        const MATH_RE = /(`[^`\n]+`)|(\\\$)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$(?![\s$])((?:\\.|[^$\\\n])*?(?:\\.|[^$\\\s]))\$(?!\d)/g;
+        const mathCache = new Map();             // beim Streamen wird oft neu gezeichnet
+
+        function renderMath(tex, display) {
+            const key = (display ? 'D' : 'I') + tex;
+            let out = mathCache.get(key);
+            if (out === undefined) {
+                // trust bleibt aus: keine Links oder eigenes HTML aus Formeln
+                out = katex.renderToString(tex, { displayMode: display, throwOnError: false, strict: 'ignore',
+                                                  trust: false, maxSize: 50, maxExpand: 1000 });
+                if (mathCache.size > 500) mathCache.clear();
+                mathCache.set(key, out);
+            }
+            return out;
+        }
+
+        // Ersetzt Formeln durch Platzhalter, damit Escapen und Markdown sie nicht verändern
+        function extractMath(text, blocks) {
+            if (!window.katex) return text;
+            return text.replace(MATH_RE, (match, code, dollar, dd, bracket, paren, single) => {
+                if (code) return match;
+                if (dollar) return '$';
+                const tex = dd ?? bracket ?? paren ?? single;
+                if (tex.includes('__DYN_')) return match;      // Codeblock dazwischen: keine Formel
+                const display = dd !== undefined || bracket !== undefined;
+                try {
+                    blocks.push({ html: renderMath(tex.trim(), display), display });
+                } catch (e) {
+                    return match;
+                }
+                return `__DYN_MATH_${blocks.length - 1}__`;
+            });
+        }
+
         function formatContent(text) {
             if (text === undefined || text === null) return '';
             
@@ -3921,6 +3963,10 @@ loadTools();
                     return `__DYN_CODE_${codeBlocks.length - 1}__`;
                 });
 
+                // Formeln rendern und schützen
+                const mathBlocks = [];
+                html = extractMath(html, mathBlocks);
+
                 // Alles übrige ist Modelltext: HTML escapen (Platzhalter __DYN_..__ bleiben unberührt)
                 html = escapeHtml(html);
 
@@ -3934,6 +3980,13 @@ loadTools();
                 });
                 html = html.replace(/\n/g, '<br>');
                 
+                // Formeln wieder einsetzen (abgesetzte Formeln ohne zusätzliche Leerzeilen)
+                html = html.replace(/(<br>)?__DYN_MATH_(\d+)__(<br>)?/g, (match, before, idx, after) => {
+                    const m = mathBlocks[parseInt(idx)];
+                    if (!m) return match;
+                    return m.display ? m.html : (before || '') + m.html + (after || '');
+                });
+
                 // Code-Blöcke wieder einsetzen
                 html = html.replace(/__DYN_CODE_(\d+)__/g, (match, idx) => {
                     return codeBlocks[parseInt(idx)] || match;
