@@ -4,7 +4,7 @@
 
 # 🤖 Jarvis Edition – Lokale KI-Assistant mit RAG, ChromaDB & Tool-Use
 
-> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (70 Chat-Tools im Backend, 64 über MCP), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
+> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (71 Chat-Tools im Backend, 64 über MCP), Langzeit-Gedächtnis, Projekt-Analyse mit RAG und MCP-Server – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
 
 Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_server.py` übernehmen Tool-Orchestrierung, Sicherheitsgates (Pfad-Checks, Read-Only-Modus, Command-Whitelist) und Kontext-Management rund um ein beliebiges lokales GGUF-Modell – das Modell selbst liefert nur die Inferenz, die Agentenfähigkeiten kommen aus dem Harness.
 
@@ -31,7 +31,7 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_ser
 - [🚀 Schnellstart](#-schnellstart)
 - [🖥️ UI-Übersicht](#️-ui-übersicht)
 - [🧠 Kontext-Management & Tool-Use](#-kontext-management--tool-use)
-- [🔧 Verfügbare Tools (70)](#-verfügbare-tools-70)
+- [🔧 Verfügbare Tools (71)](#-verfügbare-tools-71)
 - [📂 Projekt-Analyse & RAG](#-projekt-analyse--rag)
 - [🦙 llama-server manuell starten](#-llama-server-manuell-starten)
 - [⚙️ Konfiguration (config.json)](#️-konfiguration-configjson)
@@ -48,7 +48,7 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_ser
 ## ✨ Features
 
 - **Streaming-Chat mit Tool-Use** – Das Modell ruft Werkzeuge auf, um Dateien zu lesen/schreiben, Web zu scrapen, Erinnerungen zu speichern und mehr
-- **70 integrierte Tools** – Datei-Operationen, Browser-Automation, Websuche, Trends, Gedächtnis, RAG, Skills & Utilities
+- **71 integrierte Tools** – Datei-Operationen, Browser-Automation, Websuche, Trends, Gedächtnis, RAG, Skills & Utilities
 - **Intelligentes Kontext-Management** – Auto-Compact (Schwellwert einstellbar, Standard 70%) mit Context-Guard, Multi-Step Auto-Continue, Chat-Historie RAG
 - **Projekt-Analyse** – Automatische Framework-/Sprachen-Erkennung, Import-Parsing und semantisches RAG-Chunking in ChromaDB
 - **Langzeit-Gedächtnis** – Fakten in ChromaDB speichern und per Vektorsuche wiederfinden (via Ollama `nomic-embed-text`)
@@ -382,7 +382,7 @@ Bei Tool-Fehlern reagiert Jarvis intelligent:
 
 ---
 
-## 🔧 Verfügbare Tools (70)
+## 🔧 Verfügbare Tools (71)
 
 Die komplette Tool-Liste wird dynamisch aus `backend.get_tools()` geladen (auch im Tools-Tab der UI und im MCP-Server). Aktuell laufende Liste: `GET /api/tools`.
 
@@ -500,6 +500,16 @@ Die komplette Tool-Liste wird dynamisch aus `backend.get_tools()` geladen (auch 
 | `create_table_file` | Formatierte HTML-Tabellen aus strukturierten Daten | edit |
 | `run_command` | `ls`, `cat` (auch read_only), `mkdir`, `rm`, `ffmpeg` im erlaubten Ordner; `node` nur nach Bestätigung mit `/confirm`; keine Pipes oder Umleitungen | read_only, edit |
 | `jarvis_status` | Status von Jarvis (Tools, Skills, Memory, Modell) | read_only |
+| `render_video` | HTML-Animation als MP4-Video rendern (nur im Chat, nicht über MCP) | edit |
+
+### Videos aus HTML (`render_video`)
+
+Jarvis schreibt eine HTML-Seite und rendert sie Bild für Bild zu einem MP4, zum Beispiel: *„Erstelle eine 15-Sekunden-Story im Hochformat über diese fünf Meldungen, mit Emoji-Effekten.“*
+
+- Die Seite definiert `window.renderFrame(t)` (`t` in Sekunden) oder nutzt CSS-Animationen. Jedes Bild wird exakt berechnet, deshalb ruckelt auch bei langsamem Rendern nichts.
+- Standard 1920×1080 bei 30 fps, Hochformat 1080×1920; höchstens 60 Sekunden und 4K. Ohne Ton.
+- Die Seite läuft ohne Netzwerk und lädt nur Dateien aus ihrem eigenen Ordner. Vorhandene Videos werden nicht überschrieben.
+- Benötigt `ffmpeg` und den Playwright-Browser (`playwright install chromium`).
 
 ---
 
@@ -724,7 +734,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 
 | Endpoint | Methode | Beschreibung |
 |----------|---------|--------------|
-| `/api/tools` | GET | Verfügbare Tools (70 Stück, dynamisch) |
+| `/api/tools` | GET | Verfügbare Tools (71 Stück, dynamisch) |
 
 ---
 

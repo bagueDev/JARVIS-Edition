@@ -13,6 +13,7 @@ import multiprocessing
 import sys
 import os
 import shutil
+import io
 import warnings
 # Suppress the RequestsDependencyWarning to prevent UI confusion
 try:
@@ -2120,8 +2121,10 @@ def search_rag(query: str, limit: int = 8) -> str:
         return f"❌ RAG-Suche fehlgeschlagen: {str(e)}"
 
 @mcp.tool()
-def patch_file(file_path: str = None, filepath: str = None, path: str = None, start_line: int = 1, end_line: int = 1, new_content: str = "", base64_content: str = None) -> str:
-    """Ersetzt Zeilen in einer Datei (1-basiert, inklusiv)."""
+def patch_file(file_path: str = None, filepath: str = None, path: str = None, start_line: Optional[int] = None, end_line: Optional[int] = None, new_content: Optional[str] = None, base64_content: str = None) -> str:
+    """Ersetzt die Zeilen start_line bis end_line (1-basiert, inklusiv) durch new_content.
+    start_line, end_line und new_content (oder base64_content) sind Pflicht; new_content="" löscht die Zeilen.
+    Anhängen: start_line = end_line = Zeilenzahl + 1."""
     actual_path = resolve_path(file_path or filepath or path)
     if not actual_path:
         return "❌ Fehler: 'file_path', 'filepath' oder 'path' Parameter erforderlich"
@@ -2130,6 +2133,12 @@ def patch_file(file_path: str = None, filepath: str = None, path: str = None, st
         return f"❌ Zugriff verweigert: {actual_path}"
     if not os.path.isfile(actual_path):
         return f"❌ Datei nicht gefunden: {actual_path}"
+    
+    # Ohne vollständige Angaben nicht raten: sonst würden Zeilen ungewollt gelöscht
+    if start_line is None or end_line is None:
+        return "❌ Fehler: 'start_line' und 'end_line' sind erforderlich"
+    if new_content is None and not base64_content:
+        return "❌ Fehler: 'new_content' oder 'base64_content' erforderlich (new_content=\"\" löscht die Zeilen)"
     
     try:
         # Decode base64 if provided
@@ -2141,26 +2150,30 @@ def patch_file(file_path: str = None, filepath: str = None, path: str = None, st
             except Exception as e:
                 return f"❌ Fehler beim Dekodieren von base64_content: {str(e)}"
         
-        with open(actual_path, 'r', encoding='utf-8') as f:
-            lines = f.readlines()
+        with open(actual_path, 'r', encoding='utf-8', newline='') as f:
+            raw = f.read()
+        # Mit \n arbeiten, Windows-Zeilenenden beim Speichern wiederherstellen
+        eol = "\r\n" if "\r\n" in raw else "\n"
+        lines = io.StringIO(raw.replace("\r\n", "\n")).readlines()
+        new_content = new_content.replace("\r\n", "\n")
         
-        # Convert to 0-based index
-        idx_start = max(start_line - 1, 0)
-        idx_end = min(end_line, len(lines))
+        if not (1 <= start_line <= end_line and start_line <= len(lines) + 1):
+            return f"❌ Fehler: Zeilen {start_line}-{end_line} passen nicht, die Datei hat {len(lines)} Zeilen"
         
-        patch_lines = new_content.splitlines(keepends=True)
-        if patch_lines and not patch_lines[-1].endswith('\n'):
-            patch_lines[-1] += '\n'
+        if new_content and not new_content.endswith('\n'):
+            new_content += '\n'
+        head = "".join(lines[:start_line - 1])
+        if head and not head.endswith('\n'):
+            head += '\n'
+        content = head + new_content + "".join(lines[end_line:])
         
-        new_lines = lines[:idx_start] + patch_lines + lines[idx_end:]
-        
-        # Backup mit Timestamp
+        # Backup mit Timestamp (Mikrosekunden, damit schnelle Folgeaufrufe nichts überschreiben)
         import datetime
-        backup_path = actual_path + ".bak_" + datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        backup_path = actual_path + ".bak_" + datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         shutil.copy2(actual_path, backup_path)
         
-        with open(actual_path, 'w', encoding='utf-8') as f:
-            f.writelines(new_lines)
+        with open(actual_path, 'w', encoding='utf-8', newline='') as f:
+            f.write(content.replace("\n", eol))
         
         _record_tool_call("patch_file", {"file_path": actual_path, "start_line": start_line, "end_line": end_line}, True, f"Patched {actual_path}")
         return f"✅ Datei gepatcht: {actual_path} ({len(new_content)} Zeichen, Backup: {backup_path})"

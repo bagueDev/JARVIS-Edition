@@ -1703,7 +1703,7 @@ TOOL_ICONS = {
     "web_fetch": "🌐", "web_to_file": "📄", "fetch_and_save": "💾",
     "create_table_file": "📊",
     # Util
-    "run_python": "🐍", "jarvis_status": "🤖",
+    "run_python": "🐍", "jarvis_status": "🤖", "render_video": "🎬",
 }
 
 @app.get("/api/tools")
@@ -1751,7 +1751,7 @@ def _tool_category(name: str) -> str:
     if name in ("weather","imdb_search","wikipedia_search","list_documents",
                 "inspect_document","query_rag_debug","rag_stats"):
         return "info"
-    if name in ("run_python","create_diagram","create_table_file"):
+    if name in ("run_python","create_diagram","create_table_file","render_video"):
         return "util"
     return "system"
 
@@ -1781,7 +1781,7 @@ def _tool_icon(name: str) -> str:
         "news_headlines":"📰",
         "weather":"🌤️","imdb_search":"🎥","wikipedia_search":"📖",
         "list_documents":"📚","inspect_document":"🔍","query_rag_debug":"🐛","rag_stats":"📊",
-        "run_command":"💻","web_fetch":"🌐"
+        "run_command":"💻","web_fetch":"🌐","render_video":"🎬"
     }
     return icons.get(name, "🔧")
 

@@ -250,7 +250,7 @@ User Input
 |--------|--------|--------|
 | UI | ✅ Modern, responsive | ⚠️ Often basic |
 | Memory | ✅ Persistent, semantic | ⚠️ Session only |
-| Tool-Use | ✅ 70 integrated tools | ⚠️ Varies |
+| Tool-Use | ✅ 71 integrated tools | ⚠️ Varies |
 | MCP Support | ✅ Own MCP server (64 tools) | ⚠️ Varies |
 | Streaming | ✅ Real-time feedback | ⚠️ Block-based |
 
@@ -287,7 +287,7 @@ Then load a model in the **Setup** tab. The MCP server can be started in the **M
 
 | Metric | Value |
 |--------|-------|
-| **Tools Available** | 70 (64 via MCP) |
+| **Tools Available** | 71 (64 via MCP) |
 | **Lines of Code** | ~8000 (backend.py) |
 | **Memory Type** | ChromaDB Vector Store |
 | **UI Framework** | Tailwind CSS + Vanilla JS |
@@ -343,7 +343,7 @@ def save_memory(self, fact, importance):
 **Jarvis is not just an AI assistant.**
 
 It's a proof-of-concept that local AI can be:
-- **Powerful** - 70 chat tools (backend) + 64 MCP tools, RAG, memory
+- **Powerful** - 71 chat tools (backend) + 64 MCP tools, RAG, memory
 - **Private** - Model and data stay local
 - **Aware** - Remembers and understands your context
 - **Extensible** - MCP for external tools

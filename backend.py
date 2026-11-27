@@ -18,6 +18,8 @@ import secrets     # Für Confirm-IDs (Prio 1/P3)
 import chat_org     # Prioritaet/Tags/Pin/Archiv im Chat-Meta
 import llama_import  # Import aus der llama.cpp-Web-UI
 import command_guard # Pruefung fuer run_command
+import signal
+import video_render  # HTML -> MP4 (Tool render_video)
 
 # Logging für Debugging
 def log_debug(msg):
@@ -27,58 +29,6 @@ def log_debug(msg):
 # Fallback zu stderr wenn stdout nicht verfügbar
 
 # ========== SICHERHEITS-FUNKTIONEN (Prompt-Injection Schutz) ==========
-
-DANGEROUS_PATTERNS = [
-    # Dateisystem-Gefahr (sehr kritisch)
-    r'rm\s+-rf\s+[/]',           # rm -rf /
-    r'rm\s+-rf\s+\*',            # rm -rf *
-    r'rm\s+-r\s+[/]',             # rm -r /
-    r'dd\s+.*of=/dev/',          # dd of=/dev/sda
-    r'dd\s+.*of=/dev/sd',        # dd of=/dev/sdX
-    r'shred\s+',                  # shred
-    r'mkfs\.',                    # mkfs
-    r'mkfs\s+',                   # mkfs
-    r'format\s+',                 # format
-    r':\(\)\{:\|:&\};:',         # Fork bomb
-    r'eval\s+.*\$',               # eval $COMMAND
-    
-    # Netzwerk-Gefahr (hoch)
-    r'ssh\s+.*@',                 # ssh user@host
-    r'scp\s+',                    # scp
-    r'nc\s+.*-e',                # nc -e /bin/sh
-    r'nc\s+.*-E',                # nc -E /bin/sh
-    r'netcat\s+.*-e',            # netcat -e
-    r'/dev/tcp/',                 # /dev/tcp
-    r'bash\s+-i',                # bash -i (interactive)
-    r'sh\s+-i',                  # sh -i (interactive)
-    
-    # Privilege Escalation (hoch)
-    r'sudo\s+rm',                 # sudo rm
-    r'sudo\s+dd',                 # sudo dd
-    r'sudo\s+mkfs',              # sudo mkfs
-    r'chmod\s+777',              # chmod 777
-    r'chmod\s+4755',            # chmod +s (setuid)
-    r'chown\s+.*:[0-9]',        # chown root:
-    r'passwd\s+',                # passwd manipulation
-    
-    # Path Traversal (mittel)
-    r'\.\./',                     # ../
-    r'\.\./\.\./',                # ../../
-    r'\.\./\.\./\.\./',          # ../../../
-    
-    # Shell-Injection (mittel)
-    r'[;&|`$]\s*(rm|del|format)',  # ;rm |rm `rm`
-    r'\|\s*sh\b',                 # | sh
-    r'&&\s*rm\b',                # && rm
-    r'\|\|\s*rm\b',              # || rm
-    
-    # System-Dateien (hoch)
-    r'/etc/passwd',
-    r'/etc/shadow',
-    r'/etc/sudoers',
-    r'/etc/group',
-    r'/etc/hosts',
-]
 
 CRITICAL_PATHS = [
     '/etc/passwd',
@@ -96,23 +46,6 @@ CRITICAL_PATHS = [
     '/run',
     '/tmp/../../',
 ]
-
-
-def _is_command_safe(command: str) -> bool:
-    """
-    Prüft ob ein Befehl sicher ausgeführt werden kann.
-    Returns True wenn sicher, False wenn gefährlich.
-    """
-    if not command:
-        return True
-    
-    # Prüfe auf gefährliche Patterns
-    for pattern in DANGEROUS_PATTERNS:
-        if re.search(pattern, command, re.IGNORECASE):
-            log_security_event("BLOCKED_COMMAND", f"Pattern '{pattern}' in command: {command[:100]}")
-            return False
-    
-    return True
 
 
 def _is_path_safe(path: str) -> bool:
@@ -148,18 +81,20 @@ def _check_content_safety(content: str) -> tuple[bool, str]:
     if not content:
         return True, ""
     
-    # Prüfe auf Shell-Befehle im Content
+    # Prüfe auf Shell-Befehle im Content. Die Muster verlangen die Form eines Befehls, damit
+    # normaler Text und Code durchgehen ("add a story", "retrieval", "regex.exec(s)", "system (OS)").
     dangerous_in_content = [
-        (r'rm\s+-rf', "Datei-Lösch-Befehl erkannt"),
-        (r'dd\s+', "Festplatten-Befehl erkannt"),
-        (r'shred\s+', "Sicheres Löschen-Befehl erkannt"),
-        (r'sudo\s+', "sudo-Befehl erkannt"),
-        (r'chmod\s+777', "chmod 777 erkannt"),
-        (r'eval\s+', "eval() erkannt - mögliche Injection"),
-        (r'exec\s*\(', "exec() erkannt - mögliche Injection"),
-        (r'system\s*\(', "system() erkannt - mögliche Injection"),
-        (r'subprocess\s*\(', "subprocess() erkannt - mögliche Injection"),
-        (r'os\.system\s*\(', "os.system() erkannt"),
+        (r'\brm\s+-(?:rf|fr)', "Datei-Lösch-Befehl erkannt"),
+        (r'\bdd\s+(?:\w+=\S+\s+)*(?:if|of)=', "Festplatten-Befehl erkannt"),
+        (r'\bshred\s+(?:-|/|~/|\./|[\w-]+\.\w)', "Sicheres Löschen-Befehl erkannt"),
+        (r'\bsudo\s+', "sudo-Befehl erkannt"),
+        (r'\bchmod\s+777', "chmod 777 erkannt"),
+        (r'\beval\s+(?:--\s+)?["\'`$]', "eval erkannt - mögliche Injection"),
+        (r'(?<![.\w])exec\s*\(', "exec() erkannt - mögliche Injection"),
+        (r'child_process[\'")\]]*\.exec\w*\s*\(', "child_process.exec() erkannt - mögliche Injection"),
+        (r'(?<![.\w])system\(', "system() erkannt - mögliche Injection"),
+        (r'(?<![.\w])subprocess\(', "subprocess() erkannt - mögliche Injection"),
+        (r'\bos\.system\s*\(', "os.system() erkannt"),
     ]
     
     for pattern, reason in dangerous_in_content:
@@ -706,8 +641,8 @@ class LLMBackend:
                         "type": "object",
                         "properties": {
                             "path": {"type": "string", "description": "Path to the file to modify."},
-                            "search_text": {"type": "string", "description": "Text to search for within the file."},
-                            "new_content": {"type": "string", "description": "Replacement text. Use empty string to delete matching lines."},
+                            "search_text": {"type": "string", "description": "Exact text to replace; may span multiple lines."},
+                            "new_content": {"type": "string", "description": "Replacement text. Empty string deletes (single-line search_text: the whole line)."},
                             "replace_all": {"type": "boolean", "description": "If true, replace all occurrences. If false, only the first."},
                             "start_line": {"type": "integer", "description": "Start line number (1-based) for replacement."},
                             "end_line": {"type": "integer", "description": "End line number (1-based) for replacement."}
@@ -1565,6 +1500,31 @@ class LLMBackend:
                             "timeout": {"type": "integer", "description": "Timeout in Sekunden (Standard: 120)"}
                         },
                         "required": ["command"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "render_video",
+                    "description": (
+                        "Rendert eine HTML-Datei als MP4-Video (Clips, Animationen, Stories). Erst die HTML-Datei mit "
+                        "write_file speichern, dann dieses Tool aufrufen. Die Seite muss window.renderFrame(t) "
+                        "definieren (t in Sekunden), das das ganze Bild für den Zeitpunkt t zeichnet, ohne "
+                        "setTimeout oder eigene Animationsschleife (alternativ CSS-Animationen). Layout genau "
+                        "auf width×height auslegen (Querformat 1920×1080, Hochformat 1080×1920). Kein Netzwerk: "
+                        "Bilder und Skripte nur als Dateien neben der HTML-Datei. Emojis funktionieren."),
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "html_path": {"type": "string", "description": "HTML-Datei im erlaubten Ordner"},
+                            "duration": {"type": "number", "description": "Länge in Sekunden (max. 60)"},
+                            "width": {"type": "integer", "description": "Breite in Pixel (Standard 1920)"},
+                            "height": {"type": "integer", "description": "Höhe in Pixel (Standard 1080)"},
+                            "fps": {"type": "integer", "description": "Bilder pro Sekunde (Standard 30)"},
+                            "output_path": {"type": "string", "description": "Ziel-MP4 (Standard: neben der HTML-Datei)"}
+                        },
+                        "required": ["html_path", "duration"]
                     }
                 }
             },
@@ -4151,7 +4111,7 @@ class LLMBackend:
         if self.tool_mode == "edit":
             tool_mode_info += (" Du kannst Dateien lesen UND schreiben (patch_file, write_file, delete_file sind erlaubt)."
                                " Mit run_command kannst du ls, cat, mkdir, rm, ffmpeg und node (nur nach Bestaetigung "
-                               "durch den Benutzer) ausfuehren.")
+                               "durch den Benutzer) ausfuehren. Videos aus HTML-Animationen erzeugt render_video.")
         else:
             tool_mode_info += (" Nur Datei-SCHREIB-Tools sind deaktiviert (write_file, delete_file, patch_file, "
                                 "create_document, append_to_file und aehnliche). Websuche, Trendsuche, Datei LESEN "
@@ -4955,7 +4915,7 @@ class LLMBackend:
     CONFIRM_TOOLS = {
         "write_file", "delete_file", "patch_file", "create_document",
         "append_to_file", "create_table_file", "web_to_file", "fetch_and_save",
-        "run_python", "run_command",
+        "run_python", "run_command", "render_video",
     }
     CONFIRM_TTL_SECONDS = 600
 
@@ -4964,7 +4924,7 @@ class LLMBackend:
     WRITE_TOOLS = {
         "create_document", "write_file", "delete_file", "patch_file", "web_to_file",
         "create_table_file", "fetch_and_save", "append_to_file", "learn_skill",
-        "delete_skill", "approve_skill", "reject_skill",
+        "delete_skill", "approve_skill", "reject_skill", "render_video",
     }
 
     RUN_COMMANDS = ("ffmpeg", "node", "ls", "cat", "mkdir", "rm")
@@ -5053,6 +5013,137 @@ class LLMBackend:
             return f"🛑 {n} offene Bestätigung(en) verworfen."
         return "ℹ️ Keine offenen Bestätigungen."
 
+    RENDER_TIMEOUT_SECONDS = 900
+
+    def _render_video(self, args: dict) -> str:
+        """Tool render_video: HTML-Datei im erlaubten Ordner zu MP4, in einem eigenen Prozess."""
+        html_path = str(args.get("html_path") or "").strip()
+        if not html_path or args.get("duration") in (None, ""):
+            return "❌ render_video requires 'html_path' and 'duration'."
+        options, error = video_render.check_options(
+            args.get("duration"), args.get("width"), args.get("height"), args.get("fps"))
+        if error:
+            return f"❌ {error}"
+
+        base = self.allowed_base or BASE_DIR
+
+        def full(path):
+            return os.path.abspath(os.path.join(base, os.path.expanduser(path)))
+
+        html = full(html_path)
+        wanted = str(args.get("output_path") or "").strip()
+        output = full(wanted) if wanted else os.path.splitext(html)[0] + ".mp4"
+        for path in (html, os.path.dirname(html), output):
+            if not self._is_path_allowed(path):
+                # Mit dem Ordner in der Meldung korrigiert das Modell einen verstümmelten Pfad selbst
+                return (f"❌ Zugriff verweigert: {path} ist nicht im erlaubten Bereich. "
+                        f"Erlaubter Ordner: {base} (am besten nur den Dateinamen angeben).")
+        if not html.lower().endswith((".html", ".htm")) or not os.path.isfile(html):
+            return f"❌ HTML-Datei nicht gefunden: {html}"
+        if not output.lower().endswith(".mp4"):
+            return "❌ output_path muss auf .mp4 enden."
+        if not shutil.which("ffmpeg"):
+            return "❌ ffmpeg ist nicht installiert."
+        # Vorhandene Videos nie überschreiben
+        stem, number = output[:-4], 2
+        while os.path.lexists(output):
+            output, number = f"{stem}_{number}.mp4", number + 1
+        os.makedirs(os.path.dirname(output), exist_ok=True)
+
+        job = json.dumps({"html": html, "output": output, **options})
+        process = subprocess.Popen(
+            [sys.executable, video_render.__file__, job], stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        try:
+            out, err = process.communicate(timeout=self.RENDER_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            # Ganze Prozessgruppe beenden (Browser und ffmpeg)
+            os.killpg(process.pid, signal.SIGKILL)
+            process.communicate()
+            if os.path.exists(output + ".part.mp4"):
+                os.remove(output + ".part.mp4")
+            return (f"❌ Timeout: Rendern dauerte länger als {self.RENDER_TIMEOUT_SECONDS} s. "
+                    "Kürzer, kleiner oder mit weniger fps versuchen.")
+        try:
+            result = json.loads(out.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return f"❌ Rendern abgebrochen: {(err or out).strip()[-600:]}"
+        if not result.get("ok"):
+            return f"❌ {result.get('error')}"
+        text = (f"✅ Video gespeichert: {output}\n"
+                f"{options['width']}×{options['height']}, {options['duration']:g} s, {options['fps']} fps, "
+                f"{result['size'] / 1024 / 1024:.1f} MB")
+        for warning in result.get("warnings", []):
+            text += f"\n⚠️ {warning}"
+        return text
+
+    def _patch_file(self, path, has_new, new_content, search_text, replace_all, start_line, end_line) -> str:
+        """Tool patch_file: Text ersetzen (auch über mehrere Zeilen) oder Zeilenbereich austauschen."""
+        # Ohne new_content nicht raten: sonst würde ein vergessener Parameter Zeilen löschen
+        if not has_new:
+            return "❌ patch_file requires 'new_content' (leerer Text \"\" löscht)."
+        # Modelle schicken Wahrheitswerte manchmal als Text
+        replace_all = str(replace_all).strip().lower() in ("true", "1", "yes")
+        with open(path, 'r', encoding='utf-8', newline='') as f:
+            raw = f.read()
+        # Mit \n arbeiten, Windows-Zeilenenden beim Speichern wiederherstellen
+        eol = "\r\n" if "\r\n" in raw else "\n"
+        content, search_text, new_content = (
+            t.replace("\r\n", "\n") for t in (raw, search_text, new_content))
+        lines = content.splitlines(keepends=True)
+
+        def short(text):
+            text = text.replace("\n", "⏎")
+            return text if len(text) <= 80 else text[:80] + "…"
+
+        if search_text:
+            if search_text not in content:
+                return (f"❌ '{short(search_text)}' nicht in Datei gefunden!\n\nAktueller Datei-Inhalt:\n"
+                        f"```\n{content[:2000]}...\n```\nBitte lese die Datei zuerst mit read_file_full und "
+                        "verwende exakt den Text der in der Datei vorkommt.")
+            first_line = content[:content.index(search_text)].count("\n") + 1
+            if new_content == "" and "\n" not in search_text:
+                # Einzeiliger Suchtext mit leerem Ersatz: ganze Zeile(n) löschen
+                matches = [i for i, line in enumerate(lines) if search_text in line]
+                doomed = set(matches if replace_all else matches[:1])
+                content = "".join(line for i, line in enumerate(lines) if i not in doomed)
+                result = f"✅ {len(doomed)} Zeile(n) geloescht (Match: '{short(search_text)}')"
+                rest = len(matches) - len(doomed)
+            else:
+                count = content.count(search_text)
+                changed = count if replace_all else 1
+                content = content.replace(search_text, new_content, -1 if replace_all else 1)
+                where = f"{changed} Vorkommen" if replace_all else f"Zeile {first_line}"
+                result = f"✅ {where} geaendert: '{short(search_text)}' -> '{short(new_content)}'"
+                rest = count - changed
+            if rest:
+                result += f" ({rest} weitere unverändert; replace_all=true ändert alle)"
+        elif start_line is not None or end_line is not None:
+            try:
+                start, end = int(start_line), int(end_line)
+            except (TypeError, ValueError):
+                return "❌ patch_file: 'start_line' und 'end_line' müssen beide als Zahl angegeben werden."
+            if not (1 <= start <= end and start <= len(lines) + 1):
+                return f"❌ patch_file: Zeilen {start}-{end} passen nicht, die Datei hat {len(lines)} Zeilen."
+            if new_content and not new_content.endswith("\n"):
+                new_content += "\n"
+            head = "".join(lines[:start - 1])
+            if head and not head.endswith("\n"):
+                head += "\n"
+            content = head + new_content + "".join(lines[end:])
+            result = f"✅ Zeilen {start}-{end} ersetzt"
+        elif new_content:
+            content = new_content if new_content.endswith("\n") else new_content + "\n"
+            result = "✅ Datei durch neuen Inhalt ersetzt"
+        else:
+            return "❌ patch_file requires 'search_text' or 'start_line'+'end_line' or 'new_content'."
+
+        self._make_backup(path)
+        with open(path, 'w', encoding='utf-8', newline='') as f:
+            f.write(content.replace("\n", eol))
+        self.scan_root = os.path.dirname(path) or "."
+        return f"{result} | Gespeichert: {path}"
+
     def execute_tool(self, tool_name: str, args: dict, _skip_confirm: bool = False, _from_user: bool = False) -> str:
         """Execute a tool and return a human-readable result."""
         # Prio 1/P3: Meta-Kommandos des Confirm-Gate (nur per User-Nachricht, nie als Modell-Call)
@@ -5088,12 +5179,6 @@ class LLMBackend:
             if not is_safe:
                 log_security_event("BLOCKED_CONTENT", f"{reason}: {content[:100]}...")
                 return f"❌ Sicherheitswarnung: {reason}. Diese Aktion wurde blockiert."
-        
-        # Prüfe Search-Text auf Injection
-        if 'search_text' in args and args['search_text']:
-            search = str(args['search_text'])
-            if not _is_command_safe(search):
-                return "❌ Sicherheitswarnung: Suchtext enthält potenziell gefährliche Befehle."
         
         # Prüfe New-Content auf Injection
         if 'new_content' in args and args['new_content']:
@@ -5297,63 +5382,9 @@ class LLMBackend:
                 if not os.path.isfile(path):
                     return f"❌ File not found: {path}"
                 
-                # Read file first to verify the change is possible
-                self._make_backup(path)
-                with open(path, 'r', encoding='utf-8') as f:
-                    content = f.read()
-                    lines = content.splitlines(keepends=True)
-                
-                # Validate: if search_text provided, check if it exists
-                if search_text and search_text not in content:
-                    return f"❌ '{search_text}' nicht in Datei gefunden!\n\nAktueller Datei-Inhalt:\n```\n{content[:2000]}...\n```\nBitte lese die Datei zuerst mit read_file_full und verwende exakt den Text der in der Datei vorkommt."
-                
-                result_msg = ""
-                if search_text:
-                    # Find lines containing search_text
-                    matching_indices = [i for i, line in enumerate(lines) if search_text in line]
-                    if not matching_indices:
-                        # This shouldn't happen due to the check above, but as a safety measure:
-                        return f"❌ Keine Zeile gefunden mit: '{search_text}'"
-                    
-                    if new_content == "":
-                        lines = [line for i, line in enumerate(lines) if i not in matching_indices]
-                        result_msg = f"✅ {len(matching_indices)} Zeile(n) geloescht (Match: '{search_text}')"
-                    else:
-                        if replace_all:
-                            changed = 0
-                            new_lines = []
-                            for line in lines:
-                                if search_text in line:
-                                    new_lines.append(line.replace(search_text, new_content))
-                                    changed += 1
-                                else:
-                                    new_lines.append(line)
-                            lines = new_lines
-                            result_msg = f"✅ {changed} Vorkommen geaendert: '{search_text}' -> '{new_content}'"
-                        else:
-                            idx = matching_indices[0]
-                            lines[idx] = lines[idx].replace(search_text, new_content, 1)
-                            result_msg = f"✅ Zeile {idx+1} geaendert: '{search_text}' -> '{new_content}'"
-                elif start_line is not None and end_line is not None:
-                    idx_start = max(start_line - 1, 0)
-                    idx_end = min(end_line, len(lines))
-                    patch_lines = new_content.splitlines(keepends=True)
-                    if patch_lines and not patch_lines[-1].endswith('\n'):
-                        patch_lines[-1] += '\n'
-                    lines = lines[:idx_start] + patch_lines + lines[idx_end:]
-                    result_msg = f"✅ Zeilen {start_line}-{end_line} ersetzt"
-                elif new_content:
-                    lines = new_content.splitlines(keepends=True)
-                    if lines and not lines[-1].endswith('\n'):
-                        lines[-1] += '\n'
-                    result_msg = "✅ Datei durch neuen Inhalt ersetzt"
-                else:
-                    return "❌ patch_file requires 'search_text' or 'start_line'+'end_line' or 'new_content'."
-
-                with open(path, 'w', encoding='utf-8') as f:
-                    f.writelines(lines)
-                self.scan_root = os.path.dirname(path) if os.path.dirname(path) else "."
-                return f"{result_msg} | Gespeichert: {path}"
+                has_new = args.get("new_content") is not None or bool(base64_content)
+                return self._patch_file(path, has_new, new_content or "", search_text or "",
+                                        replace_all, start_line, end_line)
             elif tool_name == "download_file":
                 filename = args.get("filename", "")
                 content = args.get("content", "")
@@ -6178,6 +6209,8 @@ tr:hover {{ background: #0f3460; }}
                     return f"❌ Timeout ({timeout}s) – {cmd_str}"
                 except Exception as e:
                     return f"❌ Fehler: {str(e)}"
+            elif tool_name == "render_video":
+                return self._render_video(args)
             elif tool_name == "run_python":
                 code = args.get("code", "")
                 if not code:
