@@ -91,10 +91,20 @@ def make_exec_globals() -> dict:
 
 
 def limit_resources(mem_mb: int = 1024, cpu_s: int = 10) -> None:
-    """Im Kindprozess aufrufen, bevor der Code läuft (Linux)."""
+    """Im Kindprozess aufrufen, bevor der Code läuft (Linux).
+
+    mem_mb gilt zusätzlich zum bereits belegten Adressraum: Der Kindprozess erbt ihn vom Server,
+    und mit geladenen Bibliotheken liegt allein dieser schon bei mehreren GB.
+    """
     try:
         import resource
-        resource.setrlimit(resource.RLIMIT_AS, (mem_mb * 1024 * 1024, mem_mb * 1024 * 1024))
+        try:
+            with open("/proc/self/statm") as f:
+                used = int(f.read().split()[0]) * resource.getpagesize()
+        except (OSError, ValueError):
+            used = 0
+        limit = used + mem_mb * 1024 * 1024
+        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_s + 2, cpu_s + 2))
     except Exception:
         pass

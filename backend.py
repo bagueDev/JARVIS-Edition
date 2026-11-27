@@ -7328,7 +7328,7 @@ tr:hover {{ background: #0f3460; }}
                         exec(code_str, code_guard.make_exec_globals())
                     result_queue.put(("ok", output.getvalue()))
                 except Exception as e:
-                    result_queue.put(("error", str(e)))
+                    result_queue.put(("error", str(e) or type(e).__name__))
 
             q = multiprocessing.Queue()
             p = multiprocessing.Process(target=_exec_in_process, args=(code, q))
