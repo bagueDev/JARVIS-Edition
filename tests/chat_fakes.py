@@ -13,6 +13,13 @@ class FakeResponse:
 
     def __init__(self, calls, text):
         self.calls, self.answer = calls, text
+        # eine Runde als Cut([...]) simuliert den Abbruch am Antwortlimit
+        self.finish = "length" if isinstance(calls, Cut) else None
+
+    @staticmethod
+    def _args(a):
+        # Text wird unverändert gesendet, damit sich unfertiges JSON nachstellen lässt
+        return a if isinstance(a, str) else json.dumps(a)
 
     def raise_for_status(self):
         pass
@@ -22,17 +29,23 @@ class FakeResponse:
         message = {"role": "assistant", "content": self.answer}
         if self.calls:
             message["tool_calls"] = [
-                {"type": "function", "function": {"name": n, "arguments": json.dumps(a)}} for n, a in self.calls]
-        return {"choices": [{"message": message}]}
+                {"type": "function", "function": {"name": n, "arguments": self._args(a)}} for n, a in self.calls]
+        return {"choices": [{"message": message, "finish_reason": self.finish}]}
 
     def iter_lines(self):
-        deltas = [{"tool_calls": [{"index": i, "function": {"name": n, "arguments": json.dumps(a)}}]}
+        deltas = [{"tool_calls": [{"index": i, "function": {"name": n, "arguments": self._args(a)}}]}
                   for i, (n, a) in enumerate(self.calls)]
         if self.answer:
             deltas.append({"content": self.answer})
         for delta in deltas:
             yield b"data: " + json.dumps({"choices": [{"delta": delta}]}).encode()
+        if self.finish:
+            yield b"data: " + json.dumps({"choices": [{"delta": {}, "finish_reason": self.finish}]}).encode()
         yield b"data: [DONE]"
+
+
+class Cut(list):
+    """Tool-Aufrufe einer Antwort, die am Limit abgeschnitten wurde."""
 
 
 class FakeLLM:

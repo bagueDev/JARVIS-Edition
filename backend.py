@@ -423,6 +423,15 @@ def _sync_browser_click(selector: str) -> str:
     return f"❌ {result.get('message', 'Fehler')}"
 
 
+class BrokenToolCall(dict):
+    """Argumente eines Tool-Aufrufs, der unvollständig ankam. Er wird nie ausgeführt;
+    `message` geht stattdessen an das Modell und in den Chat."""
+
+    def __init__(self, message):
+        super().__init__()
+        self.message = message
+
+
 class LLMBackend:
     def __init__(self):
         self.current_model = None
@@ -3318,13 +3327,13 @@ class LLMBackend:
     def _strip_ui_markup(self, text):
         """Entfernt reine UI-Dekoration aus früheren Assistant-Antworten, bevor sie wieder ans Modell gehen:
         <details>-Blöcke (Tool-Ergebnisse, Denkprozess) und die Statuszeilen '_🔧 x wird ausgeführt..._'
-        bzw. '_⏸️ x: Bestätigung angefragt_'.
+        bzw. '_⏸️ x: Bestätigung angefragt_' und '_✂️ x: Aufruf unvollständig_'.
         Sonst ahmt das Modell diese Blöcke nach (Fake-Tool-Text statt echtem Tool-Aufruf/Antwort) und der
         Verlauf wird durch alte Tool-Ausgaben unnötig groß. Der Chat in der UI bleibt unverändert."""
         if not isinstance(text, str) or not text:
             return text
         text = re.sub(r"<details[\s\S]*?</details>", "", text, flags=re.IGNORECASE)
-        text = re.sub(r"(?m)^[ \t]*_[^\n]*(?:wird ausgeführt\.\.\.|: Bestätigung angefragt)_[ \t]*$", "", text)
+        text = re.sub(r"(?m)^[ \t]*_[^\n]*(?:wird ausgeführt\.\.\.|: Bestätigung angefragt|: Aufruf unvollständig)_[ \t]*$", "", text)
         text = re.sub(r"\n{3,}", "\n\n", text).strip()
         return text
 
@@ -3869,6 +3878,14 @@ class LLMBackend:
         if loop_count >= 25:
             log_debug(f"Tool loop limit reached (25), stopping - respond to user")
             return
+        if approvals.get("broken", 0) >= self.MAX_BROKEN_CALLS:
+            # jeder weitere Versuch dauert lange und scheitert meist wieder
+            self._ensure_assistant_msg(history)
+            history[-1]['content'] += (
+                f"\n\n⚠️ Abgebrochen: Der Tool-Aufruf kam {self.MAX_BROKEN_CALLS}-mal unvollständig an. "
+                "Erhöhe „Max Tokens“ in den Einstellungen oder bitte um kleinere Schritte.")
+            yield history, "Abgebrochen: Aufruf unvollständig", current_filename, self.pending_download
+            return
         
         try:
             url = f"{self.llama_server_url}/v1/chat/completions"
@@ -3982,18 +3999,7 @@ class LLMBackend:
                     pass
                     
                 tps = token_count / max(time.time() - start_time, 0.001)
-            native_tc = []
-            for idx in sorted(tool_call_buffer.keys()):
-                tc = tool_call_buffer[idx]
-                name = tc.get("name", "").strip()
-                args_str = tc.get("arguments", "").strip()
-                if not name:
-                    continue
-                try:
-                    args = json.loads(args_str) if args_str else {}
-                except json.JSONDecodeError:
-                    args = {}
-                native_tc.append((name, args))
+            native_tc = self._parse_native_calls(tool_call_buffer, finish_reason, max_tok)
             text_tc, cleaned = self._extract_tool_calls(partial_text)
             all_tc = native_tc + text_tc
 
@@ -4017,7 +4023,7 @@ class LLMBackend:
                         "tool_call_id": f"call_{tool_name}_{i}", 
                         "name": tool_name, 
                         # Prio 1/P2: Tool-Output als UNTRUSTED DATA markieren (UI-Anzeige bleibt roh)
-                        # eine Ablehnung kommt vom Benutzer und darf befolgt werden
+                        # eine Ablehnung (oder Jarvis' Hinweis zum Abbruch) darf befolgt werden
                         "content": result if declined or not result
                         else self._mark_untrusted(result, f"tool:{tool_name}")
                     })
@@ -4313,6 +4319,7 @@ class LLMBackend:
             partial_reasoning = ""
             tool_call_buffer = {}
             api_usage = None
+            finish_reason = None
             
             log_debug(f"About to send request to {url}")
             try:
@@ -4339,6 +4346,7 @@ class LLMBackend:
             
             if 'choices' in chunk and len(chunk['choices']) > 0:
                 message = chunk['choices'][0].get('message', {})
+                finish_reason = chunk['choices'][0].get('finish_reason')
                 content = message.get('content', "")
                 reasoning = message.get('reasoning_content', "")
                 
@@ -4380,21 +4388,8 @@ class LLMBackend:
             log_debug(f"Response parsed. tool_call_buffer={tool_call_buffer}")
 
             tps = token_count / (time.time() - start_time)
-            native_tool_calls = []
             log_debug(f"TOOL_CALL_BUFFER: {tool_call_buffer}")
-            for idx in sorted(tool_call_buffer.keys()):
-                tc = tool_call_buffer[idx]
-                name = tc.get("name", "").strip()
-                args_str = tc.get("arguments", "").strip()
-                if not name:
-                    continue
-                log_debug(f"Parsing tool_call {name} with args_str: {args_str[:200]}...")
-                try:
-                    args = json.loads(args_str) if args_str else {}
-                except json.JSONDecodeError as e:
-                    log_debug(f"JSON parse failed for {name}: {e}, args_str was: {args_str[:300]}")
-                    args = {}
-                native_tool_calls.append((name, args))
+            native_tool_calls = self._parse_native_calls(tool_call_buffer, finish_reason, max_tok)
 
             log_debug(f"NATIVE_TOOL_CALLS: {[(n, a) for n, a in native_tool_calls]}")
             
@@ -4423,7 +4418,6 @@ class LLMBackend:
             if not all_tool_calls:
                 final_text = partial_text
             else:
-                tool_results = []
                 assistant_content = cleaned_content.replace("<think>", "").replace("</think>", "").strip()
                 
                 # Build assistant message with tool calls
@@ -4437,40 +4431,9 @@ class LLMBackend:
                 }
                 messages.append(assistant_msg)
 
-                # Track executed vs skipped tools
-                tools_executed = 0
-                tools_skipped = 0
-                
                 for i, (tool_name, args) in enumerate(all_tool_calls):
                     tool_call_id = f"call_{tool_name}_{i}"
-                    
-                    # Validate required arguments BEFORE executing
-                    if tool_name == "download_file" and (not args.get("filename") or not args.get("content")):
-                        print(f"--- DEBUG: Skipping download_file - missing required arguments")
-                        messages.append({"role": "tool", "tool_call_id": tool_call_id, "name": tool_name, "content": "❌ Tool-Aufruf übersprungen: 'filename' und 'content' sind erforderlich."})
-                        tools_skipped += 1
-                        continue
-                    elif tool_name == "save_file" and not args.get("path"):
-                        print(f"--- DEBUG: Skipping save_file - missing 'path' argument")
-                        messages.append({"role": "tool", "tool_call_id": tool_call_id, "name": tool_name, "content": "❌ Tool-Aufruf übersprungen: 'path' ist erforderlich."})
-                        tools_skipped += 1
-                        continue
-                    elif tool_name == "web_fetch" and not args.get("url"):
-                        print(f"--- DEBUG: Skipping web_fetch - missing 'url' argument")
-                        messages.append({"role": "tool", "tool_call_id": tool_call_id, "name": tool_name, "content": "❌ Tool-Aufruf übersprungen: 'url' ist erforderlich."})
-                        tools_skipped += 1
-                        continue
-                    elif tool_name == "read_file" and not args.get("path"):
-                        print(f"--- DEBUG: Skipping read_file - missing 'path' argument")
-                        messages.append({"role": "tool", "tool_call_id": tool_call_id, "name": tool_name, "content": "❌ Tool-Aufruf übersprungen: 'path' ist erforderlich."})
-                        tools_skipped += 1
-                        continue
-                    elif tool_name == "write_file" and (not args.get("path") or args.get("content") is None):
-                        print(f"--- DEBUG: Skipping write_file - missing arguments")
-                        messages.append({"role": "tool", "tool_call_id": tool_call_id, "name": tool_name, "content": "❌ Tool-Aufruf übersprungen: 'path' und 'content' sind erforderlich."})
-                        tools_skipped += 1
-                        continue
-                    
+
                     # Yield tool status before execution
                     elapsed = time.time() - self.chat_start_time if self.chat_start_time else 0
                     tool_status = self._tool_status_line(tool_name, args, approvals)
@@ -4480,9 +4443,12 @@ class LLMBackend:
                     yield history, f"🔧 Tool: {tool_name}...", current_filename, self.pending_download
                     result, declined = yield from self._run_tool_gated(
                         tool_name, args, history, current_filename, approvals)
-                    messages.append({"role": "tool", "tool_call_id": tool_call_id, "name": tool_name, "content": result if result else ""})
-                    tool_results.append(result)
-                    tools_executed += 1
+                    messages.append({
+                        "role": "tool", "tool_call_id": tool_call_id, "name": tool_name,
+                        # wie in _continue_with_tools: Tool-Output ist UNTRUSTED DATA, eine Ablehnung nicht
+                        "content": result if declined or not result
+                        else self._mark_untrusted(result, f"tool:{tool_name}")
+                    })
                     # Tool-Result als einklappbaren Block formatieren
                     result_preview = result[:300] + "..." if len(result) > 300 else result
                     result_block = f"""
@@ -4499,15 +4465,10 @@ class LLMBackend:
                         history[-1]['content'] += result_block
                     yield history, f"✅ {tool_name} abgeschlossen", current_filename, self.pending_download
 
-                # Only continue if at least one tool was executed
-                # If all tools were skipped, model doesn't understand requirements - stop loop
-                if tools_executed > 0 and tools_skipped == 0:
-                    log_debug(f"Tools executed: {tools_executed}, continuing loop")
-                    continuation = self._continue_with_tools(messages, history, final_system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, tool_loop_count + 1, approvals)
-                    for item in continuation:
-                        yield item
-                else:
-                    log_debug(f"Tools executed: {tools_executed}, skipped: {tools_skipped} - STOPPING LOOP")
+                # auch nach Fehlern weiter, damit das Modell sich korrigieren kann (Obergrenze dort)
+                continuation = self._continue_with_tools(messages, history, final_system_prompt, temp, max_tok, rep_pen, top_p, top_k, current_filename, start_time, speak_active, tool_loop_count + 1, approvals)
+                for item in continuation:
+                    yield item
                 return
 
             # Update totals and save chat
@@ -5101,6 +5062,8 @@ class LLMBackend:
                 if not is_safe:
                     return {**preview, "error": f"❌ Sicherheitswarnung: {reason}. Diese Aktion wurde blockiert."}
             text = str(text)
+            if tool_name == "write_file" and args.get("content") is None and not args.get("base64_content"):
+                return {**preview, "error": "❌ write_file requires 'content' argument."}
             if tool_name in ("append_to_file", "save_file", "download_file") and not text:
                 return {**preview, "error": f"❌ {tool_name} requires 'content' argument."}
             if tool_name == "append_to_file" and len(text) > 16000:
@@ -5160,8 +5123,42 @@ class LLMBackend:
         target, base = os.path.realpath(path), os.path.realpath(self.allowed_base)
         return os.path.commonpath([target, base]) != base or target == os.path.realpath(self._config_file)
 
+    MAX_BROKEN_CALLS = 3
+
+    def _parse_native_calls(self, buffer: dict, finish_reason, max_tok) -> list:
+        """(Name, Argumente) aus den gesammelten Tool-Aufrufen. Abgeschnittene oder unlesbare
+        Aufrufe werden zum BrokenToolCall."""
+        order = [i for i in sorted(buffer) if buffer[i].get("name", "").strip()]
+        calls = []
+        for idx in order:
+            name = buffer[idx]["name"].strip()
+            raw = buffer[idx].get("arguments", "").strip()
+            log_debug(f"Parsing tool_call {name} with args_str: {raw[:200]}...")
+            try:
+                args = json.loads(raw) if raw else {}
+            except json.JSONDecodeError as e:
+                log_debug(f"JSON parse failed for {name}: {e}")
+                args = None
+            # Am Limit ist der letzte Aufruf unvollständig, auch wenn der Server das JSON geschlossen
+            # hat: sonst würde z. B. eine halbe Datei gespeichert
+            if finish_reason == "length" and idx == order[-1]:
+                args = BrokenToolCall(
+                    f"❌ {name} nicht ausgeführt: Die Antwort wurde am Limit abgeschnitten (Max Tokens: "
+                    f"{max(512, int(max_tok or 4096))} oder Kontext voll), der Aufruf ist unvollständig. "
+                    "Nichts wurde geändert. Nicht unverändert wiederholen: große Dateien in Teilen schreiben "
+                    "(write_file mit dem Anfang, dann append_to_file) oder mit patch_file ändern.")
+            elif not isinstance(args, dict):
+                args = BrokenToolCall(
+                    f"❌ {name} nicht ausgeführt: Die Argumente sind kein gültiges JSON-Objekt. "
+                    "Nichts wurde geändert. Sende den Aufruf korrigiert erneut.")
+            calls.append((name, args))
+        return calls
+
     def _tool_status_line(self, tool_name: str, args: dict, approvals: dict) -> str:
-        if self._asks_first(tool_name, args, approvals):
+        if isinstance(args, BrokenToolCall):
+            return f"✂️ {tool_name}: Aufruf unvollständig"
+        # "angefragt" nur, wenn wirklich gefragt wird (nicht bei Aufrufen, die ohnehin scheitern)
+        if self._asks_first(tool_name, args, approvals) and not self._preview_action(tool_name, args).get("error"):
             return f"⏸️ {tool_name}: Bestätigung angefragt"
         return f"🔧 {tool_name} wird ausgeführt..."
 
@@ -5170,8 +5167,13 @@ class LLMBackend:
 
         Für eine Rückfrage liefert der Generator ein fünftes Element (dict). Der Aufrufer setzt darin
         "decision" ({"approved", "note", "allow_edits"}) und fährt dann fort. Ohne ausdrückliches
-        Ja wird nichts ausgeführt. Rückgabe: (Ergebnis, vom Benutzer abgelehnt).
+        Ja wird nichts ausgeführt. Rückgabe: (Ergebnis, nicht ausgeführt). Das zweite ist True bei
+        Ablehnung und bei unvollständigen Aufrufen; der Text stammt dann von Jarvis selbst.
         """
+        if isinstance(args, BrokenToolCall):
+            approvals["broken"] = approvals.get("broken", 0) + 1
+            return args.message, True
+        approvals["broken"] = 0
         if not self._needs_confirm(tool_name, args):
             return self.execute_tool(tool_name, args), False
         if not self._asks_first(tool_name, args, approvals):
@@ -5426,7 +5428,8 @@ class LLMBackend:
         
         try:
             def resolve_path(path):
-                if os.path.isabs(path):
+                # leer bleibt leer, sonst würde daraus der Arbeitsordner und "requires 'path'" griffe nie
+                if not path or os.path.isabs(path):
                     return path
                 scan_root = getattr(self, 'scan_root', '')
                 if scan_root and os.path.isdir(scan_root):
@@ -5484,6 +5487,8 @@ class LLMBackend:
                         return f"❌ Sicherheitswarnung: {reason}. Diese Aktion wurde blockiert."
                 if not path:
                     return "❌ write_file requires 'path' or 'filepath' argument."
+                if args.get("content") is None and not base64_content:
+                    return "❌ write_file requires 'content' argument."
                 # Prio 1/P4: Pfad muss in erlaubter Zone liegen
                 if not self._is_path_allowed(path):
                     return f"❌ Sicherheitswarnung: Pfad außerhalb des erlaubten Ordners: {path}"
@@ -5534,7 +5539,7 @@ class LLMBackend:
                 return f"🗑️ File deleted: {path}"
             elif tool_name == "list_directory":
                 # Support both path and filepath
-                path = resolve_path(args.get("filepath") or args.get("path", "."))
+                path = resolve_path(args.get("filepath") or args.get("path") or ".")
                 if not self._is_path_allowed(path):
                     return f"❌ Zugriff verweigert: {path}"
                 if not os.path.isdir(path):
