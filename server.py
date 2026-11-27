@@ -24,6 +24,7 @@ from access_guard import AccessGuard
 from gpu_info import get_gpu_info
 from ram_info import get_ram_info
 import fit_check
+import gguf_meta
 import llama_import
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -622,7 +623,6 @@ def _clean_sampling(values: dict) -> dict:
 @app.get("/api/model/sampling")
 async def model_sampling():
     """Sampling-Werte fürs laufende Modell: eigene gespeicherte (saved) und empfohlene aus der GGUF-Datei (gguf)."""
-    import gguf_meta
     path = _current_model_path()
     if not path:
         return {"success": False, "error": "Kein Modell geladen"}
@@ -1901,6 +1901,8 @@ async def fit_check_endpoint(
         res["llama_running"] = bool(llama_vram or llama_ram)
         res["extra_flags_ignored"] = bool((extra_flags or "").strip())
         res["draft_estimated"] = bool(params["draft_path"])
+        # nur dann liegen Experten im RAM: CPU-MoE an und wirklich ein MoE-Modell
+        res["experts_in_ram"] = bool(params["cpu_moe"] and params["n_cpu_moe"] and gguf_meta.is_moe(model_path))
         return res
 
     return await asyncio.to_thread(run)

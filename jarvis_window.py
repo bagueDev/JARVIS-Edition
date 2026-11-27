@@ -4,6 +4,8 @@
 Nutzt GTK3 + WebKit2GTK aus dem System (Ubuntu: python3-gi, gir1.2-webkit2-4.0), also keine
 zusätzlichen pip-Pakete. Bewusst mit dem System-Python starten (/usr/bin/python3), nicht mit
 der .venv. Aufruf: /usr/bin/python3 jarvis_window.py [URL]
+
+Zoom: Strg und +/−, Strg und Mausrad, Strg+0 für 100 %. Der Wert wird gespeichert.
 """
 import os
 import subprocess
@@ -26,6 +28,60 @@ Gdk.set_program_class(APP_ID)
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:7860"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICON = os.path.join(HERE, "static", "icon-512.png")
+# Zoomstufe liegt beim Benutzer (~/.config), nicht im Projekt
+ZOOM_FILE = os.path.join(GLib.get_user_config_dir(), APP_ID, "zoom")
+ZOOM_MIN, ZOOM_MAX, ZOOM_STEP = 0.5, 2.5, 0.1
+
+
+def clamp_zoom(level):
+    return round(min(ZOOM_MAX, max(ZOOM_MIN, level)), 2)
+
+
+def load_zoom():
+    try:
+        with open(ZOOM_FILE, encoding="utf-8") as f:
+            return clamp_zoom(float(f.read()))
+    except (OSError, ValueError):
+        return 1.0
+
+
+def set_zoom(view, level):
+    level = clamp_zoom(level)
+    view.set_zoom_level(level)
+    try:
+        os.makedirs(os.path.dirname(ZOOM_FILE), exist_ok=True)
+        with open(ZOOM_FILE, "w", encoding="utf-8") as f:
+            f.write(str(level))
+    except OSError:
+        pass                    # Zoom wirkt trotzdem, wird nur nicht gemerkt
+
+
+def on_key_press(win, event, view):
+    """Strg + / − / 0 wie im Browser (auch auf dem Ziffernblock)."""
+    if not event.state & Gdk.ModifierType.CONTROL_MASK or event.state & Gdk.ModifierType.MOD1_MASK:
+        return False
+    if event.keyval in (Gdk.KEY_plus, Gdk.KEY_equal, Gdk.KEY_KP_Add):
+        set_zoom(view, view.get_zoom_level() + ZOOM_STEP)
+    elif event.keyval in (Gdk.KEY_minus, Gdk.KEY_KP_Subtract):
+        set_zoom(view, view.get_zoom_level() - ZOOM_STEP)
+    elif event.keyval in (Gdk.KEY_0, Gdk.KEY_KP_0):
+        set_zoom(view, 1.0)
+    else:
+        return False
+    return True
+
+
+def on_scroll(view, event):
+    """Strg + Mausrad zoomt, ohne Strg wird normal gescrollt."""
+    if not event.state & Gdk.ModifierType.CONTROL_MASK:
+        return False
+    if event.direction == Gdk.ScrollDirection.SMOOTH:      # Touchpads und viele Mäuse
+        delta = -event.delta_y
+    else:
+        delta = {Gdk.ScrollDirection.UP: 1, Gdk.ScrollDirection.DOWN: -1}.get(event.direction, 0)
+    if delta:
+        set_zoom(view, view.get_zoom_level() + delta * ZOOM_STEP)
+    return True
 
 
 def on_decide_policy(view, decision, decision_type):
@@ -70,6 +126,9 @@ def main():
     view = WebKit2.WebView()
     view.connect("decide-policy", on_decide_policy)
     view.connect("create", on_create)
+    view.set_zoom_level(load_zoom())
+    view.connect("scroll-event", on_scroll)
+    win.connect("key-press-event", on_key_press, view)
     view.load_uri(URL)
     win.add(view)
     win.show_all()

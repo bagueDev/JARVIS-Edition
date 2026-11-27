@@ -136,4 +136,12 @@ def test_endpoint(monkeypatch, tmp_path):
     assert seen["params"]["context"] == 100000 and seen["params"]["kv_cache_k"] == "q4_0"
     assert seen["params"]["kv_cache_v"] == "f16"                      # unbekannter Typ -> Standard
 
+    # "Experten im RAM" nur bei MoE-Modell mit aktivem CPU-MoE
+    for is_moe, cpu_moe, n, expected in ((True, "true", "15", True), (True, "false", "15", False),
+                                         (True, "true", "0", False), (False, "true", "15", False)):
+        monkeypatch.setattr(server.gguf_meta, "is_moe", lambda path, v=is_moe: v)
+        d = client.post("/api/fit-check", data={"model": "m.gguf", "folder": str(tmp_path),
+                                                "cpu_moe": cpu_moe, "n_cpu_moe": n}).json()
+        assert d["experts_in_ram"] is expected
+
     assert client.post("/api/fit-check", data={"model": "fehlt.gguf", "folder": str(tmp_path)}).json()["available"] is False

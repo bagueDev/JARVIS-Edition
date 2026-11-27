@@ -1,4 +1,4 @@
-"""Liest empfohlene Sampling-Werte (general.sampling.*) aus dem Kopf einer GGUF-Datei.
+"""Liest Angaben aus dem Kopf einer GGUF-Datei: empfohlene Sampling-Werte und ob es ein MoE-Modell ist.
 
 Kein externes Paket nötig: Es wird nur der Metadaten-Teil am Dateianfang gelesen, nicht die Gewichte.
 """
@@ -18,6 +18,7 @@ SAMPLING_KEYS = {
 }
 
 _cache = {}
+_moe_cache = {}
 
 
 def _read(f, fmt):
@@ -54,6 +55,33 @@ def _read_value(f, vtype):
     raise ValueError(f"Unbekannter GGUF-Typ {vtype}")
 
 
+def _metadata(f):
+    """Liefert alle (Name, Wert)-Paare aus dem Kopf; nichts, wenn die Datei keine GGUF ab Version 2 ist."""
+    if f.read(4) != b"GGUF" or _read(f, "<I") < 2:
+        return
+    _read(f, "<Q")                                    # Anzahl Tensoren
+    for _ in range(_read(f, "<Q")):                   # Anzahl Metadaten
+        name = _read_str(f)
+        yield name, _read_value(f, _read(f, "<I"))
+
+
+def is_moe(path: str) -> bool:
+    """True, wenn die Datei ein Mixture-of-Experts-Modell ist (<architektur>.expert_count > 0)."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    key = (path, st.st_mtime, st.st_size)
+    if key not in _moe_cache:
+        try:
+            with open(path, "rb", buffering=1 << 20) as f:
+                _moe_cache[key] = any(name.endswith(".expert_count") and isinstance(value, int) and value > 0
+                                      for name, value in _metadata(f))
+        except (OSError, ValueError, struct.error):
+            return False
+    return _moe_cache[key]
+
+
 def read_sampling(path: str) -> dict:
     """Empfohlene Werte aus der GGUF-Datei, z. B. {"temperature": 1.0, "top_k": 20}. Leer, wenn keine da sind."""
     try:
@@ -66,15 +94,7 @@ def read_sampling(path: str) -> dict:
     result = {}
     try:
         with open(path, "rb", buffering=1 << 20) as f:
-            if f.read(4) != b"GGUF":
-                return {}
-            version = _read(f, "<I")
-            if version < 2:
-                return {}
-            _read(f, "<Q")                             # Anzahl Tensoren
-            for _ in range(_read(f, "<Q")):            # Anzahl Metadaten
-                name = _read_str(f)
-                value = _read_value(f, _read(f, "<I"))
+            for name, value in _metadata(f):
                 if name in SAMPLING_KEYS and isinstance(value, (int, float)) and not isinstance(value, bool):
                     jname = SAMPLING_KEYS[name]
                     result[jname] = int(value) if jname == "top_k" else round(float(value), 3)

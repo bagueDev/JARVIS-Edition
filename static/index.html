@@ -2755,7 +2755,7 @@ loadTools();
                 const over = r.need_mb > r.free_mb;
                 html += `<div class="text-gray-300"><span class="text-gray-400 w-12 inline-block">RAM</span>
                     <b class="${over ? 'text-red-400' : ''}">${fmtGb(r.need_mb)} GB</b> von ${fmtGb(r.free_mb)} GB frei
-                    ${r.model_mb >= 1024 ? '<span class="text-gray-500 text-xs block sm:inline sm:ml-1">(Gewichte/Experten im RAM)</span>' : ''}</div>`;
+                    ${r.model_mb >= 1024 ? '<span class="text-gray-500 text-xs block sm:inline sm:ml-1">(${d.experts_in_ram ? 'Gewichte/Experten' : 'Gewichte'} im RAM)</span>' : ''}</div>`;
             }
             // Vorschlaege
             const tips = [];

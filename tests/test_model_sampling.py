@@ -49,6 +49,17 @@ def test_read_sampling(tmp_path):
     assert gguf_meta.read_sampling(str(tmp_path / "fehlt.gguf")) == {}
 
 
+def test_is_moe(tmp_path):
+    import gguf_meta
+    moe, dense, zero = tmp_path / "moe.gguf", tmp_path / "dense.gguf", tmp_path / "null.gguf"
+    write_gguf(moe, [("general.architecture", 8, "qwen3moe"), ("qwen3moe.expert_count", 4, 128)])
+    write_gguf(dense, [("general.architecture", 8, "gemma4"), ("gemma4.embedding_length_per_layer_input", 4, 256)])
+    write_gguf(zero, [("llama.expert_count", 4, 0)])
+    assert gguf_meta.is_moe(str(moe)) is True
+    assert gguf_meta.is_moe(str(dense)) is False and gguf_meta.is_moe(str(zero)) is False
+    assert gguf_meta.is_moe(str(tmp_path / "fehlt.gguf")) is False
+
+
 def test_endpoints_gguf_and_saved(tmp_path, monkeypatch):
     pytest.importorskip("httpx")
     from fastapi.testclient import TestClient
