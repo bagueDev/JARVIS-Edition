@@ -1507,7 +1507,7 @@ class LLMBackend:
                  "type": "function",
                  "function": {
                      "name": "run_python",
-                    "description": "Führt Python-Code aus (safety limited). Max 8000 Zeichen.",
+                    "description": "Führt Python-Code für Berechnungen in einer Sandbox aus (kein Netz, keine Dateien). Max 8000 Zeichen.",
                     "parameters": {
                         "type": "object",
                         "properties": {
@@ -7308,37 +7308,12 @@ tr:hover {{ background: #0f3460; }}
             return f"❌ Bildsuche Fehler: {str(e)}"
 
     def _run_python(self, code: str) -> str:
-        """Führt Python-Code isoliert in einem Kindprozess aus (max 8000 Zeichen, 10s Timeout)."""
+        """Führt Python-Code in der Sandbox aus (max 8000 Zeichen, 10s Timeout)."""
         if len(code) > 8000:
             return f"❌ Code zu groß ({len(code)} Zeichen). Maximal 8000 Zeichen pro Aufruf."
-        import code_guard
-        blocked = code_guard.check_python_code(code)
-        if blocked:
-            return blocked
         try:
-            import multiprocessing
-            from contextlib import redirect_stdout
-            import io
-
-            def _exec_in_process(code_str: str, result_queue) -> None:
-                output = io.StringIO()
-                try:
-                    code_guard.limit_resources()
-                    with redirect_stdout(output):
-                        exec(code_str, code_guard.make_exec_globals())
-                    result_queue.put(("ok", output.getvalue()))
-                except Exception as e:
-                    result_queue.put(("error", str(e) or type(e).__name__))
-
-            q = multiprocessing.Queue()
-            p = multiprocessing.Process(target=_exec_in_process, args=(code, q))
-            p.start()
-            p.join(timeout=10)
-            if p.is_alive():
-                p.terminate()
-                return "❌ Timeout (10s) – Code abgebrochen"
-            status, result = q.get()
-            return f"✅ Code ausgeführt\nOutput:\n{result}" if status == "ok" else f"❌ Fehler: {result}"
+            import code_guard
+            return code_guard.execute(code)[1]
         except Exception as e:
             return f"❌ run_python Fehler: {str(e)}"
 

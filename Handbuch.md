@@ -72,6 +72,7 @@
 | **RAM** | 16 GB+ (für größere Modelle) |
 | **VRAM** | 8 GB+ (NVIDIA GeForce/RTX mit CUDA) |
 | **GPU** | NVIDIA mit CUDA-Treiber (Linux/Windows) oder Metal (macOS); AMD alternativ mit Vulkan |
+| **Sandbox** | Linux-Paket `bubblewrap` (`sudo apt install bubblewrap`); ohne es führt `run_python` keinen Code aus |
 
 ### 2.2 Abhängigkeiten installieren
 ```bash
@@ -281,7 +282,7 @@ Unter dem Chat erscheint dann eine Box mit der betroffenen Datei und einer Vorsc
 **Gefragt wird bei:** Dateien und Ordnern anlegen, ändern, löschen oder herunterladen, Dokumente, Tabellen, Diagramm-Dateien und Videos erzeugen, `run_python`, `run_command` (außer `ls` und `cat`), Klicken und Tippen im Browser, Erinnerungen, Skills und Projekt-RAG löschen.
 **Nicht gefragt wird bei:** Lesen und Suchen, Erinnerungen speichern, Skills anlegen oder freigeben, Projekt ins RAG laden.
 
-💡 **Gut zu wissen:** `node` fragt immer, auch bei ausgeschaltetem Schalter. Im Modus `read_only` wird Schreibendes wie bisher abgelehnt. Direkte Chat-Kommandos (4.5) bestätigst du mit `/confirm`. Für externe MCP-Programme gilt der Schalter nicht. Ein bestätigter Befehl kann trotzdem noch vom Sicherheitsfilter blockiert werden. Behalte die Box im Blick, bevor du **Ausführen** klickst: Python- und `node`-Code kann alles, was dein Benutzerkonto darf.
+💡 **Gut zu wissen:** `node` fragt immer, auch bei ausgeschaltetem Schalter. Im Modus `read_only` wird Schreibendes wie bisher abgelehnt. Direkte Chat-Kommandos (4.5) bestätigst du mit `/confirm`. Für externe MCP-Programme gilt der Schalter nicht. Ein bestätigter Befehl kann trotzdem noch vom Sicherheitsfilter blockiert werden. Behalte die Box im Blick, bevor du **Ausführen** klickst: `node`-Code kann alles, was dein Benutzerkonto darf. Python-Code läuft dagegen in einer Sandbox ohne Netz und ohne Zugriff auf deine Dateien (nur Linux, Paket `bubblewrap`; siehe README, Abschnitt „Sicherheit“).
 
 ---
 

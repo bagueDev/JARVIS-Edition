@@ -77,6 +77,7 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_ser
 | **llama.cpp `llama-server`** | Lokales LLM-Inference (CUDA-Build für NVIDIA-GPU) |
 | **Ein GGUF-Modell** | z. B. Qwen3 9B Q5_K_M oder Gemma 4 26B |
 | **Ollama** | Embedding-Modell `nomic-embed-text` für RAG |
+| **bubblewrap** (Linux) | Sandbox für `run_python`: `sudo apt install bubblewrap`. Ohne sie führt Jarvis keinen Python-Code aus |
 
 > **Python-Version und Ubuntu 26.04:** Getestet ist Jarvis mit Python 3.10 unter Ubuntu 22.04. Mit Python 3.14 (Standard in Ubuntu 26.04) scheitert derzeit `pip install -r requirements.txt`; ein möglicher, noch nicht getesteter Ausweg ist eine Umgebung mit Python 3.12, z. B. mit [uv](https://docs.astral.sh/uv/): `uv venv --seed --python 3.12 .venv` (ersetzt den ersten Befehl in Schritt 2). Unter Ubuntu 26.04 schlägt außerdem Schritt 4 fehl, weil Playwright den Browser dort erst ab Version 1.61 installiert; Video-Tool und Browser-Funktionen stehen dann nicht zur Verfügung.
 
@@ -519,7 +520,7 @@ Die komplette Tool-Liste wird dynamisch aus `backend.get_tools()` geladen (auch 
 
 | Tool | Beschreibung | Modus |
 |------|-------------|-------|
-| `run_python` | Python-Code ausführen (safety limited, max 8000 Zeichen) | read_only, edit |
+| `run_python` | Berechnungen mit Python in einer [Sandbox](#run_python-in-der-sandbox): kein Netz, keine Dateien; nur Linux mit bubblewrap (max 8000 Zeichen) | read_only, edit |
 | `create_diagram` | Mermaid-Diagramme generieren (Architecture, Flowchart, Mindmap, …) | read_only, edit |
 | `create_table_file` | Formatierte HTML-Tabellen aus strukturierten Daten | edit |
 | `run_command` | `ls`, `cat` (auch read_only), `mkdir`, `rm`, `ffmpeg` im erlaubten Ordner; `node` nur nach Bestätigung (Knopf im Chat, bei direkten Kommandos `/confirm`); keine Pipes oder Umleitungen | read_only, edit |
@@ -915,6 +916,19 @@ Jarvis verfügt über einen integrierten Schutz gegen Prompt-Injection-Angriffe 
 ### Vor Aktionen nachfragen
 
 Schalter im Settings-Tab (`confirm_tools`, anfangs aus). Bevor Jarvis im Chat Dateien ändert oder löscht, Befehle oder Python ausführt oder im Browser klickt, zeigt eine Box die betroffene Datei mit Diff, Befehl oder Code. Erst **Ausführen** startet die Aktion; **Ablehnen** (mit optionalem Hinweis), **Stop** oder 10 Minuten ohne Antwort führen nichts aus. Für Umbauten lassen sich weitere Dateiänderungen eines Auftrags gemeinsam freigeben, Löschen und Ausführen fragen weiter. Lesen und Suchen läuft ohne Rückfrage, `node` fragt immer. Für externe MCP-Clients gilt der Schalter nicht. Details im [Handbuch](Handbuch.md#410-vor-aktionen-nachfragen).
+
+### run_python in der Sandbox
+
+Der Code aus `run_python` (Chat und MCP-Server) läuft in einer [bubblewrap](https://github.com/containers/bubblewrap)-Sandbox mit zusätzlichem seccomp-Filter:
+
+- Vom Rechner sieht er nur das System (`/usr`) und die Python-Pakete, beides nur lesbar. Home-Ordner, Projekte, Chats und `config.json` sind nicht vorhanden.
+- Er kann keine Dateien anlegen oder ändern, hat kein Netz (auch nicht zu `localhost`), keine Umgebungsvariablen und sieht keine anderen Prozesse.
+- Er kann keine eigenen Namespaces anlegen, sich also auch keine beschreibbaren Laufwerke einhängen.
+- Begrenzt sind Laufzeit (10 s), Arbeitsspeicher (1 GB je Prozess), Zahl der Prozesse (ab Linux 5.14) und Länge der Ausgabe. Eine harte Grenze für den Speicher aller Prozesse zusammen gibt es nicht.
+
+Ohne bubblewrap, unter macOS/Windows oder auf anderen Prozessoren als x86_64 und ARM64 wird kein Code ausgeführt. Getestet unter Ubuntu 22.04; neuere Ubuntu-Versionen können bubblewrap einschränken, dann meldet das Tool, dass die Sandbox nicht startet. Eine Sandbox ist keine virtuelle Maschine: Gegen Lücken im Linux-Kernel schützt sie nicht.
+
+Für `run_command` und `node` gilt die Sandbox nicht.
 
 ### Blockierte Befehle
 
