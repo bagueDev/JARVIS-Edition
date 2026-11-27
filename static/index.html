@@ -346,6 +346,9 @@
                                     class="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg resize-none focus:outline-none focus:border-blue-500"
                                     onkeydown="handleChatKeydown(event)" oninput="autoResize(this)"></textarea>
                             </div>
+                            <button type="button" id="mic-btn" onclick="toggleRecording()" class="px-3 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg whitespace-nowrap" title="Spracheingabe (2× Strg)">
+                                <i id="mic-icon" class="fas fa-microphone"></i><span id="mic-time" class="hidden ml-2 text-sm" style="font-variant-numeric: tabular-nums"></span>
+                            </button>
                             <label class="px-3 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg cursor-pointer">
                                 <i class="fas fa-image"></i>
                                 <input type="file" accept="image/*" class="hidden" onchange="handleImageSelect(this)">
@@ -1130,6 +1133,37 @@
                             <p class="text-xs text-gray-500 mt-3">Kokoro muss separat installiert und gestartet sein. Ohne Kokoro nutzt Jarvis espeak (Linux) bzw. say (macOS). Aktivieren per 🔊-Checkbox im Chat.</p>
                         </div>
 
+                        <!-- Spracheingabe (Whisper) -->
+                        <div class="bg-gray-800 rounded-lg p-6">
+                            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                                <i class="fas fa-microphone mr-2 text-red-400"></i>Spracheingabe (Whisper)
+                            </h3>
+                            <div id="stt-status" class="text-xs mb-4 text-gray-400"></div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm text-gray-400 mb-1">Modell</label>
+                                    <select id="stt-model" onchange="saveSttSettings()"
+                                        class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500">
+                                        <option value="large-v3-turbo">Genau (large-v3-turbo, 1,6 GB)</option>
+                                        <option value="small">Schnell (small, 0,5 GB)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm text-gray-400 mb-1">Gesprochene Sprache</label>
+                                    <select id="stt-language" onchange="saveSttSettings()"
+                                        class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500">
+                                        <option value="de">Deutsch</option>
+                                        <option value="en">Englisch</option>
+                                        <option value="auto">Automatisch erkennen</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button id="stt-download" onclick="downloadSttModel()" class="hidden mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded font-semibold disabled:opacity-50">
+                                <i class="fas fa-download mr-2"></i>Modell herunterladen
+                            </button>
+                            <p class="text-xs text-gray-500 mt-3">Im Chat <kbd>2× Strg</kbd> drücken (oder 🎤 anklicken), sprechen, noch einmal <kbd>2× Strg</kbd>: Der Text landet im Eingabefeld und wird nicht automatisch gesendet. <kbd>Esc</kbd> verwirft die Aufnahme. Läuft lokal auf der CPU, der VRAM bleibt frei; Aufnahmen werden nicht gespeichert.</p>
+                        </div>
+
                         <!-- Chat Management -->
                         <div class="bg-gray-800 rounded-lg p-6">
                             <h3 class="text-lg font-semibold mb-4 flex items-center justify-between">
@@ -1503,6 +1537,13 @@ loadTools();
                                         <span class="text-gray-400 text-sm ml-2">Vector Database</span>
                                     </div>
                                 </a>
+                                <a href="https://github.com/SYSTRAN/faster-whisper" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
+                                    <i class="fas fa-microphone text-red-400 w-8"></i>
+                                    <div>
+                                        <span class="text-white font-medium">faster-whisper & Whisper (OpenAI)</span>
+                                        <span class="text-gray-400 text-sm ml-2">Spracheingabe</span>
+                                    </div>
+                                </a>
                                 <a href="https://tavily.com" target="_blank" class="flex items-center p-3 bg-gray-700 rounded hover:bg-gray-600 transition">
                                     <i class="fas fa-search text-cyan-400 w-8"></i>
                                     <div>
@@ -1604,6 +1645,7 @@ loadTools();
             loadPresets();
             loadConfig();
             loadTtsSettings();
+            loadSttSettings();
             checkServerStatus();
             scanModels();
             startResourcePolling();
@@ -2524,6 +2566,261 @@ loadTools();
             await saveTtsSettings();
             try { await fetch('/api/tts/test', { method: 'POST' }); } catch (e) { console.error(e); }
         }
+
+        // ============== SPRACHEINGABE ==============
+        const MIC_RATE = 16000;       // Abtastrate, die Whisper erwartet
+        let mic = null;               // laufende Aufnahme
+        let micBusy = false;          // Mikrofon wird geöffnet oder Text wird erkannt
+        let sttPollTimer = null;
+
+        async function loadSttSettings() {
+            try {
+                const d = await (await fetch('/api/stt/status')).json();
+                document.getElementById('stt-model').value = d.model;
+                document.getElementById('stt-language').value = d.language;
+                const selected = d.models.find(m => m.name === d.model);
+                const status = document.getElementById('stt-status');
+                const button = document.getElementById('stt-download');
+                let text, color = 'text-yellow-400';
+                if (!d.available) text = '● faster-whisper fehlt – pip install -r requirements.txt';
+                else if (d.downloading) text = '● Lade ' + d.downloading + ' herunter… das kann einige Minuten dauern';
+                else if (d.download_error) text = '● ' + d.download_error;
+                else if (!selected.downloaded) text = '● Modell noch nicht heruntergeladen';
+                else { text = '● Bereit'; color = 'text-green-400'; }
+                status.innerHTML = '';
+                const span = document.createElement('span');
+                span.className = color;
+                span.textContent = text;
+                status.appendChild(span);
+                button.classList.toggle('hidden', !d.available || selected.downloaded);
+                button.disabled = !!d.downloading;
+                clearTimeout(sttPollTimer);
+                if (d.downloading) sttPollTimer = setTimeout(loadSttSettings, 3000);
+            } catch (e) { console.error('STT settings error:', e); }
+        }
+        async function postStt(url, fields) {
+            const fd = new FormData();
+            Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
+            const res = await fetch(url, { method: 'POST', body: fd });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'HTTP ' + res.status);
+            return data;
+        }
+        async function saveSttSettings() {
+            try {
+                await postStt('/api/stt/settings', {
+                    model: document.getElementById('stt-model').value,
+                    language: document.getElementById('stt-language').value
+                });
+            } catch (e) { showToast(escapeHtml(e.message), 'error'); }
+            loadSttSettings();
+        }
+        async function downloadSttModel() {
+            try {
+                await postStt('/api/stt/download', { model: document.getElementById('stt-model').value });
+            } catch (e) { showToast(escapeHtml(e.message), 'error'); }
+            loadSttSettings();
+        }
+
+        function setMicState(state) {        // idle | wait | recording | busy
+            const button = document.getElementById('mic-btn');
+            const recording = state === 'recording';
+            button.classList.toggle('bg-red-600', recording);
+            button.classList.toggle('hover:bg-red-700', recording);
+            button.classList.toggle('bg-gray-700', !recording);
+            button.classList.toggle('hover:bg-gray-600', !recording);
+            button.disabled = state === 'wait' || state === 'busy';
+            button.title = recording ? 'Aufnahme beenden (2× Strg, Esc verwirft)'
+                : state === 'busy' ? 'Text wird erkannt…' : 'Spracheingabe (2× Strg)';
+            document.getElementById('mic-icon').className = recording ? 'fas fa-stop animate-pulse'
+                : state === 'idle' ? 'fas fa-microphone' : 'fas fa-spinner fa-spin';
+            const time = document.getElementById('mic-time');
+            time.classList.toggle('hidden', !recording);
+            time.textContent = '0:00';
+        }
+
+        function toggleRecording() {
+            if (micBusy) return;
+            if (mic) finishRecording(); else startRecording();
+        }
+
+        async function startRecording() {
+            // Ohne https gibt der Browser das Mikrofon nur auf localhost frei
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast('Das Mikrofon geht nur direkt an diesem PC (http://localhost:7860) oder über https.', 'warning', 8000);
+                return;
+            }
+            micBusy = true;
+            setMicState('wait');
+            let context = null, stream = null;
+            try {
+                // direkt beim Klick anlegen, sonst kann der Browser den Audio-Kontext gesperrt lassen
+                context = new (window.AudioContext || window.webkitAudioContext)();
+                const status = await (await fetch('/api/stt/status')).json();
+                const model = status.models.find(m => m.name === status.model);
+                if (!status.available || !model.downloaded) {
+                    showToast(status.available
+                        ? 'Sprachmodell fehlt: im Settings-Tab unter „Spracheingabe“ herunterladen.'
+                        : 'faster-whisper fehlt: pip install -r requirements.txt', 'warning', 8000);
+                    return;
+                }
+                fetch('/api/tts/stop', { method: 'POST' }).catch(() => {});     // Vorlesen nicht mit aufnehmen
+                document.getElementById('stop-tts-btn').classList.add('hidden');
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const source = context.createMediaStreamSource(stream);
+                // Rohdaten statt MediaRecorder: der liefert im App-Fenster (WebKitGTK) leere Dateien
+                const node = context.createScriptProcessor(4096, 1, 1);
+                const rec = { context, stream, source, node, parts: [], samples: 0,
+                              maxSamples: status.max_seconds * context.sampleRate, started: Date.now() };
+                node.onaudioprocess = e => {
+                    if (mic !== rec) return;
+                    const block = new Float32Array(e.inputBuffer.getChannelData(0));
+                    rec.parts.push(block);
+                    rec.samples += block.length;
+                    if (rec.samples >= rec.maxSamples && !micBusy) finishRecording();
+                };
+                mic = rec;
+                source.connect(node);
+                node.connect(context.destination);
+                await context.resume();
+                setMicState('recording');
+                rec.timer = setInterval(() => {
+                    const s = Math.floor((Date.now() - rec.started) / 1000);
+                    document.getElementById('mic-time').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+                }, 250);
+                stream.getAudioTracks()[0].onended = () => { if (mic === rec && !micBusy) finishRecording(); };
+            } catch (e) {
+                console.error('Mikrofon-Fehler:', e);
+                const reason = e.name === 'NotAllowedError' ? 'Zugriff aufs Mikrofon wurde nicht erlaubt.'
+                    : e.name === 'NotFoundError' ? 'Kein Mikrofon gefunden.'
+                    : 'Mikrofon konnte nicht gestartet werden: ' + e.message;
+                showToast(escapeHtml(reason), 'error', 8000);
+                if (mic) { releaseMic(); stream = context = null; }
+            } finally {
+                micBusy = false;
+                if (!mic) {
+                    if (stream) stream.getTracks().forEach(t => t.stop());
+                    if (context) context.close();
+                    setMicState('idle');
+                }
+            }
+        }
+
+        // Mikrofon sofort wieder freigeben (Headsets schalten dann zurück auf normale Tonqualität)
+        function releaseMic() {
+            const rec = mic;
+            mic = null;
+            clearInterval(rec.timer);
+            rec.node.onaudioprocess = null;
+            rec.source.disconnect();
+            rec.node.disconnect();
+            rec.stream.getTracks().forEach(t => t.stop());
+            rec.context.close();
+            return rec;
+        }
+
+        function cancelRecording() {
+            if (!mic || micBusy) return;
+            releaseMic();
+            setMicState('idle');
+            showToast('Aufnahme verworfen', 'info', 2000);
+        }
+
+        async function finishRecording() {
+            if (!mic || micBusy) return;
+            micBusy = true;
+            setMicState('busy');
+            try {
+                await new Promise(r => setTimeout(r, 200));     // letzten Audio-Block abwarten
+                const rec = releaseMic();
+                if (rec.samples < rec.context.sampleRate * 0.4) {
+                    showToast('Aufnahme zu kurz', 'warning', 3000);
+                    return;
+                }
+                if (!rec.parts.some(p => p.some(v => Math.abs(v) > 0.003))) {
+                    showToast('Das Mikrofon liefert keinen Ton. In den Ubuntu-Toneinstellungen Eingabegerät und Pegel prüfen.', 'warning', 8000);
+                    return;
+                }
+                const wav = encodeWav(rec.parts, rec.samples, rec.context.sampleRate);
+                const data = await postStt('/api/stt', { audio: wav });
+                if (data.text) insertDictation(data.text);
+                else showToast('Nichts verstanden – bitte noch einmal sprechen.', 'warning');
+            } catch (e) {
+                console.error('Spracherkennung:', e);
+                showToast(escapeHtml(e.message), 'error', 8000);
+            } finally {
+                micBusy = false;
+                setMicState('idle');
+            }
+        }
+
+        // Float-Blöcke -> WAV (16 kHz, mono, 16 Bit); beim Verkleinern wird gemittelt
+        function encodeWav(parts, samples, rate) {
+            const input = new Float32Array(samples);
+            let offset = 0;
+            for (const part of parts) { input.set(part, offset); offset += part.length; }
+            const ratio = rate / MIC_RATE;
+            const length = Math.floor(samples / ratio);
+            const view = new DataView(new ArrayBuffer(44 + length * 2));
+            const ascii = (at, text) => [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+            ascii(0, 'RIFF'); view.setUint32(4, 36 + length * 2, true); ascii(8, 'WAVEfmt ');
+            view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+            view.setUint32(24, MIC_RATE, true); view.setUint32(28, MIC_RATE * 2, true);
+            view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+            ascii(36, 'data'); view.setUint32(40, length * 2, true);
+            for (let i = 0; i < length; i++) {
+                const from = Math.floor(i * ratio);
+                const to = Math.min(samples, Math.max(from + 1, Math.floor((i + 1) * ratio)));
+                let sum = 0;
+                for (let j = from; j < to; j++) sum += input[j];
+                const value = Math.max(-1, Math.min(1, sum / (to - from)));
+                view.setInt16(44 + i * 2, value * 32767, true);
+            }
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        // Diktat an der Schreibmarke einfügen, gesendet wird erst durch dich
+        function insertDictation(text) {
+            const el = document.getElementById('chat-input');
+            const before = el.value.slice(0, el.selectionStart);
+            const after = el.value.slice(el.selectionEnd);
+            const lead = before && !/\s$/.test(before) ? ' ' : '';
+            const tail = after && !/^\s/.test(after) ? ' ' : '';
+            el.value = before + lead + text + tail + after;
+            const cursor = before.length + lead.length + text.length;
+            el.setSelectionRange(cursor, cursor);
+            autoResize(el);
+            el.focus();
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && mic) { e.preventDefault(); cancelRecording(); }
+        });
+
+        // 2× Strg startet und beendet die Aufnahme. Gezählt wird nur Strg allein und kurz getippt,
+        // Tastenkürzel wie Strg+C, Strg+Klick oder Strg+Mausrad lösen nichts aus.
+        const DOUBLE_TAP_MS = 400;
+        let ctrlDown = 0;       // seit wann Strg allein gedrückt ist (0 = zählt nicht)
+        let ctrlTap = 0;        // Ende des ersten Tipps
+
+        function resetCtrlTaps() { ctrlDown = ctrlTap = 0; }
+
+        document.addEventListener('keydown', e => {
+            if (e.key !== 'Control' || e.altKey || e.shiftKey || e.metaKey) resetCtrlTaps();
+            else if (!e.repeat) ctrlDown = e.timeStamp;
+        }, true);
+        document.addEventListener('keyup', e => {
+            if (e.key !== 'Control' || !ctrlDown) return;
+            const short = e.timeStamp - ctrlDown < DOUBLE_TAP_MS;
+            const double = short && ctrlTap > 0 && ctrlDown - ctrlTap < DOUBLE_TAP_MS;
+            ctrlTap = short && !double ? e.timeStamp : 0;
+            ctrlDown = 0;
+            // starten nur im Chat-Tab, beenden von überall
+            if (double && (mic || !document.getElementById('tab-chat').classList.contains('hidden'))) toggleRecording();
+        }, true);
+        // resize: Strg +/− im App-Fenster erreicht die Seite nur als Größenänderung
+        ['mousedown', 'wheel', 'resize', 'blur'].forEach(type =>
+            window.addEventListener(type, resetCtrlTaps, { capture: true, passive: true }));
 
         // ============== GPU / VRAM ==============
         function fmtGb(mb) {

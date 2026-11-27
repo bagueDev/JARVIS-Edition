@@ -61,6 +61,7 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` und `mcp_ser
 - **LLM-agnostisch** – Beliebige GGUF-Modelle (Qwen3, Gemma 4, ...) über `llama-server`
 - **Prompt-Injection-Schutz** – Command-Blacklist, Path-Safety und `security.log`
 - **Sprachausgabe (optional)** – Antworten vorlesen lassen über lokales [Kokoro](https://github.com/hexgrad/kokoro) (Englisch & Deutsch, Stimme/Tempo in der UI wählbar); Fallback `espeak` (Linux) / `say` (macOS)
+- **Spracheingabe** – 2× `Strg` oder Mikrofon-Knopf im Chat; die Erkennung läuft lokal mit [faster-whisper](https://github.com/SYSTRAN/faster-whisper) auf der CPU, der VRAM bleibt frei fürs Sprachmodell
 - **Responsive UI** – Optimiert für Desktop, Tablet und Mobile (Touch)
 
 ---
@@ -131,9 +132,26 @@ pytest
 
 Die Tests (Zugriffsschutz, Chats, Chat-Import, Config-Prüfung, RAG-Quellen löschen) laufen in wenigen Sekunden mit temporären Ordnern. Deine echten Chats, dein RAG und deine `config.json` bleiben unberührt. Es wird weder ein Modell noch Ollama benötigt.
 
+### Spracheingabe (Whisper)
+
+Im Chat zweimal kurz `Strg` drücken (oder das 🎤 anklicken), sprechen und noch einmal zweimal `Strg` drücken: Der erkannte Text landet im Eingabefeld und wird **nicht automatisch gesendet**, du kannst ihn also vorher korrigieren. `Esc` verwirft die Aufnahme, nach 120 Sekunden stoppt sie von selbst. Das Tastenkürzel wirkt, solange Jarvis das aktive Fenster ist; Kombinationen wie `Strg`+`C` lösen nichts aus.
+
+**Einmalig einrichten:** `faster-whisper` kommt mit `pip install -r requirements.txt`. Das Modell lädst du im Tab **Settings** → *Spracheingabe (Whisper)* herunter (von Hugging Face nach `whisper_models/`), danach läuft alles ohne Internet.
+
+| Modell | Download | RAM | Wartezeit für 7 s Sprache* | Erkennung |
+|--------|----------|-----|----------------------------|-----------|
+| `large-v3-turbo` (Standard) | 1,6 GB | ca. 1,8 GB | ca. 8–9 s | deutlich genauer |
+| `small` | 0,5 GB | ca. 0,6 GB | ca. 2 s | schneller, mehr Fehler |
+
+<sub>*gemessen auf einem Intel i7-7700 (4 Kerne) mit synthetischer deutscher Sprache; mit echter Stimme kann die Genauigkeit abweichen.</sub>
+
+Das Modell wird erst beim ersten Diktat geladen und nach 10 Minuten ohne Nutzung wieder entladen. Aufnahmen werden nicht gespeichert, der erkannte Text wird nicht protokolliert. Sprache: Deutsch, Englisch oder automatisch.
+
+**Mikrofon-Freigabe:** Browser erlauben das Mikrofon nur über `http://localhost:7860` oder `https`. Von anderen Geräten im Heimnetz (`http://192.168.…`) funktioniert die Spracheingabe deshalb nicht. Die Desktop-App erlaubt nur das Mikrofon und nur der Jarvis-Seite; Kamera und Bildschirm bleiben gesperrt. Bluetooth-Headsets wechseln für das Mikrofon in den Freisprechmodus, dabei sinken Aufnahme- und Wiedergabequalität.
+
 ### Sprachausgabe (optional: Kokoro)
 
-Kokoro ist **nicht** Teil von Jarvis und muss separat installiert und gestartet werden. Jarvis erwartet eine Gradio-Oberfläche unter `kokoro_url` (Standard `http://127.0.0.1:7865`) mit der Funktion `generate` (Eingaben: Text, Sprache `EN`/`DE`, Stimme, Tempo, GPU, Format, Dateiname). Sprache, Stimme, Tempo und GPU wählst du im Tab **Parameter** → *Sprachausgabe (Kokoro)*; aktiviert wird die Ausgabe per 🔊-Checkbox im Chat. Ohne Kokoro nutzt Jarvis `espeak` (Linux) bzw. `say` (macOS), unter Windows gibt es dann keine Sprachausgabe. Die zugehörigen Felder der `config.json`: `kokoro_url`, `kokoro_lang`, `kokoro_voice`, `kokoro_speed`, `kokoro_use_gpu`, `tts_max_chars`.
+Kokoro ist **nicht** Teil von Jarvis und muss separat installiert und gestartet werden. Jarvis erwartet eine Gradio-Oberfläche unter `kokoro_url` (Standard `http://127.0.0.1:7865`) mit der Funktion `generate` (Eingaben: Text, Sprache `EN`/`DE`, Stimme, Tempo, GPU, Format, Dateiname). Sprache, Stimme, Tempo und GPU wählst du im Tab **Settings** → *Sprachausgabe (Kokoro)*; aktiviert wird die Ausgabe per 🔊-Checkbox im Chat. Ohne Kokoro nutzt Jarvis `espeak` (Linux) bzw. `say` (macOS), unter Windows gibt es dann keine Sprachausgabe. Die zugehörigen Felder der `config.json`: `kokoro_url`, `kokoro_lang`, `kokoro_voice`, `kokoro_speed`, `kokoro_use_gpu`, `tts_max_chars`.
 
 ### Modell herunterladen
 
@@ -161,7 +179,7 @@ Das Skript startet Ollama (Embeddings) + Web-UI. Der MCP-Server und das Modell w
 ./jarvis-app.sh           # oder direkt starten
 ```
 
-Der Starter startet den Server (falls er noch nicht läuft), wartet bis er bereit ist und öffnet Jarvis in einem eigenen Fenster ohne Adressleiste und mit dem Jarvis-Icon. Das Fenster nutzt GTK3 + WebKit2GTK des Systems (Ubuntu: `python3-gi`, `gir1.2-webkit2-4.0`), es sind keine pip-Pakete nötig; ohne diese Pakete öffnet sich stattdessen der Standardbrowser. Externe Links werden im Standardbrowser geöffnet. **Textgröße (z. B. bei 4K):** `Strg` + `+`/`−` oder `Strg` + Mausrad vergrößert und verkleinert die ganze Oberfläche (50–250 %), `Strg` + `0` setzt auf 100 % zurück; die App merkt sich den Wert. Schließt du das Fenster, beendet die App den Server samt Modell (`llama-server`) und einem im UI gestarteten MCP-Server – aber nur, wenn sie ihn selbst gestartet hat. Lief Jarvis schon vorher (z. B. per `./start.sh`), bleibt es unangetastet. Zeigt die Taskleiste statt des Jarvis-Icons ein allgemeines Symbol, `./install_launcher.sh` einfach erneut ausführen (es legt das Icon auch ins Icon-Theme des Benutzers). Entfernen: `./install_launcher.sh --remove`.
+Der Starter startet den Server (falls er noch nicht läuft), wartet bis er bereit ist und öffnet Jarvis in einem eigenen Fenster ohne Adressleiste und mit dem Jarvis-Icon. Das Fenster nutzt GTK3 + WebKit2GTK des Systems (Ubuntu: `python3-gi`, `gir1.2-webkit2-4.0`), es sind keine pip-Pakete nötig; ohne diese Pakete öffnet sich stattdessen der Standardbrowser. Externe Links werden im Standardbrowser geöffnet. Für die [Spracheingabe](#spracheingabe-whisper) gibt das Fenster der Jarvis-Seite das Mikrofon frei. **Textgröße (z. B. bei 4K):** `Strg` + `+`/`−` oder `Strg` + Mausrad vergrößert und verkleinert die ganze Oberfläche (50–250 %), `Strg` + `0` setzt auf 100 % zurück; die App merkt sich den Wert. Schließt du das Fenster, beendet die App den Server samt Modell (`llama-server`) und einem im UI gestarteten MCP-Server – aber nur, wenn sie ihn selbst gestartet hat. Lief Jarvis schon vorher (z. B. per `./start.sh`), bleibt es unangetastet. Zeigt die Taskleiste statt des Jarvis-Icons ein allgemeines Symbol, `./install_launcher.sh` einfach erneut ausführen (es legt das Icon auch ins Icon-Theme des Benutzers). Entfernen: `./install_launcher.sh --remove`.
 
 ### Manuell: Custom UI
 
@@ -189,7 +207,7 @@ Die Oberfläche ist in klar getrennte Tabs aufgeteilt, die oben in einer festen 
 | **Tools** | Tool-Modus (Read Only/Edit), Base-Folder, DuckDuckGo-Checkbox und Projekt-Analyse |
 | **Memory** | Langzeit-Gedächtnis: Fakten speichern und durchsuchen |
 | **Verlauf** | Chat-Historie als Kanban (Spalte je Monat, Jahr wählbar) oder nach Priorität (Drag & Drop) oder als Liste; Priorität High/Medium/Low, eigene Tags (auch per KI vorgeschlagen), Anheften, Archiv, Filter, Suche in Inhalt/Titel/Tags, Umbenennen, Export (MD), Löschen und Mehrfachauswahl |
-| **Settings** | System-Prompt Vorlagen und Parameter (Temperature, Max Tokens, Top-K, etc.) |
+| **Settings** | System-Prompt Vorlagen, Parameter (Temperature, Max Tokens, Top-K, etc.), Sprachausgabe und Spracheingabe |
 | **MCP** | MCP-Server Status, Start/Stop für Model Context Protocol |
 
 <table>
@@ -642,6 +660,8 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | `batch_size` | Batch-Größe für das Modell (`-b`, wird an llama-server übergeben) | `512` |
 | `ubatch_size` | Micro-Batch-Größe (`-ub`, wird an llama-server übergeben) | `64` |
 | `tavily_api_key` | API Key für Tavily AI Websuche | - |
+| `stt_model` | Sprachmodell der Spracheingabe (`large-v3-turbo` oder `small`) | `large-v3-turbo` |
+| `stt_language` | Gesprochene Sprache (`de`, `en`, `auto`) | `de` |
 
 ---
 
@@ -711,6 +731,15 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | `/api/chat/preview/{name}` | GET | Chat-Vorschau |
 | `/api/chat/export/{name}` | GET | Chat als Markdown exportieren |
 | `/api/reset` | POST | Kontext zurücksetzen |
+
+### Spracheingabe
+
+| Endpoint | Methode | Beschreibung |
+|----------|---------|--------------|
+| `/api/stt` | POST | Aufnahme (Feld `audio`, WAV mit 16 kHz, mono, 16 Bit, höchstens 120 s) in Text umwandeln |
+| `/api/stt/status` | GET | Verfügbarkeit, heruntergeladene Modelle, laufender Download, Einstellungen |
+| `/api/stt/settings` | POST | Modell und Sprache speichern (`model`, `language`) |
+| `/api/stt/download` | POST | Modell-Download starten (`model`) |
 
 ### Settings
 
@@ -830,6 +859,8 @@ In `server.py` ist der Host auf `0.0.0.0` gesetzt, damit Jarvis im lokalen Netzw
 | **iPhone/iPad** | `http://192.168.1.x:7860` |
 | **Android** | `http://192.168.1.x:7860` |
 | **Anderer PC** | `http://192.168.1.x:7860` |
+
+Die [Spracheingabe](#spracheingabe-whisper) geht über diese `http`-Adressen nicht, weil Browser das Mikrofon nur über `localhost` oder `https` freigeben.
 
 **Sicherheitshinweis:**
 - ⚠️ **Keine Anmeldung** (bewusst): Stattdessen schützt `access_guard.py` auf Netzwerk-Ebene (siehe unten). Wer im freigegebenen Netz ist, hat trotzdem vollen Zugriff auf Chat, Tools und den freigegebenen Ordner – nur in vertrauenswürdigen Netzen nutzen (kein öffentliches WLAN)
@@ -1091,6 +1122,9 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 | **ChromaDB** | [github.com/chroma-core/chroma](https://github.com/chroma-core/chroma) | Vektordatenbank für Memory & RAG |
 | **FastAPI** | [fastapi.tiangolo.com](https://fastapi.tiangolo.com) | Web Framework |
 | **MCP SDK** | [github.com/modelcontextprotocol/sdk](https://github.com/modelcontextprotocol/sdk) | Model Context Protocol |
+| **faster-whisper** (SYSTRAN) | [github.com/SYSTRAN/faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Spracheingabe, MIT |
+| **CTranslate2** (OpenNMT) | [github.com/OpenNMT/CTranslate2](https://github.com/OpenNMT/CTranslate2) | Rechenkern für faster-whisper, MIT |
+| **Whisper** (OpenAI) | [github.com/openai/whisper](https://github.com/openai/whisper) | Spracherkennungs-Modell, MIT |
 | **Tailwind CSS** | [tailwindcss.com](https://tailwindcss.com) | UI Styling |
 
 ### Externe Services & Libraries
@@ -1110,6 +1144,7 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 Jarvis selbst steht unter der [MIT-Lizenz](LICENSE). Die folgenden Programme und Modelle sind **nicht** Teil dieses Repos, werden separat installiert und haben jeweils eigene Lizenzen:
 
 - **llama.cpp (`llama-server`)**, **Ollama**, **Kokoro**, **Playwright**, **ChromaDB**, **FastAPI** und die übrigen Python-Pakete aus `requirements.txt` – die Lizenz steht im jeweiligen Projekt.
+- **Whisper-Modelle der Spracheingabe** (beim Download nach `whisper_models/`): die Umwandlungen [Systran/faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small) und [mobiuslabsgmbh/faster-whisper-large-v3-turbo](https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo) der OpenAI-Modelle, laut Modellseite jeweils MIT.
 - **Sprachmodelle (GGUF)** wie Qwen oder Gemma: Lizenz und Nutzungsbedingungen liegen beim jeweiligen Modell-Anbieter (z. B. auf der Modellseite bei Hugging Face). Bitte vor einer Weitergabe oder gewerblichen Nutzung prüfen.
 - **Externe Dienste** (Tavily, DuckDuckGo, Context7) unterliegen deren Nutzungsbedingungen. Für Tavily brauchst du einen eigenen API-Key in `config.json`.
 

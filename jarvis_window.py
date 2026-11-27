@@ -5,11 +5,14 @@ Nutzt GTK3 + WebKit2GTK aus dem System (Ubuntu: python3-gi, gir1.2-webkit2-4.0),
 zusätzlichen pip-Pakete. Bewusst mit dem System-Python starten (/usr/bin/python3), nicht mit
 der .venv. Aufruf: /usr/bin/python3 jarvis_window.py [URL]
 
+Mikrofon: wird nur der Jarvis-Seite für die Spracheingabe erlaubt.
+
 Zoom: Strg und +/−, Strg und Mausrad, Strg+0 für 100 %. Der Wert wird gespeichert.
 """
 import os
 import subprocess
 import sys
+from urllib.parse import urlsplit
 
 import gi
 
@@ -106,6 +109,23 @@ def on_create(view, navigation_action):
     return None
 
 
+def same_origin(uri, other):
+    a, b = urlsplit(uri or ""), urlsplit(other)
+    return (a.scheme, a.netloc) == (b.scheme, b.netloc)
+
+
+def on_permission_request(view, request):
+    """Spracheingabe: nur das Mikrofon und nur für die Jarvis-Seite. Kamera und Bildschirm bleiben gesperrt."""
+    if not isinstance(request, WebKit2.UserMediaPermissionRequest):
+        return False                    # alles andere: WebKit-Standard (ablehnen)
+    audio_only = request.props.is_for_audio_device and not request.props.is_for_video_device
+    if audio_only and same_origin(view.get_uri(), URL):
+        request.allow()
+    else:
+        request.deny()
+    return True
+
+
 def set_window_icon(win):
     """Icon in mehreren Größen setzen (ein einzelnes 512er-Bild nutzt X11 oft nicht als Fenster-Icon)."""
     try:
@@ -126,6 +146,8 @@ def main():
     view = WebKit2.WebView()
     view.connect("decide-policy", on_decide_policy)
     view.connect("create", on_create)
+    view.get_settings().set_property("enable-media-stream", True)
+    view.connect("permission-request", on_permission_request)
     view.set_zoom_level(load_zoom())
     view.connect("scroll-event", on_scroll)
     win.connect("key-press-event", on_key_press, view)

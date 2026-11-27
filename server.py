@@ -26,6 +26,7 @@ from ram_info import get_ram_info
 import fit_check
 import gguf_meta
 import llama_import
+import stt
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -1090,6 +1091,52 @@ async def test_tts():
             else "Hello, I am Jarvis. Speech output is working.")
     await asyncio.to_thread(backend._speak_text, text)
     return {"success": True}
+
+# ============== SPRACHEINGABE ==============
+
+speech = stt.SpeechToText()
+
+def _stt_settings():
+    config = load_config()
+    return config.get("stt_model") or stt.DEFAULT_MODEL, config.get("stt_language") or "de"
+
+@app.get("/api/stt/status")
+async def get_stt_status():
+    """Einstellungen, heruntergeladene Modelle und laufender Download der Spracheingabe"""
+    model, language = _stt_settings()
+    status = await asyncio.to_thread(speech.status)
+    return {**status, "model": model, "language": language, "max_seconds": stt.MAX_SECONDS}
+
+@app.post("/api/stt/settings")
+async def set_stt_settings(model: str = Form(), language: str = Form()):
+    if model not in stt.MODELS or language not in stt.LANGUAGES:
+        raise HTTPException(status_code=400, detail="Unbekanntes Modell oder unbekannte Sprache")
+    save_config({"stt_model": model, "stt_language": language})
+    return {"success": True, "model": model, "language": language}
+
+@app.post("/api/stt/download")
+async def download_stt_model(model: str = Form()):
+    """Sprachmodell einmalig herunterladen (läuft im Hintergrund)"""
+    try:
+        speech.start_download(model)
+    except stt.SpeechError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"success": True}
+
+@app.post("/api/stt")
+async def speech_to_text(audio: UploadFile = File()):
+    """Aufnahme (WAV, 16 kHz, mono) in Text umwandeln. Die Aufnahme wird nicht gespeichert."""
+    data = await audio.read(stt.MAX_BYTES + 1)
+    if len(data) > stt.MAX_BYTES:
+        raise HTTPException(status_code=413, detail=f"Aufnahme ist länger als {stt.MAX_SECONDS} Sekunden.")
+    model, language = _stt_settings()
+    try:
+        return await asyncio.to_thread(speech.transcribe, data, model, language)
+    except stt.SpeechError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        print(f"[STT] Fehler: {type(e).__name__}: {e}")
+        raise HTTPException(status_code=500, detail=f"Spracherkennung fehlgeschlagen ({type(e).__name__}).")
 
 @app.post("/api/connect")
 async def connect_to_server(url: str = Form(), model_name: str = Form()):

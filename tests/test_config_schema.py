@@ -146,3 +146,10 @@ def test_same_model_restarts_only_when_settings_change(tmp_path, monkeypatch):
     # 4. laufende Kommandozeile unbekannt (z. B. fremd gestartet) -> wie bisher nur verbinden
     client, cmds, kills = _launch_env(tmp_path, monkeypatch, {}, running_model="glm.gguf", running_cmd=None)
     assert client.post("/api/launch-server", data=data).json().get("connected") and not cmds
+
+
+def test_speech_input_settings():
+    cleaned, warnings = validate_config({"stt_model": "small", "stt_language": "auto"})
+    assert cleaned == {"stt_model": "small", "stt_language": "auto"} and not warnings
+    cleaned, warnings = validate_config({"stt_model": "riesig", "stt_language": "xx"})
+    assert cleaned == {} and len(warnings) == 2

@@ -14,6 +14,7 @@
     * [4.6 Token-Monitoring](#46-token-monitoring-llamacpp)
     * [4.7 Thinking-Trennung](#47-thinking-trennung)
     * [4.8 Tool-Status](#48-tool-status)
+    * [4.9 Spracheingabe](#49-spracheingabe-mikrofon)
 5. [Setup-Tab (Modell-Auswahl)](#5-setup-dashboard-20)
 6. [Parameter-Tab](#6-parameter-tab)
 7. [RAG-Tab (Dokumente)](#7-rag-tab-dokumente)
@@ -54,6 +55,7 @@
 *   **Trend-Tools:** YouTube, GitHub, Hacker News, Google Trends, Crypto.
 *   **Info-Tools:** Wikipedia, Reddit, Wetter, IMDB, Nachrichten.
 *   **Langzeit-Gedächtnis:** Persönliche Fakten merken.
+*   **Spracheingabe:** Nachrichten per Mikrofon diktieren, lokal erkannt.
 
 💡 **Gut zu wissen:** Alle Daten bleiben lokal auf deinem Rechner. Es werden **keine Daten an externe Server gesendet**. Du brauchst auch keine API-Keys für die Trend- und Info-Tools.
 
@@ -167,7 +169,7 @@ Aktiviere die Checkbox 🔊 **Vorlesen** im Chat, dann wird jede Antwort nach de
 
 **Kokoro (empfohlen, lokal):** Jarvis nutzt standardmäßig [Kokoro](https://github.com/hexgrad/kokoro) – ein lokales, offenes Sprachmodell. Kokoro gehört **nicht** zu Jarvis und muss separat installiert und gestartet werden (z. B. `source .venv/bin/activate && python3 app.py` im Kokoro-Ordner). Jarvis erwartet eine Gradio-Oberfläche unter `http://127.0.0.1:7865` mit der Funktion `generate` (Eingaben: Text, Sprache, Stimme, Tempo, GPU, Format, Dateiname).
 
-**Sprache und Stimme wählen:** Im Tab **Parameter** gibt es die Karte **Sprachausgabe (Kokoro)**:
+**Sprache und Stimme wählen:** Im Tab **Settings** gibt es die Karte **Sprachausgabe (Kokoro)**:
 
 | Einstellung | Beschreibung |
 | :--- | :--- |
@@ -228,6 +230,31 @@ Der Denkprozess ist standardmäßig eingeklappt. Du siehst sofort die Antwort un
 Wenn das Modell ein **Tool** ausführt, erscheint eine gelbe Box in der Sidebar: `🔧 write_file läuft...`. Die Box pulsiert, um anzuzeigen, dass gerade gearbeitet wird. Sobald das Tool fertig ist, verschwindet die Box.
 
 💡 **Gut zu wissen:** Tool-Ausführungen können länger dauern (z.B. Dateien schreiben, Webseiten abrufen). Die **Tool-Status-Box** informiert dich darüber, dass das System nicht hängt, sondern arbeitet.
+
+### 4.9 Spracheingabe (Mikrofon)
+Du kannst deine Nachricht sprechen, statt sie zu tippen. Die Erkennung läuft mit [faster-whisper](https://github.com/SYSTRAN/faster-whisper) auf deinem Rechner (CPU), der VRAM bleibt für das Sprachmodell frei.
+
+**Einmalig einrichten:** Im Tab **Settings** unter **Spracheingabe (Whisper)** ein Modell wählen und **Modell herunterladen** klicken (braucht Internet, danach nicht mehr).
+
+**Diktieren:**
+1.  Im Chat-Tab zweimal kurz `Strg` drücken (oder auf 🎤 klicken).
+2.  Sprechen.
+3.  Noch einmal zweimal `Strg`: Nach ein paar Sekunden steht der Text im Eingabefeld.
+4.  Prüfen, bei Bedarf korrigieren und selbst auf **Senden** klicken.
+
+`Esc` verwirft die Aufnahme, nach 120 Sekunden stoppt sie von selbst. Das Tastenkürzel wirkt nur, wenn Jarvis das aktive Fenster ist.
+
+| Einstellung | Auswahl |
+|-------------|---------|
+| **Modell** | `large-v3-turbo` (genauer, 1,6 GB, Standard) oder `small` (schneller, 0,5 GB, mehr Fehler) |
+| **Gesprochene Sprache** | Deutsch (Standard), Englisch oder automatisch erkennen |
+
+**Wenn es nicht klappt:**
+*   **„Das Mikrofon liefert keinen Ton“:** In den Ubuntu-Toneinstellungen Eingabegerät und Pegel prüfen.
+*   **Von Handy oder anderem PC:** Über `http://192.168.…` erlaubt der Browser kein Mikrofon, nur über `http://localhost:7860` oder `https`.
+*   **Bluetooth-Headset:** Während der Aufnahme wechselt es in den Freisprechmodus, die Tonqualität sinkt.
+
+Aufnahmen werden nicht gespeichert.
 
 ---
 

@@ -51,11 +51,29 @@ class JarvisConfig(BaseModel):
     kokoro_use_gpu: bool = True
     tts_max_chars: int = Field(3000, ge=1, le=100000)
 
+    # Spracheingabe (stt.py)
+    stt_model: str = "large-v3-turbo"
+    stt_language: str = "de"
+
     @field_validator("chat_template")
     @classmethod
     def _template(cls, v: str) -> str:
         if v not in ("", "default", "qwen", "gemma"):
             raise ValueError("erlaubt: '', 'default', 'qwen', 'gemma'")
+        return v
+
+    @field_validator("stt_model")
+    @classmethod
+    def _stt_model(cls, v: str) -> str:
+        if v not in ("large-v3-turbo", "small"):
+            raise ValueError("erlaubt: 'large-v3-turbo', 'small'")
+        return v
+
+    @field_validator("stt_language")
+    @classmethod
+    def _stt_language(cls, v: str) -> str:
+        if v not in ("de", "en", "auto"):
+            raise ValueError("erlaubt: 'de', 'en', 'auto'")
         return v
 
     @field_validator("kokoro_url")
