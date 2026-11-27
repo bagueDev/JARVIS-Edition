@@ -30,6 +30,7 @@ CHROMA_DIR = os.path.join(JARVIS_DIR, ".chroma")
 from mcp.server.fastmcp import FastMCP
 import json
 import shlex
+import command_guard
 import time
 import requests
 import subprocess
@@ -3176,18 +3177,6 @@ gitGraph
 
 # ========== COMMAND TOOLS ==========
 
-def _validate_cmd_paths(parts: list, cwd: str):
-    """Prüft Pfad-Argumente von cat/ls/mkdir gegen is_path_allowed. Flags mit - werden geskippt."""
-    if not parts or parts[0] not in ("cat", "ls", "mkdir"):
-        return None
-    for tok in parts[1:]:
-        if not tok or tok.startswith("-"):
-            continue
-        p = tok if os.path.isabs(tok) else os.path.join(cwd, tok)
-        if not is_path_allowed(os.path.abspath(p)):
-            return tok
-    return None
-
 _SAFE_COMMANDS = ["ffmpeg", "ls", "cat", "mkdir"]
 
 @mcp.tool()
@@ -3230,9 +3219,10 @@ def run_command(
         cwd = os.path.abspath(workdir) if workdir else get_workspace_dir()
         if workdir and not is_path_allowed(cwd):
             return f"❌ Zugriff verweigert: {cwd} ist nicht in den erlaubten Pfaden"
-        blocked = _validate_cmd_paths(parts, cwd)
+        parts, blocked = command_guard.check_args(
+            parts, cwd, is_path_allowed, protected=(get_workspace_dir(),))
         if blocked:
-            return f"❌ Zugriff verweigert: {blocked} ist nicht in den erlaubten Pfaden"
+            return blocked
         run_env = os.environ.copy()
         run_env["npm_config_yes"] = "true"
         _record_tool_call("run_command", {"cmd": cmd_str[:200], "cwd": cwd}, True, "start")

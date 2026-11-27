@@ -291,6 +291,8 @@ Während einer Konversation siehst du:
 
 ## 🧠 Kontext-Management & Tool-Use
 
+Ob das geladene Modell Tools bekommt, meldet der llama-server selbst (anhand des Chat-Templates). Nur wenn er dazu nichts sagt, entscheidet der Modellname (Qwen, Gemma, …).
+
 ### Historie-Komprimierung
 
 Ab dem im Parameter-Tab einstellbaren **Auto-Compact-Schwellwert** (Standard 70 % der Context-Size, 0 = aus) wird die Historie automatisch per LLM zusammengefasst. Bezugsgröße ist der Context abzüglich der Tool-Definitionen (~8.000 Tokens, werden bei jeder Anfrage mitgesendet).
@@ -496,7 +498,7 @@ Die komplette Tool-Liste wird dynamisch aus `backend.get_tools()` geladen (auch 
 | `run_python` | Python-Code ausführen (safety limited, max 8000 Zeichen) | read_only, edit |
 | `create_diagram` | Mermaid-Diagramme generieren (Architecture, Flowchart, Mindmap, …) | read_only, edit |
 | `create_table_file` | Formatierte HTML-Tabellen aus strukturierten Daten | edit |
-| `run_command` | Erlaubte Kommandos ausführen (Whitelist: ffmpeg/node/ls/cat/mkdir/rm) | read_only, edit |
+| `run_command` | `ls`, `cat` (auch read_only), `mkdir`, `rm`, `ffmpeg` im erlaubten Ordner; `node` nur nach Bestätigung mit `/confirm`; keine Pipes oder Umleitungen | read_only, edit |
 | `jarvis_status` | Status von Jarvis (Tools, Skills, Memory, Modell) | read_only |
 
 ---

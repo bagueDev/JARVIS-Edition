@@ -7,7 +7,7 @@
 
 ## 🎯 Vision
 
-> **Jarvis is your private AI that lives on YOUR hardware, knows YOUR context, and never leaves your network.**
+> **Jarvis is your private AI that lives on YOUR hardware and knows YOUR context.**
 
 A fully local, privacy-first AI assistant that combines the power of large language models with deep system integration - file operations, web search, memory, and code understanding - all while keeping your data where it belongs: with you.
 
@@ -16,9 +16,9 @@ A fully local, privacy-first AI assistant that combines the power of large langu
 ## 💡 What Makes Jarvis Special
 
 ### 1. **True Privacy**
-- All processing happens locally
-- No cloud dependencies
-- Your data never leaves your machine
+- The language model, memory and RAG run locally
+- No cloud account required
+- Data only leaves your machine when you use online tools (web search, scraping, trends)
 - Perfect for developers handling sensitive code
 
 ### 2. **Context-Aware Intelligence**
@@ -54,10 +54,11 @@ A fully local, privacy-first AI assistant that combines the power of large langu
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                        JARVIS UI (Browser)                      │
-│   ┌──────────┬──────────┬──────────┬──────────┬──────────┐      │
-│   │  Chat    │ Memory   │ Verlauf  │ RAG      │ MCP      │      │
-│   │  Tab     │ Tab      │ Tab      │ Tab      │ Tab      │      │
-│   └──────────┴──────────┴──────────┴──────────┴──────────┘      │
+│   ┌──────────┬──────────┬──────────┬──────────┐                 │
+│   │  Chat    │ Memory   │ Verlauf  │ RAG      │                 │
+│   ├──────────┼──────────┼──────────┼──────────┤                 │
+│   │  MCP     │ Setup    │ Tools    │ Settings │                 │
+│   └──────────┴──────────┴──────────┴──────────┘                 │
 └───────────────────────────┬─────────────────────────────────────┘
                             │ WebSocket + REST
                             ▼
@@ -75,7 +76,7 @@ A fully local, privacy-first AI assistant that combines the power of large langu
 │ BACKEND.PY    │   │  LLAMA.SERVER │   │ MCP_SERVER.PY │
 │               │   │  (Port 8080) │   │  (Port 8000) │
 │ • Tool Use    │   │               │   │               │
-│ • RAG         │   │ • LLM Model   │   │ • 62 Tools   │
+│ • RAG         │   │ • LLM Model   │   │ • 64 Tools   │
 │ • Memory      │   │ • Streaming   │   │ • File Ops    │
 │ • Chat Logic  │   │ • GPU Accel   │   │ • Web Search  │
 └───────────────┘   └───────────────┘   └───────────────┘
@@ -118,7 +119,7 @@ User Input
 ### Core Principles
 
 1. **Privacy is not a feature, it's a right**
-   - Your conversations, your code, your data - always local
+   - Your conversations, your code and your documents are stored locally
 
 2. **Tools should empower, not replace**
    - Jarvis uses tools to help you, not to hide complexity
@@ -129,8 +130,8 @@ User Input
    - Jarvis remembers your projects, preferences, and you
 
 4. **Local first, cloud optional**
-   - Everything works offline
-   - Cloud services are enhancements, not requirements
+   - Chat, UI, memory and RAG work offline
+   - Online services (search, trends, weather) are enhancements, not requirements
 
 5. **Transparency over magic**
    - You see the thinking, the tool calls, the process
@@ -215,16 +216,16 @@ User Input
 | Feature | Description |
 |---------|-------------|
 | Project RAG | Index entire projects |
-| Document Upload | PDF, TXT, DOCX support |
+| Document Upload | PDF, DOCX, XLSX, PPTX, CSV, text and code files |
 | Semantic Search | Find relevant code/docs |
-| Context Injection | Automatic relevant context |
+| Context Injection | Adds relevant context while the RAG switch is on |
 | `analyze_project` / `add_project_to_rag` / `clear_project_rag` | Full project lifecycle |
 
 ### Utilities & System
 | Feature | Description |
 |---------|-------------|
 | `run_python` | Run Python code (safety limited) |
-| `run_command` | Run whitelisted commands (ffmpeg/node/ls/cat/mkdir/rm) |
+| `run_command` | `ls`, `cat`, `mkdir`, `rm`, `ffmpeg` inside the allowed folder; `node` only after your confirmation |
 | `create_diagram` | Mermaid diagrams |
 | `create_table_file` | Formatted HTML tables |
 | `jarvis_status` | Live status overview |
@@ -237,11 +238,11 @@ User Input
 
 | Aspect | Jarvis | Cloud AI |
 |--------|--------|----------|
-| Privacy | ✅ 100% local | ❌ Data leaves device |
+| Privacy | ✅ Local model and data | ❌ Data leaves device |
 | Context | ✅ Project-aware | ⚠️ Limited context |
-| Tools | ✅ Full system access | ⚠️ Sandbox limitations |
+| Tools | ✅ Your files, commands and browser | ⚠️ Sandbox limitations |
 | Cost | ✅ Free (just GPU) | ❌ Subscription required |
-| Offline | ✅ Works offline | ❌ Requires internet |
+| Offline | ✅ Core features work offline | ❌ Requires internet |
 
 ### vs. Other Local AI Tools
 
@@ -249,8 +250,8 @@ User Input
 |--------|--------|--------|
 | UI | ✅ Modern, responsive | ⚠️ Often basic |
 | Memory | ✅ Persistent, semantic | ⚠️ Session only |
-| Tool-Use | ✅ 69 integrated tools | ❌ Limited |
-| MCP Support | ✅ Full MCP server | ❌ Missing |
+| Tool-Use | ✅ 70 integrated tools | ⚠️ Varies |
+| MCP Support | ✅ Own MCP server (64 tools) | ⚠️ Varies |
 | Streaming | ✅ Real-time feedback | ⚠️ Block-based |
 
 ---
@@ -264,16 +265,19 @@ cd path/to/JarvisEdition
 # Activate environment
 source .venv/bin/activate
 
-# Start Jarvis (recommended: ./start.sh starts llama-server + MCP + UI)
+# Start Jarvis (recommended: ./start.sh starts Ollama and the UI)
 python3 server.py
 
 # Open browser
 http://localhost:7860
 ```
 
+Then load a model in the **Setup** tab. The MCP server can be started in the **MCP** tab.
+
 ### Requirements
 - Python 3.10+
-- llama.cpp (built with CUDA)
+- llama.cpp (`llama-server`, built with CUDA for NVIDIA GPUs)
+- Ollama with `nomic-embed-text` (embeddings for memory and RAG)
 - NVIDIA GPU with CUDA support (optional but recommended)
 - 8GB+ VRAM for comfortable use
 
@@ -283,8 +287,8 @@ http://localhost:7860
 
 | Metric | Value |
 |--------|-------|
-| **Tools Available** | 69 (62 via MCP) |
-| **Lines of Code** | ~6600 (backend.py) |
+| **Tools Available** | 70 (64 via MCP) |
+| **Lines of Code** | ~8000 (backend.py) |
 | **Memory Type** | ChromaDB Vector Store |
 | **UI Framework** | Tailwind CSS + Vanilla JS |
 | **Backend** | FastAPI + Python |
@@ -339,8 +343,8 @@ def save_memory(self, fact, importance):
 **Jarvis is not just an AI assistant.**
 
 It's a proof-of-concept that local AI can be:
-- **Powerful** - 69 Chat-Tools (Backend) + 62 MCP-Tools, RAG, memory
-- **Private** - Everything stays local
+- **Powerful** - 70 chat tools (backend) + 64 MCP tools, RAG, memory
+- **Private** - Model and data stay local
 - **Aware** - Remembers and understands your context
 - **Extensible** - MCP for external tools
 - **Transparent** - You see everything
@@ -368,7 +372,7 @@ def my_custom_tool(self, arg1, arg2):
 
 ### Connect External MCP Servers
 ```python
-# MCP Tab in UI
+# MCP tab in the UI stores the link; connect it in the llama.cpp web UI
 URL: https://mcp.context7.com/mcp
 ```
 
@@ -388,7 +392,7 @@ Built with ❤️ by **bagueDev** - [github.com/bagueDev](https://github.com/bag
 
 | Technology | URL | Description |
 |------------|-----|-------------|
-| **llama.cpp** | [github.com/ggerganov/llama.cpp](https://github.com/ggerganov/llama.cpp) | LLM inference engine with GPU support |
+| **llama.cpp** | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | LLM inference engine with GPU support |
 | **ChromaDB** | [github.com/chroma-core/chroma](https://github.com/chroma-core/chroma) | Vector database for memory & RAG |
 | **FastAPI** | [fastapi.tiangolo.com](https://fastapi.tiangolo.com) | Web framework |
 | **MCP SDK** | [github.com/modelcontextprotocol/sdk](https://github.com/modelcontextprotocol/sdk) | Model Context Protocol |
@@ -409,9 +413,7 @@ Built with ❤️ by **bagueDev** - [github.com/bagueDev](https://github.com/bag
 |---------|---------|
 | **httpx** | Async HTTP client |
 | **uvicorn** | ASGI server |
-| **chromadb** | Vector database |
 | **pydantic** | Data validation |
-| **chromadb** | Vector database client |
 
 ---
 
@@ -429,5 +431,5 @@ Jarvis represents the vision of AI that:
 
 ---
 
-*Last updated: Juli 2026*
-*Version: 3.0*
+*Last updated: November 2026*
+*Version: 3.2*

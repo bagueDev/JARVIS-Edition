@@ -17,6 +17,7 @@ import sys         # Für Logging
 import secrets     # Für Confirm-IDs (Prio 1/P3)
 import chat_org     # Prioritaet/Tags/Pin/Archiv im Chat-Meta
 import llama_import  # Import aus der llama.cpp-Web-UI
+import command_guard # Pruefung fuer run_command
 
 # Logging für Debugging
 def log_debug(msg):
@@ -1555,7 +1556,7 @@ class LLMBackend:
                 "type": "function",
                 "function": {
                     "name": "run_command",
-                    "description": "Führt erlaubte Kommandos aus (ffmpeg, node, ls, cat, mkdir, rm).",
+                    "description": "Führt ein erlaubtes Kommando aus: ls, cat, mkdir, rm, ffmpeg, node (nur nach Bestätigung). Ohne Shell (keine Pipes oder Umleitungen), Pfade nur im erlaubten Ordner.",
                     "parameters": {
                         "type": "object",
                         "properties": {
@@ -3638,6 +3639,13 @@ class LLMBackend:
         der echten Zahl des Modells. Der Server meldet n_prompt_tokens mit; daraus wird ein Faktor
         berechnet und das Ziel entsprechend verkleinert, sonst ist der gekürzte Prompt immer noch zu groß."""
         resp = requests.post(url, json=payload, stream=stream, timeout=720)
+        if resp.status_code == 500 and payload.get("tools"):
+            # Manche Chat-Templates melden Tool-Unterstützung, scheitern aber daran
+            print("--- Server-Fehler 500 mit Tools, sende erneut ohne Tools ---")
+            payload.pop("tools", None)
+            payload.pop("tool_choice", None)
+            with_tools = False
+            resp = requests.post(url, json=payload, stream=stream, timeout=720)
         for _ in range(3):
             if not (resp.status_code == 400 and "exceed_context_size" in (resp.text or "")):
                 break
@@ -3664,6 +3672,21 @@ class LLMBackend:
             payload["messages"] = messages
             resp = requests.post(url, json=payload, stream=stream, timeout=720)
         return resp
+
+    # Nur Ersatz, falls der Server keine Angabe zur Tool-Unterstützung macht
+    TOOL_NAME_HINTS = ("qwen", "gpt-", "claude", "gemma")
+
+    def _model_supports_tools(self) -> bool:
+        """Kann das geladene Modell Tools aufrufen? Fragt den llama-server (/props, chat_template_caps).
+        Macht der Server keine Angabe (ältere Version, anderer Anbieter), entscheidet der Modellname."""
+        try:
+            r = requests.get(f"{self.llama_server_url}/props", timeout=3)
+            caps = r.json().get("chat_template_caps") if r.status_code == 200 else None
+            if isinstance(caps, dict) and "supports_tools" in caps:
+                return bool(caps["supports_tools"])
+        except Exception:
+            pass
+        return any(x in (self.llama_model_name or "").lower() for x in self.TOOL_NAME_HINTS)
 
     def _token_ratio(self) -> float:
         """Gelernter Faktor echte/geschätzte Tokens für das geladene Modell (1.0 = unbekannt)."""
@@ -3886,9 +3909,7 @@ class LLMBackend:
         try:
             url = f"{self.llama_server_url}/v1/chat/completions"
             
-            # Check if model supports tools
-            model_supports_tools = any(x in (self.llama_model_name or "").lower() 
-                                 for x in ["qwen", "gpt-", "claude", "gemma"])
+            model_supports_tools = self._model_supports_tools()
             
             # Context-Guard: Tool-Ergebnisse wachsen pro Schleife -> vor jeder Anfrage anpassen
             self._fit_messages(messages, getattr(self, "_ctx_size", 0), max_tok, with_tools=model_supports_tools)
@@ -4128,7 +4149,9 @@ class LLMBackend:
         current_date = datetime.datetime.now().strftime("%d.%m.%Y")
         tool_mode_info = f"AKTUELLER MODUS: Tool-Use ist auf '{self.tool_mode}' gesetzt."
         if self.tool_mode == "edit":
-            tool_mode_info += f" Du kannst Dateien lesen UND schreiben (patch_file, write_file, delete_file sind erlaubt)."
+            tool_mode_info += (" Du kannst Dateien lesen UND schreiben (patch_file, write_file, delete_file sind erlaubt)."
+                               " Mit run_command kannst du ls, cat, mkdir, rm, ffmpeg und node (nur nach Bestaetigung "
+                               "durch den Benutzer) ausfuehren.")
         else:
             tool_mode_info += (" Nur Datei-SCHREIB-Tools sind deaktiviert (write_file, delete_file, patch_file, "
                                 "create_document, append_to_file und aehnliche). Websuche, Trendsuche, Datei LESEN "
@@ -4273,8 +4296,7 @@ class LLMBackend:
         # Hard-Guard: falls der Prompt trotzdem über der Context-Größe liegt (z. B. Compact
         # deaktiviert), Tool-Ergebnisse kürzen / älteste Nachrichten droppen (kein 400-Fehler).
         if context_size:
-            _tools_on = any(x in (self.llama_model_name or "").lower() for x in ["qwen", "gpt-", "claude", "gemma"])
-            self._fit_messages(messages, int(context_size), max_tok, with_tools=_tools_on)
+            self._fit_messages(messages, int(context_size), max_tok, with_tools=self._model_supports_tools())
             if len([m for m in messages if m.get('role') != 'system']) == 0:
                 messages.append({"role": "user", "content": user_text_raw})
             input_tokens = sum(self._count_tokens(msg.get("content", "")) for msg in messages)
@@ -4298,10 +4320,8 @@ class LLMBackend:
             
             # Use NON-STREAMING mode for reliable tool calling
             # Streaming with reasoning causes hallucinations
-            # Only send tools for known tool-calling models
-            # Llama 3.1 doesn't support tools well (500 error)
-            model_supports_tools = any(x in (self.llama_model_name or "").lower() 
-                                 for x in ["qwen", "gpt-", "claude", "gemma"])
+            # Tools nur senden, wenn das Modell sie laut llama-server unterstützt
+            model_supports_tools = self._model_supports_tools()
             
             payload = {
                 "model": self.llama_model_name or "model",
@@ -4947,9 +4967,10 @@ class LLMBackend:
         "delete_skill", "approve_skill", "reject_skill",
     }
 
-    # run_command-Prefixe, die im read_only-Modus zusaetzlich erlaubt bleiben
+    RUN_COMMANDS = ("ffmpeg", "node", "ls", "cat", "mkdir", "rm")
+    # run_command-Befehle, die im read_only-Modus erlaubt bleiben
     # (reine Lesebefehle; mkdir/rm/ffmpeg/node koennen Dateien anlegen/aendern/loeschen).
-    READ_ONLY_SAFE_PREFIXES = ["ls", "cat"]
+    READ_ONLY_COMMANDS = ("ls", "cat")
 
     def _active_tools(self) -> list:
         """Tool-Schema, das tatsaechlich an das Modell gesendet wird (read_only: ohne Schreib-Tools)."""
@@ -4966,6 +4987,14 @@ class LLMBackend:
         except Exception:
             pass
         return False
+
+    @staticmethod
+    def _command_name(args) -> str:
+        """Programmname eines run_command-Aufrufs, so zerlegt wie bei der Ausfuehrung."""
+        try:
+            return shlex.split(str((args or {}).get("command", "")))[0]
+        except (ValueError, IndexError):
+            return ""
 
     def _prune_confirms(self):
         """Entfernt abgelaufene Pending-Confirms."""
@@ -4993,7 +5022,11 @@ class LLMBackend:
                 del self._pending_confirms[oldest]
             dup_id = secrets.token_hex(4)
             self._pending_confirms[dup_id] = {"tool": tool_name, "args": args, "ts": time.time()}
-        arg_preview = json.dumps(args, ensure_ascii=False)[:300]
+        # Befehle vollständig zeigen: man soll sehen, was man bestätigt
+        arg_preview = json.dumps(args, ensure_ascii=False)
+        limit = 4000 if tool_name in ("run_command", "run_python") else 300
+        if len(arg_preview) > limit:
+            arg_preview = arg_preview[:limit] + f" … (gekürzt, {len(arg_preview)} Zeichen)"
         return (f"⏳ Bestätigung erforderlich: Tool '{tool_name}' mit Args {arg_preview}\n"
                 f"Sende `/confirm {dup_id}` zum Ausführen oder `/cancel` zum Abbrechen.")
 
@@ -5036,6 +5069,10 @@ class LLMBackend:
         # Prio 1/P3: Confirm-Gate (Opt-in via confirm_tools) fuer gefaehrliche Tools
         if not _skip_confirm and self._confirm_enabled() and tool_name in self.CONFIRM_TOOLS:
             return self._request_confirm(tool_name, args or {})
+        # node führt beliebigen Code aus: immer bestätigen, auch ohne confirm_tools
+        if (not _skip_confirm and tool_name == "run_command" and self.tool_mode != "read_only"
+                and self._command_name(args) == "node"):
+            return self._request_confirm(tool_name, args)
         
         # ===== SICHERHEITS-PRÜFUNGEN (Prompt-Injection Schutz) =====
         # Prüfe paths auf Path Traversal und kritische System-Pfade
@@ -6101,23 +6138,32 @@ tr:hover {{ background: #0f3460; }}
                 command = args.get("command", "")
                 workdir = args.get("workdir")
                 timeout = args.get("timeout", 120)
-                _safe_prefixes = ["ffmpeg", "node", "ls", "cat", "mkdir", "rm"]
                 if not command:
                     return "❌ run_command requires 'command'."
                 cmd_str = command.strip()
-                allowed = any(cmd_str.startswith(p) for p in _safe_prefixes)
-                if not allowed:
-                    return f"❌ Kommando nicht erlaubt. Erlaubte Prefixe: {', '.join(_safe_prefixes)}"
-                if self.tool_mode == "read_only" and not any(cmd_str.startswith(p) for p in self.READ_ONLY_SAFE_PREFIXES):
-                    return (f"❌ Tool use in read-only mode: '{cmd_str.split()[0]}' kann Dateien anlegen/aendern/loeschen. "
-                            f"Im read_only-Modus erlaubt: {', '.join(self.READ_ONLY_SAFE_PREFIXES)}. Switch to edit mode first.")
                 try:
-                    cwd = os.path.abspath(workdir) if workdir else (self.allowed_base or BASE_DIR)
-                    if workdir and not self._is_path_allowed(cwd):
+                    argv = shlex.split(cmd_str)
+                except ValueError:
+                    return "❌ Fehler: Anführungszeichen im Kommando sind unbalanced"
+                if not argv or argv[0] not in self.RUN_COMMANDS:
+                    return f"❌ Kommando nicht erlaubt. Erlaubte Befehle: {', '.join(self.RUN_COMMANDS)}"
+                if self.tool_mode == "read_only" and argv[0] not in self.READ_ONLY_COMMANDS:
+                    return (f"❌ Tool use in read-only mode: '{argv[0]}' kann Dateien anlegen/aendern/loeschen. "
+                            f"Im read_only-Modus erlaubt: {', '.join(self.READ_ONLY_COMMANDS)}. Switch to edit mode first.")
+                try:
+                    base = self.allowed_base or BASE_DIR
+                    cwd = os.path.abspath(os.path.expanduser(workdir)) if workdir else base
+                    if not self._is_path_allowed(cwd):
                         return f"❌ Zugriff verweigert: {cwd} ist nicht im erlaubten Bereich"
+                    argv, blocked = command_guard.check_args(
+                        argv, cwd, self._is_path_allowed, protected=(base, BASE_DIR))
+                    if blocked:
+                        log_security_event("BLOCKED_COMMAND", f"run_command: {cmd_str[:100]}")
+                        return blocked
                     run_env = os.environ.copy()
                     run_env["npm_config_yes"] = "true"
-                    r = subprocess.run(cmd_str.split(), capture_output=True, text=True, timeout=timeout, cwd=cwd, env=run_env)
+                    r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, cwd=cwd, env=run_env,
+                                       stdin=subprocess.DEVNULL)
                     out = r.stdout[:2000]
                     err = r.stderr[:1000]
                     result = f"✅ Exit-Code: {r.returncode}\n"
