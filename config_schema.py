@@ -32,6 +32,7 @@ class JarvisConfig(BaseModel):
     chat_template: str = ""
     context: int = Field(32768, ge=512, le=2_000_000)
     compact_pct: float = Field(70.0, ge=0, le=100)
+    max_tokens: int = Field(4096, ge=256, le=262144)
     gemma_reasoning: bool = False
     confirm_tools: bool = False
     cpu_moe: bool = False

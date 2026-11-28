@@ -41,7 +41,7 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` übernimmt T
 - [🛡️ Sicherheit](#️-sicherheit)
 - [💡 Tipps & Best Practices](#-tipps--best-practices)
 - [📜 Changelog](#-changelog)
-- [❤️ Credits](#️-credits)
+- [❤️ Credits](#️-credits--danksagung)
 
 ---
 
@@ -657,7 +657,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 
 | Option | Beschreibung | Standard |
 |--------|-------------|----------|
-| `tool_mode` | `read` (nur Lesen) oder `edit` (Lesen + Schreiben) | `edit` |
+| `tool_mode` | `read_only` (nur Lesen) oder `edit` (Lesen + Schreiben) | `edit` |
 | `allowed_base` | Erlaubter Basisordner für Datei-Operationen | Arbeitsverzeichnis |
 | `default_model` | Bevorzugtes Modell (z.B. `Qwen_Qwen3.5-9B-Q5_K_M.gguf`) | - |
 | `model_dir` | Ordner mit den GGUF-Modellen (für `start.sh`) | - |
@@ -667,6 +667,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | `ubatch_size` | Micro-Batch-Größe (`-ub`, wird an llama-server übergeben) | `64` |
 | `tavily_api_key` | API Key für Tavily AI Websuche | - |
 | `confirm_tools` | Vor Aktionen nachfragen (Schalter im Settings-Tab) | `false` |
+| `max_tokens` | Maximale Länge einer Antwort (Regler „Max Tokens“, wird gemerkt) | `4096` |
 | `stt_model` | Sprachmodell der Spracheingabe (`large-v3-turbo` oder `small`) | `large-v3-turbo` |
 | `stt_language` | Gesprochene Sprache (`de`, `en`, `auto`) | `de` |
 

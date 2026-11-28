@@ -1,5 +1,5 @@
 {
-  "tool_mode": "off",
+  "tool_mode": "edit",
   "allowed_base": "/path/to/workspace",
   "total_session_time": 0,
   "tavily_api_key": "",
@@ -11,6 +11,7 @@
   "chat_template": "qwen",
   "context": 60416,
   "compact_pct": 70.0,
+  "max_tokens": 4096,
   "gemma_reasoning": false,
   "confirm_tools": false,
   "kokoro_url": "http://127.0.0.1:7865",

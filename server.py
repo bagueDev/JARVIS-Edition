@@ -1111,6 +1111,7 @@ async def get_config():
         "chat_template": config.get("chat_template", ""),
         "context": config.get("context", 32768),
         "compact_pct": config.get("compact_pct", 70),
+        "max_tokens": config.get("max_tokens", 4096),
         "confirm_tools": backend._confirm_enabled()
     }
 
@@ -1134,6 +1135,16 @@ async def set_confirm_tools(enabled: bool = Form()):
     except OSError as e:
         return {"success": False, "error": str(e), "confirm_tools": backend._confirm_enabled()}
     return {"success": True, "confirm_tools": backend._confirm_enabled()}
+
+@app.post("/api/set-max-tokens")
+async def set_max_tokens(value: int = Form()):
+    """Stellung des Reglers "Max Tokens" merken."""
+    try:
+        save_config({"max_tokens": value})
+    except OSError as e:
+        return {"success": False, "error": str(e)}
+    saved = load_config().get("max_tokens", 4096)
+    return {"success": saved == value, "max_tokens": saved}
 
 # === RAG ===
 
@@ -1607,6 +1618,89 @@ TOOL_ICONS = {
     "run_python": "🐍", "jarvis_status": "🤖", "render_video": "🎬",
 }
 
+# Kurzbeschreibungen für die Tool-Übersicht (nur Oberfläche, das Modell sieht die Texte aus backend.py)
+_TOOL_SUMMARIES = {
+    # Dateien
+    "read_file": "Liest die ersten 2000 Zeichen einer Textdatei",
+    "read_file_full": "Liest eine Datei bis 50.000 Zeichen",
+    "write_file": "Erstellt oder überschreibt eine Datei",
+    "append_to_file": "Hängt Text an eine Datei an",
+    "patch_file": "Ersetzt Text oder Zeilen in einer Datei",
+    "delete_file": "Löscht eine Datei, vorher wird gesichert",
+    "list_directory": "Zeigt den Inhalt eines Ordners",
+    "create_directory": "Legt einen neuen Ordner an",
+    "get_file_info": "Zeigt Größe, Typ und Zeitstempel",
+    "grep": "Durchsucht Dateien per Regex, mit Zeilennummern",
+    "search_files": "Sucht Textstellen in Dateien",
+    "scan_folder": "Zeigt Dateibaum und Inhaltsvorschau eines Ordners",
+    # Web und Browser
+    "web_scrape": "Liest eine Webseite als Markdown ein",
+    "deep_scrape": "Liest mehrere Seiten einer Website ein",
+    "fetch_and_save": "Speichert Webdaten als HTML-Datei",
+    "browser_open": "Öffnet eine URL und liest die Seite",
+    "browser_navigate": "Ruft eine URL auf, geht zurück oder vor",
+    "structured_snapshot": "Listet Links, Buttons und Eingabefelder auf",
+    "browser_click": "Klickt ein Element an",
+    "auto_click": "Klickt ein Element anhand seines Textes an",
+    "browser_type": "Schreibt Text in ein Eingabefeld",
+    "browser_screenshot": "Macht einen Screenshot der Seite",
+    "browser_new_tab": "Öffnet einen neuen Tab",
+    "browser_switch_tab": "Wechselt den Tab",
+    "browser_close_tab": "Schließt einen Tab",
+    "browser_list_tabs": "Listet die offenen Tabs auf",
+    "browser_wait_for": "Wartet auf ein Element",
+    "browser_wait_for_load": "Wartet, bis die Seite geladen ist",
+    # Suche
+    "duckduckgo_search": "Websuche mit DuckDuckGo",
+    "duckduckgo_images": "Bildsuche mit DuckDuckGo",
+    "tavily_search": "Websuche mit Tavily (API-Key nötig)",
+    "tavily_news": "Nachrichten zu einem Thema (Tavily, API-Key nötig)",
+    "tavily_deep_search": "Gründliche Websuche (Tavily, API-Key nötig)",
+    "browser_search_products": "Sucht Produkte mit Preisen auf Amazon",
+    # Gedächtnis
+    "save_memory": "Merkt sich einen Fakt dauerhaft",
+    "search_memory": "Sucht passende Erinnerungen",
+    "get_memory": "Zeigt eine Erinnerung vollständig",
+    "list_memory": "Listet alle Erinnerungen auf",
+    "delete_memory": "Löscht eine Erinnerung",
+    # Skills
+    "list_skills": "Listet gelernte Skills auf",
+    "use_skill": "Führt einen gelernten Skill aus",
+    "learn_skill": "Legt einen Skill von Hand an",
+    "review_learned_patterns": "Zeigt Skill-Vorschläge zur Bestätigung",
+    "approve_skill": "Übernimmt einen Vorschlag als Skill",
+    "reject_skill": "Verwirft einen Skill-Vorschlag",
+    "delete_skill": "Löscht einen gelernten Skill",
+    "show_tool_usage": "Zeigt, wie oft Tools genutzt wurden",
+    # Dokumente und Projekte
+    "list_documents": "Listet die Dokumente im RAG auf",
+    "inspect_document": "Zeigt die Abschnitte eines Dokuments",
+    "query_rag_debug": "Zeigt, welche Abschnitte zu einer Frage passen",
+    "rag_stats": "Zeigt Anzahl und Größe der RAG-Daten",
+    "analyze_project": "Erkennt Sprachen, Frameworks und Abhängigkeiten",
+    "analyze_code": "Findet Refactoring-Kandidaten in Python-Dateien",
+    "add_project_to_rag": "Nimmt ein Projekt in die semantische Suche auf",
+    "clear_project_rag": "Löscht Projekt-Index und Projekt-Kontext",
+    # Trends und Infos
+    "news_headlines": "Schlagzeilen von Tagesschau, Spiegel und Heise",
+    "youtube_trending": "Beliebte YouTube-Videos",
+    "github_trending": "Beliebte GitHub-Repositories",
+    "hackernews_trending": "Aktuelle Beiträge von Hacker News",
+    "google_trends": "Was gerade bei Google gesucht wird",
+    "reddit_trending": "Beliebte Beiträge von Reddit",
+    "crypto_trending": "Gefragte Kryptowährungen (CoinGecko)",
+    "wikipedia_search": "Sucht in Wikipedia",
+    "weather": "Wetter und Vorhersage für einen Ort",
+    "imdb_search": "Sucht Filme und Serien auf IMDb",
+    # Werkzeuge
+    "run_python": "Rechnet mit Python in der Sandbox",
+    "run_command": "Führt ls, cat, mkdir, rm, ffmpeg oder node aus",
+    "render_video": "Macht aus einer HTML-Datei ein MP4-Video",
+    "create_diagram": "Erstellt Mermaid-Diagramme",
+    "create_table_file": "Speichert Daten als HTML-Tabelle",
+    "jarvis_status": "Zeigt Version, Modus und verfügbare Tools",
+}
+
 @app.get("/api/tools")
 async def get_tools():
     """Get available tools with icons and categories (dynamically from backend)."""
@@ -1622,7 +1716,8 @@ async def get_tools():
                 "description": desc,
                 "category": _tool_category(name)
             },
-            "icon": _tool_icon(name)
+            "icon": _tool_icon(name),
+            "summary": _TOOL_SUMMARIES.get(name, "")
         })
     return result
 

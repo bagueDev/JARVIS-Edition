@@ -1078,7 +1078,8 @@
                                 <div>
                                     <label class="block text-sm text-gray-400 mb-1">Max Tokens: <span id="maxtok-val">4096</span></label>
                                     <input type="range" id="param-max" min="256" max="262144" step="256" value="4096" 
-                                        class="w-full" oninput="document.getElementById('maxtok-val').textContent = this.value">
+                                        class="w-full" oninput="document.getElementById('maxtok-val').textContent = this.value"
+                                        onchange="saveMaxTokens(this.value)">
                                     <div class="flex justify-between text-xs text-gray-500 mt-1">
                                         <span>256</span>
                                         <span>8K</span>
@@ -1261,13 +1262,15 @@ async function loadTools() {
         const tools = await resp.json();
         const count = tools.length;
         document.getElementById('tool-count').textContent = count;
+        document.getElementById('about-tool-count').textContent = count;
         
         // Define categories
         const categories = {
             'file': { name: 'Datei-Operationen', icon: '📄', tools: [] },
             'web': { name: 'Web & Browser', icon: '🌐', tools: [] },
             'memory': { name: 'Gedächtnis', icon: '💾', tools: [] },
-            'system': { name: 'System & Skills', icon: '🤖', tools: [] },
+            'skills': { name: 'Skills', icon: '🎓', tools: [] },
+            'system': { name: 'System', icon: '🤖', tools: [] },
             'search': { name: 'Suche & Trends', icon: '🔎', tools: [] },
             'trends': { name: 'Trends', icon: '📊', tools: [] },
             'info': { name: 'Infos', icon: 'ℹ️', tools: [] },
@@ -1297,12 +1300,15 @@ async function loadTools() {
             html += '</div>';
             
             // Tools grid for this category
-            html += '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 mb-4">';
+            html += '<div class="grid grid-cols-1 md:grid-cols-2 gap-2 mb-4">';
             cat.tools.forEach(tool => {
                 const name = tool.function.name;
                 const icon = getToolIcon(name);
                 html += '<div class="bg-gray-700 rounded px-3 py-2">';
-                html += '<i class="' + icon + ' mr-2"></i>' + name;
+                html += '<div class="break-all"><i class="' + icon + ' mr-2"></i>' + name + '</div>';
+                if (tool.summary) {
+                    html += '<div class="text-xs text-gray-400 mt-1">' + escapeHtml(tool.summary) + '</div>';
+                }
                 html += '</div>';
             });
             html += '</div>';
@@ -1475,7 +1481,7 @@ loadTools();
                                 </div>
                                 <div class="flex items-center">
                                     <i class="fas fa-check text-green-400 mr-2"></i>
-                                    <span class="text-gray-300">50+ Tools</span>
+                                    <span class="text-gray-300"><span id="about-tool-count">70+</span> Tools</span>
                                 </div>
                                 <div class="flex items-center">
                                     <i class="fas fa-check text-green-400 mr-2"></i>
@@ -2469,7 +2475,8 @@ loadTools();
             if (config.mtp_draft_model_dir) {
                 document.getElementById('mtp-draft-model-folder').value = config.mtp_draft_model_dir;
             }
-            document.querySelector(`input[name="tool-mode"][value="${config.tool_mode || 'edit'}"]`).checked = true;
+            const mode = document.querySelector(`input[name="tool-mode"][value="${config.tool_mode || 'edit'}"]`);
+            if (mode) mode.checked = true;   // unbekannter Wert in config.json darf den Rest nicht abbrechen
             if (config.chat_template) {
                 const ct = document.querySelector(`input[name="chat-template"][value="${config.chat_template}"]`);
                 if (ct) ct.checked = true;
@@ -2481,6 +2488,22 @@ loadTools();
                 document.getElementById('compact-pct').value = config.compact_pct;
             }
             document.getElementById('confirm-tools').checked = config.confirm_tools === true;
+            if (config.max_tokens) {
+                document.getElementById('param-max').value = config.max_tokens;
+                document.getElementById('maxtok-val').textContent = document.getElementById('param-max').value;
+            }
+        }
+
+        async function saveMaxTokens(value) {
+            try {
+                const form = new FormData();
+                form.append('value', value);
+                const data = await (await fetch('/api/set-max-tokens', { method: 'POST', body: form })).json();
+                if (!data.success) throw new Error(data.error);
+            } catch (e) {
+                console.error('Max Tokens nicht gespeichert:', e);
+                showToast('Max Tokens konnte nicht gespeichert werden', 'error');
+            }
         }
 
         // ============== VOR AKTIONEN NACHFRAGEN ==============

@@ -2,10 +2,10 @@
 
 ## 📑 Inhaltsverzeichnis
 
-1. [Überblick](#1-überblick)
-2. [Installation](#2-installation)
-3. [Erste Schritte](#3-erste-schritte)
-4. [Chat-Funktionen](#4-chat-funktionen)
+1. [Überblick](#-1-überblick)
+2. [Installation](#-2-installation)
+3. [Erste Schritte](#-3-erste-schritte)
+4. [Chat-Funktionen](#-4-chat-funktionen)
     * [4.1 Chatverläufe verwalten](#41-chatverläufe-verwalten)
     * [4.2 Bilder analysieren](#42-bilder-analysieren)
     * [4.3 Text vorlesen lassen](#43-text-vorlesen-lassen)
@@ -16,22 +16,22 @@
     * [4.8 Tool-Status](#48-tool-status)
     * [4.9 Spracheingabe](#49-spracheingabe-mikrofon)
     * [4.10 Vor Aktionen nachfragen](#410-vor-aktionen-nachfragen)
-5. [Setup-Tab (Modell-Auswahl)](#5-setup-dashboard-20)
-6. [Parameter-Tab](#6-parameter-tab)
-7. [RAG-Tab (Dokumente)](#7-rag-tab-dokumente)
-8. [Tools-Tab](#8-tools-tab)
+5. [Setup-Tab (Modell-Auswahl)](#-5-setup-dashboard-20)
+6. [Parameter-Tab](#-6-parameter-tab)
+7. [RAG-Tab (Dokumente)](#-7-rag-tab-dokumente)
+8. [Tools-Tab](#-8-tools-tab)
+    * [8.6 DuckDuckGo Websuche](#86-duckduckgo-websuche)
     * [8.8 Datei-Tools](#88-datei-tools)
     * [8.9 Projekt-Tools](#89-projekt-tools)
-    * [8.6 DuckDuckGo Websuche](#86-duckduckgo-websuche)
-9. [Memory-Tab (Gedächtnis)](#9-memory-tab-gedächtnis)
-10. [Trend-Tools](#10-trend-tools)
-11. [Info-Tools](#11-info-tools)
-12. [Workflows (Anwendungsfälle)](#12-workflows-anwendungsfälle)
-13. [Glossar](#13-glossar)
-14. [FAQ (Häufige Fragen)](#14-faq-häufige-fragen)
-15. [Troubleshooting](#15-troubleshooting)
-16. [Intelligentes Kontext-Management](#16-intelligentes-kontext-management)
-17. [Neue Features (April 2026)](#17-neue-features-april-2026)
+9. [Memory-Tab (Gedächtnis)](#-9-memory-tab-gedächtnis)
+10. [Trend-Tools](#-10-trend-tools)
+11. [Info-Tools](#-11-info-tools)
+12. [Workflows (Anwendungsfälle)](#-12-workflows-anwendungsfälle)
+13. [Glossar](#-13-glossar)
+14. [FAQ (Häufige Fragen)](#-14-faq-häufige-fragen)
+15. [Troubleshooting](#-15-troubleshooting)
+16. [Intelligentes Kontext-Management](#-16-intelligentes-kontext-management)
+17. [Neue Features (April 2026)](#-17-neue-features-april-2026)
 18. [MCP: V.I.N.C.E.N.T.](#-18-mcp-vincent)
 
 ---
@@ -58,19 +58,21 @@
 
 ---
 
-## 🛠️ 2. Installation
+## 📦 2. Installation
 
 ### 2.1 Systemanforderungen
 | Komponente | Empfehlung |
 | :--- | :--- |
 | **Betriebssystem** | Linux (NVIDIA GPU mit CUDA), macOS, Windows |
-| **Python** | 3.10+ (empfohlen 3.10-3.12) |
+| **Python** | 3.10+ (getestet mit 3.10, siehe Hinweis in 2.2) |
 | **RAM** | 16 GB+ (für größere Modelle) |
 | **VRAM** | 8 GB+ (NVIDIA GeForce/RTX mit CUDA) |
 | **GPU** | NVIDIA mit CUDA-Treiber (Linux/Windows) oder Metal (macOS); AMD alternativ mit Vulkan |
 | **Sandbox** | Linux-Paket `bubblewrap` (`sudo apt install bubblewrap`); ohne es führt `run_python` keinen Code aus |
 
 ### 2.2 Abhängigkeiten installieren
+⚠️ **Python-Version und Ubuntu 26.04:** Getestet ist Jarvis mit Python 3.10 unter Ubuntu 22.04. Mit Python 3.14 (Standard in Ubuntu 26.04) scheitert derzeit `pip install -r requirements.txt`. Ein möglicher, noch nicht getesteter Ausweg ist eine Umgebung mit Python 3.12, z. B. mit [uv](https://docs.astral.sh/uv/): `uv venv --seed --python 3.12 .venv` (ersetzt den ersten Befehl in Schritt 1). Unter Ubuntu 26.04 schlägt außerdem Schritt 3 fehl, weil Playwright den Browser dort erst ab Version 1.61 installiert; Video-Tool und Browser-Funktionen stehen dann nicht zur Verfügung.
+
 ```bash
 # 1. Virtuelles Environment erstellen
 python3 -m venv .venv
@@ -80,10 +82,13 @@ source .venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 
-# 3. Konfiguration anlegen (Pfade zu Modellen/llama.cpp danach im Setup-Tab eintragen)
+# 3. Playwright-Browser für die Browser-Funktionen installieren
+playwright install chromium
+
+# 4. Konfiguration anlegen (Pfade zu Modellen/llama.cpp danach im Setup-Tab eintragen)
 cp config.example.json config.json
 
-# 4. Ollama für Embeddings (erforderlich für Gedächtnis und RAG)
+# 5. Ollama für Embeddings (erforderlich für Gedächtnis und RAG)
 ollama serve &
 ollama pull nomic-embed-text
 ```
@@ -282,7 +287,7 @@ Unter dem Chat erscheint dann eine Box mit der betroffenen Datei und einer Vorsc
 
 ---
 
-## ⚙️ 5. Setup-Dashboard 2.0
+## 🧰 5. Setup-Dashboard 2.0
 
 Das **Setup-Tab** wurde in Version 2.5 komplett überarbeitet und dient nun als zentrales Kontrollzentrum. Es ist in logische Funktionskarten (Cards) unterteilt.
 
@@ -338,7 +343,7 @@ Hier kannst du die Generierungsparameter anpassen.
 | Parameter | Bereich | Beschreibung |
 | :--- | :--- | :--- |
 | **Temperature** | 0.1 - 2.0 | Kreativität der Antworten. Niedrig = deterministisch, Hoch = kreativ |
-| **Max Tokens** | 256 - 262144 | Maximale Länge der Antwort. Standard: 16384 |
+| **Max Tokens** | 256 - 262144 | Maximale Länge der Antwort. Jarvis merkt sich die Stellung. Standard: 4096 |
 | **Context** | 1024 - 131072 | Kontextfenster-Größe (wie viel Text das Modell "sehen" kann). Standard: 32768 |
 | **Repeat Penalty** | 0.8 - 1.5 | Bestraft Wiederholungen. Höher = weniger Wiederholungen. Standard: 1.0 |
 | **Top P** | 0.0 - 1.0 | Nucleus Sampling. Niedriger = fokussierter, Höher = vielfältiger. Standard: 0.9 |
@@ -419,7 +424,7 @@ Unter **Geladene Dokumente** steht jede Quelle (Datei, URL, Projekt) als eigene 
 
 ---
 
-## 🛠️ 8. Tools-Tab
+## 🔧 8. Tools-Tab
 
 Der **Tools-Tab** ermöglicht erweiterte Funktionen wie Dateiverarbeitung und Projektanalyse.
 
@@ -557,7 +562,7 @@ Jarvis kann aktuelle Trends aus verschiedenen Quellen abrufen. Alle Tools sind k
 
 ---
 
-## ℹ️ 11. Info-Tools
+## 📰 11. Info-Tools
 
 Zusätzliche Informationsquellen:
 
