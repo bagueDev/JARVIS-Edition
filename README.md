@@ -913,6 +913,14 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 
 ## 📜 Changelog
 
+### 3.3.c (November 2026)
+
+**🔒 Sicherheit**
+- Ein unbekannter Wert für `tool_mode` in der `config.json` (z. B. `off`) gab Schreibzugriff. Er gilt jetzt als `read_only`, ein fehlender Eintrag bleibt `edit`.
+
+**📖 Doku**
+- Der Changelog-Eintrag zu 3.2 ist ergänzt.
+
 ### 3.3.b (November 2026)
 
 **🔊 Sprachausgabe**
