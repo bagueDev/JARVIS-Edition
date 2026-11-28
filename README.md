@@ -913,6 +913,16 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 
 ## 📜 Changelog
 
+### 3.3.b (November 2026)
+
+**🔊 Sprachausgabe**
+- Vorgelesen wird nur noch die Antwort, der Denkprozess bleibt stumm.
+- Auch die Antwort nach Tool-Aufrufen wird vorgelesen.
+- Code-Blöcke werden nur angekündigt („Code im Chat“), Emojis und Text-Smileys übersprungen.
+
+**🐛 Behoben**
+- Statuszeilen im Chat erscheinen grau und kursiv, der Tool-Name fett, statt mit rohen `_` und `**`.
+
 ### 3.3.a (November 2026)
 
 **🧰 Oberfläche**
