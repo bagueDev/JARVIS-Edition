@@ -479,6 +479,8 @@ class BrokenToolCall(dict):
 
 
 class LLMBackend:
+    TOOL_MODES = ("edit", "read_only")
+
     def __init__(self):
         self.current_model = None
         self.current_model_path = None
@@ -529,7 +531,13 @@ class LLMBackend:
             if os.path.exists(self._config_file):
                 with open(self._config_file, 'r') as f:
                     config = json.load(f)
-                self.tool_mode = config.get("tool_mode", self.tool_mode)
+                if "tool_mode" in config:
+                    mode = config["tool_mode"]
+                    if mode not in self.TOOL_MODES:
+                        # im Zweifel nicht schreiben: ein Tippfehler darf keine Schreibrechte geben
+                        print(f"[Config] Unbekannter tool_mode {mode!r} - Jarvis liest nur (read_only)")
+                        mode = "read_only"
+                    self.tool_mode = mode
                 self.allowed_base = config.get("allowed_base", self.allowed_base)
                 self.total_session_time = config.get("total_session_time", 0.0)
                 self._tavily_api_key = config.get("tavily_api_key")
@@ -1683,7 +1691,7 @@ class LLMBackend:
 
     def set_tool_mode(self, mode: str):
         """Set the tool use mode: 'read_only' or 'edit'."""
-        if mode not in ("read_only", "edit"):
+        if mode not in self.TOOL_MODES:
             raise ValueError("Mode must be 'read_only' or 'edit'")
         self.tool_mode = mode
         self._save_persisted_settings()

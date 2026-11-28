@@ -657,7 +657,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 
 | Option | Beschreibung | Standard |
 |--------|-------------|----------|
-| `tool_mode` | `read_only` (nur Lesen) oder `edit` (Lesen + Schreiben) | `edit` |
+| `tool_mode` | `read_only` (nur Lesen) oder `edit` (Lesen + Schreiben). Jeder andere Wert gilt als `read_only`. | `edit` |
 | `allowed_base` | Erlaubter Basisordner für Datei-Operationen | Arbeitsverzeichnis |
 | `default_model` | Bevorzugtes Modell (z.B. `Qwen_Qwen3.5-9B-Q5_K_M.gguf`) | - |
 | `model_dir` | Ordner mit den GGUF-Modellen (für `start.sh`) | - |
@@ -949,6 +949,40 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 
 **📸 Doku**
 - Neue Screenshots, README und Handbuch angepasst.
+
+### 3.2 (November 2026)
+
+Fasst 3.2 bis 3.2.l zusammen. Den eigenen MCP-Server und die API `/api/rag/search` gibt es seit 3.3 nicht mehr.
+
+**🔒 Sicherheit**
+- `run_python` läuft in einer Sandbox (bubblewrap und seccomp): ohne Netz und ohne Zugriff auf eigene Dateien. Voraussetzung ist Linux mit bubblewrap, sonst wird kein Code ausgeführt. Vorher ließ sich die Prüfung umgehen.
+- `run_command` prüft auch im Chat die Datei-Argumente, erlaubt nur exakte Befehlsnamen und keine Pipes oder Umleitungen. `node` läuft nur nach Bestätigung.
+
+**💬 Chat & Tools**
+- Neuer Schalter *Vor Aktionen nachfragen*: Datei-Änderungen (mit Diff), Befehle, Python und Browser-Klicks lassen sich vorher prüfen und ablehnen.
+- Spracheingabe über Mikrofon-Knopf oder 2× `Strg`, lokal mit faster-whisper.
+- Neues Tool `render_video`: HTML-Animationen als MP4 (bis 60 Sekunden und 4K, ohne Ton).
+- LaTeX-Formeln werden dargestellt, typische Mermaid-Fehler der Modelle repariert.
+- Jarvis fragt den llama-server, ob ein Modell Tools unterstützt.
+- Behoben: mehrere Aufrufe desselben Tools in einer Antwort, abgeschnittene Tool-Aufrufe, `write_file` ohne Inhalt, `patch_file`, ein zu strenger Inhaltsfilter und das Speicherlimit von `run_python`.
+- Die Token-Anzeige übernimmt die Zahlen von llama-server.
+
+**⚙️ Modelle & llama.cpp**
+- Empfohlene Sampling-Werte aus der GGUF-Datei, eigene Werte je Modell speicherbar.
+- Speicher-Prognose vor dem Laden, VRAM- und RAM-Anzeige.
+- Qwen- und Gemma-Template nur bei passendem Modell, Neustart des Servers bei geänderten Einstellungen.
+
+**🧠 RAG & Verlauf**
+- nomic-Präfixe für Fragen und Texte (die Datenbank wird einmalig neu eingebettet), RAG im Chat nur per Schalter.
+- Verlauf mit Kanban-Ansicht, Priorität, Tags, Anheften und Archiv.
+- Gespräche aus der llama.cpp-Web-UI lassen sich auch in den Verlauf importieren.
+
+**🖥️ App & Installation**
+- Zoom im App-Fenster (`Strg` + `+`/`−`/`0`), eigenes Icon in Dock und Taskleiste.
+- Die Oberfläche braucht kein CDN mehr.
+- Ohne `sentence-transformers` belegt die `.venv` rund 1,5 GB statt rund 5,8 GB.
+- Ubuntu 26.04 wird noch nicht unterstützt.
+- Alte Migrations-Skripte und die Continue.dev-Konfiguration sind entfernt.
 
 ### 3.1 (November 2026)
 

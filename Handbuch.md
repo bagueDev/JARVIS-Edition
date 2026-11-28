@@ -432,6 +432,8 @@ Der **Tools-Tab** ermöglicht erweiterte Funktionen wie Dateiverarbeitung und Pr
 *   `read_only`: Nur Dateien lesen, keine Änderungen.
 *   `edit`: Dateien lesen **UND** schreiben/bearbeiten.
 
+Steht in der `config.json` ein anderer Wert, liest Jarvis nur.
+
 ⚠️ **Achtung:** Im `edit`-Modus kann das Modell Dateien erstellen, ändern und löschen. Jarvis hat jedoch einen integrierten **Prompt-Injection Schutz**. Wenn du vorher gefragt werden willst, schalte [Vor Aktionen nachfragen](#410-vor-aktionen-nachfragen) ein.
 
 ### 8.2 Prompt-Injection Schutz
