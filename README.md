@@ -912,6 +912,19 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 
 ## 📜 Changelog
 
+### 3.3 (November 2026)
+
+**🔒 Read Only repariert**
+- Im Tab „Tools“ sendete die Auswahl „Read Only“ den falschen Wert. Der Server lehnte ihn ab, und der Schreibzugriff blieb bestehen. Der Fehler steckte seit 3.0 in der Oberfläche.
+
+**🔗 MCP-Server entfernt**
+- Jarvis hat keinen eigenen MCP-Server mehr (`mcp_server.py`, `mcp.json`, Abhängigkeit `mcp`). Für MCP gibt es das separate Projekt [V.I.N.C.E.N.T.](#-mcp-vincent) mit eigenem Speicher.
+- Der Tab „MCP“ heißt jetzt „Tool-Übersicht“ und zeigt die Tools, die Jarvis im Chat nutzen kann.
+- Entfernt sind auch ungenutzte API-Endpoints: `/api/rag/search`, `/api/memory/list`, `/api/memory/item/{id}`, `/api/memory/stats` und `/api/skills/*`.
+
+**📸 Doku**
+- Neue Screenshots, README und Handbuch angepasst.
+
 ### 3.1 (November 2026)
 
 **📁 Ordner-Browser & Setup**

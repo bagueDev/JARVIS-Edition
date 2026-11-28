@@ -426,4 +426,4 @@ Jarvis represents the vision of AI that:
 ---
 
 *Last updated: November 2026*
-*Version: 3.2*
+*Version: 3.3*
