@@ -913,6 +913,20 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 
 ## 📜 Changelog
 
+### 3.3.a (November 2026)
+
+**🧰 Oberfläche**
+- Die Tool-Übersicht erklärt jedes Tool mit einem kurzen Satz, die Skill-Tools haben eine eigene Kategorie.
+- Der About-Tab zeigt die tatsächliche Anzahl der Tools.
+- Die Stellung des Reglers „Max Tokens“ bleibt nach dem Neuladen erhalten (`max_tokens` in `config.json`).
+
+**🐛 Behoben**
+- `config.example.json` enthielt `"tool_mode": "off"`. Mit diesem Wert lud die Oberfläche die Einstellungen nur teilweise. Die Vorlage steht jetzt auf `edit`, und ein unbekannter Wert bricht das Laden nicht mehr ab.
+
+**📖 Doku**
+- Handbuch: Inhaltsverzeichnis repariert, Hinweis zur Python-Version und Schritt `playwright install chromium` ergänzt.
+- README: Link zu den Credits und Wert des Nur-Lese-Modus (`read_only`) korrigiert.
+
 ### 3.3 (November 2026)
 
 **🔒 Read Only repariert**
