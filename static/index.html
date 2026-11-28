@@ -4316,7 +4316,8 @@ loadTools();
                     const summary = sm ? sm[1] : 'Details';
                     const body = match.replace(/^<details[^>]*>/i, '').replace(/<\/details>$/i, '')
                                       .replace(/<summary>[\s\S]*?<\/summary>/i, '').trim();
-                    detailsBlocks.push(`<details><summary>${escapeHtml(summary)}</summary><div>${escapeHtml(body).replace(/\n/g, '<br>')}</div></details>`);
+                    const title = escapeHtml(summary).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+                    detailsBlocks.push(`<details><summary>${title}</summary><div>${escapeHtml(body).replace(/\n/g, '<br>')}</div></details>`);
                     return `__DYN_DETAILS_${detailsBlocks.length - 1}__`;
                 });
                 
@@ -4345,6 +4346,9 @@ loadTools();
                 html = escapeHtml(html);
 
                 // Markdown/Text formatting (Inhalt ist hier bereits escaped)
+                // Statuszeilen kursiv ohne "_". Im Verlauf bleiben die "_", daran erkennt sie das Backend.
+                html = html.replace(/^[ \t]*_([^\n]*?(?:wird ausgeführt\.\.\.|: Bestätigung angefragt|: Aufruf unvollständig))_(?=\s|$)/gm,
+                                    '<em class="text-gray-400">$1</em>');
                 html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
                 html = html.replace(/`([^`]+)`/g, (match, content) => {
                     if (content.startsWith('\n') || content.length > 50) {
