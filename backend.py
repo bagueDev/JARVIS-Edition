@@ -3344,12 +3344,34 @@ class LLMBackend:
         text = re.sub(r"\n{3,}", "\n\n", text).strip()
         return text
 
+    # Emojis samt Hautton-, Verbindungs- und Variantenzeichen; die Sprachausgabe würde ihre Namen vorlesen
+    _EMOJI = ("(?:[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u231A\u231B\u2328\u23CF\u23E9-\u23FA"
+              "\u24C2\u25AA-\u25FE\u2139\u203C\u2049\u3030\u303D\u3297\u3299\u200D\u20E3\uFE0F"
+              "\U000E0020-\U000E007F])+")
+    # Text-Smileys wie :) ;-) :D ^^, nur wenn sie allein stehen
+    _EMOTICON = r"(?<!\S)(?:[:;]-?[()DPp]|\^_?\^|[xX]D)(?=[\s.,!?]|$)"
+
     # --- FIX 1: REINIGUNG FÜR SPRACHE (Anti-Think) ---
     def _clean_for_speech(self, text):
-        """Entfernt <think> Tags und Markdown für sauberes Vorlesen."""
+        """Macht eine Antwort vorlesbar: ohne Denkprozess, Tool-Blöcke und Statuszeilen,
+        Code-Blöcke werden nur angekündigt, Emojis, Smileys und Markdown-Zeichen entfallen."""
         if not text: return ""
         # Alles zwischen <think> und </think> entfernen (auch über Zeilenumbrüche)
         text = re.sub(r'<think>.*?</think>', '', text, flags=re.DOTALL)
+        # ```so``` innerhalb einer Zeile ist Inline-Code, kein Block
+        text = re.sub(r'```([^`\n]+)```', r'\1', text)
+        # Code-Blöcke (auch am Antwortlimit abgebrochene) nicht Zeile für Zeile vorlesen
+        hint = "Code im Chat." if self._kokoro_settings()[1] == "DE" else "Code in the chat."
+        text = re.sub(r'(?ms)(`{3,}|~{3,})[^`\n]*(?:\n.*?(?:^[ \t]*\1[`~]*|\Z)|\Z)', f"\n{hint}\n", text)
+        text = re.sub(f"(?:{re.escape(hint)}\\s*){{2,}}", f"{hint}\n", text)
+        # Manche Templates liefern nur eines der beiden Tags
+        text = re.sub(r'(?ms)\A.*?^[ \t]*</think>', '', text)
+        text = re.sub(r'(?s)\A\s*<think>.*', '', text)
+        text = self._strip_ui_markup(text)
+        # Smileys entfernen, ohne vor Satzzeichen eine Lücke zu lassen
+        for smiley in (self._EMOJI, self._EMOTICON):
+            text = re.sub(rf"[ \t]*{smiley}(?=[.,!?;:])", "", text)
+            text = re.sub(smiley, " ", text)
         # Markdown entfernen
         text = text.replace("*", "").replace("#", "").replace("`", "").replace("- ", "")
         return " ".join(text.split())
@@ -4100,6 +4122,10 @@ class LLMBackend:
             base_status = f"Fertig ({stats.speed:.1f} t/s) | {stats.text()} | Zeit: {elapsed:.1f}s | Gesamt: {total_time_str} | Modus: {self.tool_mode}"
             
             print(f"--- DEBUG _continue_with_tools: DONE, yielding final status")
+            if speak_active and partial_text.strip():
+                # die Antwort erst anzeigen, das Erzeugen der Sprache dauert
+                yield history, f"{base_status} - Lese vor... 🔊", current_filename, self.pending_download
+                self._speak_text(partial_text)
             yield history, base_status, current_filename, self.pending_download
         except GeneratorExit:
             print(f"--- DEBUG _continue_with_tools: GeneratorExit")
@@ -4490,7 +4516,6 @@ class LLMBackend:
             # Wrap reasoning in collapsible details block
             if partial_reasoning.strip():
                 final_text = final_text.strip() + f"\n\n<details>\n<summary>🧠 Denkprozess (klicken zum Öffnen)</summary>\n\n{partial_reasoning.strip()}\n\n</details>"
-                partial_text = final_text
             
             self.session_input_tokens = stats.input
             self.session_output_tokens = stats.output
@@ -4509,7 +4534,7 @@ class LLMBackend:
                 total_time_str = f"{int(self.total_session_time)}s"
             base_status = f"Fertig ({stats.speed:.1f} t/s) | {stats.text()} | Zeit: {elapsed:.1f}s | Gesamt: {total_time_str} | Modus: {self.tool_mode}"
             if speak_active:
-                # Speak only the original generated text (without tool results) to avoid speaking tool JSON
+                # nur die Antwort selbst: weder Denkprozess noch Tool-Ergebnisse
                 yield history, f"{base_status} - Lese vor... 🔊", current_filename, self.pending_download
                 self._speak_text(partial_text)  # speak the raw generated text
             else:

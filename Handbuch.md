@@ -168,7 +168,7 @@ Du kannst Bilder an deine Nachrichten anhängen. Unter dem Chat-Feld befindet si
 *Jarvis:* Auf dem Bild ist ein...
 
 ### 4.3 Text vorlesen lassen
-Aktiviere die Checkbox 🔊 **Vorlesen** im Chat, dann wird jede Antwort nach dem Generieren automatisch vorgelesen. Der Button **TTS** stoppt die Ausgabe.
+Aktiviere die Checkbox 🔊 **Vorlesen** im Chat, dann wird jede Antwort nach dem Generieren automatisch vorgelesen. Der Button **TTS** stoppt die Ausgabe. Vorgelesen wird nur die Antwort selbst: Denkprozess und Tool-Ergebnisse bleiben stumm, Emojis und Smileys werden übersprungen, und statt eines Code-Blocks hörst du nur „Code im Chat“.
 
 **Kokoro (empfohlen, lokal):** Jarvis nutzt standardmäßig [Kokoro](https://github.com/hexgrad/kokoro) – ein lokales, offenes Sprachmodell. Kokoro gehört **nicht** zu Jarvis und muss separat installiert und gestartet werden (z. B. `source .venv/bin/activate && python3 app.py` im Kokoro-Ordner). Jarvis erwartet eine Gradio-Oberfläche unter `http://127.0.0.1:7865` mit der Funktion `generate` (Eingaben: Text, Sprache, Stimme, Tempo, GPU, Format, Dateiname).
 
