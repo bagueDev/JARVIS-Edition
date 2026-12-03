@@ -926,6 +926,12 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 
 ## 📜 Changelog
 
+### 3.3.e (Dezember 2026)
+
+**🔒 Lokalität**
+- Neuer README-Abschnitt: was auf dem Rechner bleibt, wann etwas ins Netz geht, und eine Messung der Netzverbindungen.
+- „komplett offline“ (README) und „100% Lokal“ (About-Tab) sind durch genauere Angaben ersetzt.
+
 ### 3.3.d (Dezember 2026)
 
 **🐛 Behoben**
