@@ -80,6 +80,8 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` übernimmt T
 
 > **Python-Version und Ubuntu 26.04:** Getestet ist Jarvis mit Python 3.10 unter Ubuntu 22.04. Mit Python 3.14 (Standard in Ubuntu 26.04) scheitert derzeit `pip install -r requirements.txt`; ein möglicher, noch nicht getesteter Ausweg ist eine Umgebung mit Python 3.12, z. B. mit [uv](https://docs.astral.sh/uv/): `uv venv --seed --python 3.12 .venv` (ersetzt den ersten Befehl in Schritt 2). Unter Ubuntu 26.04 schlägt außerdem Schritt 4 fehl, weil Playwright den Browser dort erst ab Version 1.61 installiert; Video-Tool und Browser-Funktionen stehen dann nicht zur Verfügung.
 
+> **Neuinstallation geprüft** (3. Dezember 2026, Stand `0365c04`, Ubuntu 22.04, Python 3.10): Installation der Python-Pakete und von Chromium nach Anleitung, 449 Tests bestanden, Oberfläche startet. Nicht Teil der Prüfung: Ollama, llama.cpp-Build, Chat mit Modell, Mikrofon, Desktop-App.
+
 ### Schritte
 
 ```bash
