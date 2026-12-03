@@ -4,7 +4,7 @@
 
 # 🤖 Jarvis Edition – Lokale KI-Assistant mit RAG, ChromaDB & Tool-Use
 
-> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (71 Tools), Langzeit-Gedächtnis und Projekt-Analyse mit RAG – komplett offline, mit voller **GPU-Beschleunigung über NVIDIA CUDA**.
+> **Lokale KI-Assistant** mit Streaming-Chat, Funktion-Calling (71 Tools), Langzeit-Gedächtnis und Projekt-Analyse mit RAG, mit voller **GPU-Beschleunigung über NVIDIA CUDA**. Modell, Gedächtnis und Daten bleiben auf deinem Rechner.
 
 Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` übernimmt Tool-Orchestrierung, Sicherheitsgates (Pfad-Checks, Read-Only-Modus, Command-Whitelist) und Kontext-Management rund um ein beliebiges lokales GGUF-Modell – das Modell selbst liefert nur die Inferenz, die Agentenfähigkeiten kommen aus dem Harness.
 
@@ -26,6 +26,7 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` übernimmt T
 
 ## 📋 Inhaltsverzeichnis
 
+- [🔒 Lokalität](#-lokalität)
 - [✨ Features](#-features)
 - [⚙️ Installation](#️-installation)
 - [🚀 Schnellstart](#-schnellstart)
@@ -42,6 +43,16 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` übernimmt T
 - [💡 Tipps & Best Practices](#-tipps--best-practices)
 - [📜 Changelog](#-changelog)
 - [❤️ Credits](#️-credits--danksagung)
+
+---
+
+## 🔒 Lokalität
+
+**Was auf deinem Rechner bleibt:** Sprachmodell (llama.cpp), Embeddings (Ollama), Gedächtnis und RAG (ChromaDB), Chats, Spracheingabe (faster-whisper) und Sprachausgabe mit Kokoro. Kein Konto, keine Cloud-KI.
+
+**Wann etwas ins Netz geht:** wenn das Modell ein Web-Tool nutzt (Suche, Scraping, Browser, Downloads, Trends, Wetter) oder ein von dir bestätigtes `node`-Skript das Netz anspricht, und wenn du eine Webseite ins RAG lädst. Dann verlassen Suchbegriffe und Adressen deinen Rechner; Tavily braucht dafür einen API-Key. Außerdem bei der Installation und beim Laden von Modellen.
+
+> **Gemessen** (3. Dezember 2026, Version 3.3.d, mit `strace`): Beim Start, beim Öffnen aller Tabs sowie bei Gedächtnis, RAG, Dateiliste, Code-Analyse und `run_python` baute der Jarvis-Server keine Verbindung ins Internet auf, nur zu Adressen auf demselben Rechner. Nicht Teil der Messung: Ollama und llama-server selbst, Web- und Browser-Tools, Spracheingabe und Desktop-App.
 
 ---
 
