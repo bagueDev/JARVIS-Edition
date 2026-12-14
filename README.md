@@ -191,7 +191,7 @@ Das Skript startet Ollama (Embeddings) + Web-UI. Das Modell wird anschließend i
 
 ### Als AppImage (Linux)
 
-Eine einzelne Datei mit eigenem Python und allen Paketen, ohne Installation. Bauen (lädt Python und appimagetool mit geprüfter Prüfsumme, braucht etwa 3 GB Platz im Build-Ordner `~/.cache/jarvis-build`):
+Eine einzelne Datei mit eigenem Python und allen Paketen, ohne Installation. Fertig gebaut liegt sie ab Version 3.4 unter [Releases](https://github.com/bagueDev/JARVIS-Edition/releases) bei (`chmod +x Jarvis-*-x86_64.AppImage`, dann starten). Selbst bauen (lädt Python und appimagetool mit geprüfter Prüfsumme, braucht etwa 3 GB Platz im Build-Ordner `~/.cache/jarvis-build`):
 
 ```bash
 packaging/build_appimage.sh          # ergibt dist/Jarvis-<Version>-x86_64.AppImage (ca. 600 MB)
@@ -950,7 +950,7 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 
 ## 📜 Changelog
 
-### Seit 3.3.e (noch ohne Release)
+### 3.4 (Dezember 2026)
 
 **🔒 Sicherheit**
 - `read_file` prüfte den Pfad nicht, `grep` und `browser_screenshot` konnten den erlaubten Ordner verlassen. Alle drei bleiben jetzt im erlaubten Ordner.
