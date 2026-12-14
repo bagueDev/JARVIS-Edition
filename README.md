@@ -950,9 +950,10 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 
 ## 📜 Changelog
 
-### Seit 3.4.a (noch ohne Release)
+### 3.5 (Dezember 2026)
 - Eine Überschrift direkt nach einem Tool-Block wurde als `## …` angezeigt statt als Überschrift.
 - README zeigt ein Demo-GIF statt des Standbilds.
+- About-Tab und Handbuch auf Version 3.5.
 
 ### 3.4.a (Dezember 2026)
 

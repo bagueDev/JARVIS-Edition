@@ -1,4 +1,4 @@
-# 🤖 Jarvis Edition – Benutzerhandbuch V3.4
+# 🤖 Jarvis Edition – Benutzerhandbuch V3.5
 
 ## 📑 Inhaltsverzeichnis
 
@@ -36,7 +36,7 @@
 
 ---
 
-# 🤖 Jarvis Edition – Benutzerhandbuch V3.4
+# 🤖 Jarvis Edition – Benutzerhandbuch V3.5
 
 ## 💡 1. Überblick
 
@@ -814,7 +814,7 @@ Mit **MCP** (Model Context Protocol) können andere KI-Anwendungen wie die `llam
 💡 **Gut zu wissen:** Welche Tools Jarvis selbst im Chat nutzt, zeigt der Tab **Tool-Übersicht**.
 
 ---
-**Jarvis Edition – Benutzerhandbuch V3.4**
+**Jarvis Edition – Benutzerhandbuch V3.5**
 Letzte Aktualisierung: Dezember 2026
 Entwickelt von bagueDev
 Weitere Informationen und Updates: `/home/Dokumente/Jarvis/README.md`
