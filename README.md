@@ -950,7 +950,7 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 
 ## 📜 Changelog
 
-### Seit 3.4 (noch ohne Release)
+### 3.4.a (Dezember 2026)
 
 **🔒 Sicherheit**
 - Jarvis' eigene Programmdateien sind für die Tools schreibgeschützt (lesen geht weiter), auch wenn ein übergeordneter Ordner freigegeben ist.
