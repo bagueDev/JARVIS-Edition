@@ -1262,6 +1262,13 @@
                                 <i class="fas fa-tools mr-2 text-yellow-400"></i>Verfügbare Tools (<span id="tool-count">Lädt...</span>)
                             </h3>
                             
+                             <div class="flex gap-2 mb-4">
+                                 <input type="text" id="tools-filter" autocomplete="off" spellcheck="false" placeholder="Tool suchen (Name oder Beschreibung) …" oninput="filterTools()"
+                                     class="flex-1 px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-blue-500 text-sm">
+                                 <button type="button" id="tools-toggle-all" onclick="toggleAllToolGroups()" class="px-3 py-2 bg-gray-600 hover:bg-gray-500 rounded text-sm whitespace-nowrap">
+                                     Alle aufklappen
+                                 </button>
+                             </div>
                              <div id="tools-grid" class="space-y-4">
                                  <div class="text-gray-400">Lade Tools...</div>
                              </div>
@@ -1305,38 +1312,90 @@ async function loadTools() {
             }
         });
         
-        // Build grid with category headers
+        // Build grid with category headers (aufklappbar, Zustand pro Kategorie gemerkt, anfangs zu)
         let html = '';
         Object.entries(categories).forEach(([key, cat]) => {
             if (cat.tools.length === 0) return;
-            
-            // Category header
-            html += '<div class="mb-2 text-yellow-400 font-semibold">';
-            html += cat.icon + ' ' + cat.name + ' (' + cat.tools.length + ')';
-            html += '</div>';
-            
-            // Tools grid for this category
-            html += '<div class="grid grid-cols-1 md:grid-cols-2 gap-2 mb-4">';
+            html += '<div class="tool-group" data-cat="' + key + '">';
+            html += '<button type="button" class="tool-group-head w-full text-left mb-2 text-yellow-400 font-semibold flex items-center" onclick="toggleToolGroup(\'' + key + '\')">';
+            html += '<i class="fas fa-chevron-down text-xs text-gray-500 mr-2" style="transition: transform .15s"></i>';
+            html += cat.icon + ' ' + cat.name + ' (<span class="tool-group-count">' + cat.tools.length + '</span>)';
+            html += '</button>';
+            html += '<div class="tool-group-body grid grid-cols-1 md:grid-cols-2 gap-2 mb-4">';
             cat.tools.forEach(tool => {
                 const name = tool.function.name;
                 const icon = getToolIcon(name);
-                html += '<div class="bg-gray-700 rounded px-3 py-2">';
+                const search = (name + ' ' + (tool.summary || '')).toLowerCase();
+                html += '<div class="tool-tile bg-gray-700 rounded px-3 py-2" data-search="' + escapeHtml(search) + '">';
                 html += '<div class="break-all"><i class="' + icon + ' mr-2"></i>' + name + '</div>';
                 if (tool.summary) {
                     html += '<div class="text-xs text-gray-400 mt-1">' + escapeHtml(tool.summary) + '</div>';
                 }
                 html += '</div>';
             });
-            html += '</div>';
+            html += '</div></div>';
         });
         
         const grid = document.getElementById('tools-grid');
         grid.innerHTML = html;
+        filterTools();
         
     } catch(e) {
         console.error('Error loading tools:', e);
         document.getElementById('tools-grid').innerHTML = '<div class="text-red-400">Fehler beim Laden: ' + e.message + '</div>';
     }
+}
+
+// Aufklappbare Tool-Kategorien: gemerkter Zustand, Suche klappt passende Gruppen vorübergehend auf
+function toolGroupOpen(key) {
+    try { return localStorage.getItem('jarvis.collapse.tools.' + key) === '1'; } catch (e) { return false; }
+}
+function setToolGroupOpen(key, open) {
+    try { localStorage.setItem('jarvis.collapse.tools.' + key, open ? '1' : '0'); } catch (e) {}
+}
+function showToolGroup(group, open) {
+    group.querySelector('.tool-group-body').classList.toggle('hidden', !open);
+    group.querySelector('.tool-group-head i').style.transform = open ? '' : 'rotate(-90deg)';
+    group.querySelector('.tool-group-head').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function toggleToolGroup(key) {
+    if (document.getElementById('tools-filter').value.trim()) return;   // bei aktiver Suche bestimmt die Suche
+    setToolGroupOpen(key, !toolGroupOpen(key));
+    filterTools();
+}
+function toggleAllToolGroups() {
+    const groups = [...document.querySelectorAll('#tools-grid .tool-group')];
+    const open = !groups.every(g => toolGroupOpen(g.dataset.cat));
+    document.getElementById('tools-filter').value = '';
+    groups.forEach(g => setToolGroupOpen(g.dataset.cat, open));
+    filterTools();
+}
+function filterTools() {
+    const query = (document.getElementById('tools-filter')?.value || '').trim().toLowerCase();
+    const groups = [...document.querySelectorAll('#tools-grid .tool-group')];
+    groups.forEach(group => {
+        let hits = 0;
+        group.querySelectorAll('.tool-tile').forEach(tile => {
+            const hit = !query || tile.dataset.search.includes(query);
+            tile.classList.toggle('hidden', !hit);
+            if (hit) hits++;
+        });
+        group.querySelector('.tool-group-count').textContent = query ? hits + ' von ' + group.querySelectorAll('.tool-tile').length : group.querySelectorAll('.tool-tile').length;
+        group.classList.toggle('hidden', query && !hits);
+        showToolGroup(group, query ? hits > 0 : toolGroupOpen(group.dataset.cat));
+    });
+    const button = document.getElementById('tools-toggle-all');
+    if (button) {
+        button.disabled = !!query;
+        button.classList.toggle('opacity-50', !!query);
+        button.textContent = groups.length && groups.every(g => toolGroupOpen(g.dataset.cat)) ? 'Alle zuklappen' : 'Alle aufklappen';
+    }
+    const grid = document.getElementById('tools-grid');
+    let none = document.getElementById('tools-none');
+    if (query && groups.every(g => g.classList.contains('hidden'))) {
+        if (!none) { none = document.createElement('div'); none.id = 'tools-none'; none.className = 'text-gray-400 text-sm'; grid.appendChild(none); }
+        none.textContent = 'Kein Tool gefunden.';
+    } else if (none) none.remove();
 }
 
 // Get Font Awesome icon for tool (from backup)
@@ -4807,6 +4866,106 @@ loadTools();
     </div>
 </div>
 <script>
+    // Aufklappbare Abschnitte in Setup und Settings: Klick auf die Überschrift klappt auf/zu, der Zustand wird
+    // pro Abschnitt gemerkt. Zugeklappt wird nur die Anzeige; Felder und Werte bleiben, wirken also weiter.
+    // Ist in einem zugeklappten Abschnitt etwas eingeschaltet, zeigt die Überschrift das (z. B. „aktiv“).
+    (function () {
+        const val = id => document.getElementById(id);
+        const checked = id => !!val(id)?.checked;
+        const SECTIONS = [
+            { tab: 'setup', title: 'Server-Verbindung', open: true },
+            { tab: 'setup', title: 'Server-Log', open: false },
+            { tab: 'setup', title: 'GPU & RAM', open: true },
+            { tab: 'setup', title: 'Modell-Auswahl', open: true },
+            { tab: 'setup', title: 'Basis-Parameter', open: true },
+            { tab: 'setup', title: 'Speicher-Optimierung', open: false, badge: () => {
+                const parts = [];
+                const k = val('kv-cache-k')?.value, v = val('kv-cache-v')?.value;
+                if (k && v && (k !== 'f16' || v !== 'f16')) parts.push('KV ' + (k === v ? k : k + '/' + v));
+                if (checked('flash-attn')) parts.push('Flash Attention');
+                if (checked('use-hugepages')) parts.push('HugePages');
+                return parts.join(' · ');
+            } },
+            { tab: 'setup', title: 'Beschleunigung (MTP)', open: false, badge: () => checked('use-mtp') ? 'aktiv' : '' },
+            { tab: 'setup', title: 'Speculative Decoding', open: false, badge: () => checked('use-speculative') ? 'aktiv' : '' },
+            { tab: 'setup', title: 'Reasoning', open: false, badge: () => checked('reasoning-toggle') ? 'an' : '' },
+            { tab: 'settings', title: 'System-Prompt Vorlagen', open: true },
+            { tab: 'settings', title: 'Parameter', open: true },
+            { tab: 'settings', title: 'Sprachausgabe (Kokoro)', open: true },
+            { tab: 'settings', title: 'Spracheingabe (Whisper)', open: true },
+            { tab: 'settings', title: 'Vor Aktionen nachfragen', open: true, badge: () => checked('confirm-tools') ? 'an' : '' },
+            { tab: 'settings', title: 'Chat-Verwaltung', open: true },
+        ];
+        const store = key => { try { return localStorage.getItem('jarvis.collapse.' + key); } catch (e) { return null; } };
+        const save = (key, open) => { try { localStorage.setItem('jarvis.collapse.' + key, open ? '1' : '0'); } catch (e) {} };
+        const made = [];
+
+        function setup(sec) {
+            const tab = document.getElementById('tab-' + sec.tab);
+            const heading = [...(tab?.querySelectorAll('h3, h4') || [])]
+                .find(h => h.textContent.replace(/\s+/g, ' ').trim().startsWith(sec.title));
+            if (!heading) return;
+            const card = heading.closest('.rounded-lg');
+            let head = heading;                       // Kopfzeile = direktes Kind der Karte (bei Server-Log mit Knopf)
+            while (head.parentElement && head.parentElement !== card) head = head.parentElement;
+            const body = document.createElement('div');
+            body.className = 'collapse-body' + (card.classList.contains('flex-col') ? ' flex flex-col flex-1 min-h-0' : '');
+            while (head.nextSibling) body.appendChild(head.nextSibling);
+            card.appendChild(body);
+
+            const chevron = document.createElement('i');
+            chevron.className = 'fas fa-chevron-down text-xs text-gray-500 mr-2';
+            chevron.style.transition = 'transform .15s';
+            heading.prepend(chevron);
+            const badge = document.createElement('span');
+            badge.className = 'hidden ml-2 rounded font-normal';     // Farben direkt: nicht jede Klasse steckt im mitgelieferten Tailwind
+            badge.style.cssText = 'font-size:11px;padding:2px 8px;background:rgba(30,64,175,.45);color:#bfdbfe';
+            (heading.querySelector('span') && heading.classList.contains('justify-between') ? heading.querySelector('span') : heading).appendChild(badge);
+            const margin = getComputedStyle(head).marginBottom;
+            head.classList.add('cursor-pointer');
+            head.style.userSelect = 'none';
+            head.setAttribute('role', 'button');
+            head.tabIndex = 0;
+            head.title = 'Auf- oder zuklappen';
+
+            const key = sec.tab + '.' + sec.title;
+            const entry = { sec, body, badge, isOpen: () => !body.classList.contains('hidden') };
+            const apply = open => {
+                body.classList.toggle('hidden', !open);
+                card.style.alignSelf = open ? '' : 'start';     // im Raster nicht auf die Höhe der Nachbarkarte strecken
+                chevron.style.transform = open ? '' : 'rotate(-90deg)';
+                head.style.marginBottom = open ? margin : '0';
+                head.setAttribute('aria-expanded', open ? 'true' : 'false');
+                updateBadge(entry);
+            };
+            const toggle = () => { const open = !entry.isOpen(); apply(open); save(key, open); };
+            head.addEventListener('click', e => {
+                if (e.target.closest('button, input, select, textarea, a, label')) return;   // Knöpfe im Kopf behalten ihre Funktion
+                toggle();
+            });
+            head.addEventListener('keydown', e => {
+                if (e.target === head && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); }
+            });
+            const saved = store(key);
+            apply(saved === null ? sec.open : saved === '1');
+            made.push(entry);
+        }
+
+        function updateBadge(entry) {
+            const text = !entry.isOpen() && entry.sec.badge ? entry.sec.badge() : '';
+            entry.badge.textContent = text;
+            entry.badge.classList.toggle('hidden', !text);
+        }
+        const updateAll = () => made.forEach(updateBadge);
+
+        function init() {
+            SECTIONS.forEach(sec => { try { setup(sec); } catch (e) { console.warn('Aufklappen:', sec.title, e); } });
+            document.addEventListener('change', updateAll);
+            setInterval(updateAll, 1500);      // Werte, die beim Laden per Skript gesetzt werden, lösen kein change aus
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+    })();
+
     // Ordner-Browser für die Modell-Ordner-Felder (listet nur Unterordner über /api/browse-dirs)
     (function () {
         // mode 'llama': zeigt zusätzlich llama-server-Dateien; Klick darauf übernimmt die Datei

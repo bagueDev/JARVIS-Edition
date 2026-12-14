@@ -961,6 +961,10 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 - Neu: `packaging/build_appimage.sh` baut Jarvis als einzelne Datei mit eigenem Fenster, siehe [Als AppImage](#als-appimage-linux).
 - Einstellungen und Daten lassen sich mit `JARVIS_HOME` und `JARVIS_DATA` vom Programmordner trennen.
 
+**🗂️ Aufklappbare Abschnitte**
+- Tool-Übersicht, Setup und Settings: Abschnitte per Klick auf die Überschrift auf- und zuklappen, der Zustand wird gemerkt. Zugeklappt zeigt die Überschrift, was darin eingeschaltet ist (z. B. „aktiv“ bei MTP).
+- Tool-Übersicht mit Suchfeld und „Alle aufklappen“.
+
 **⚙️ Setup-Tab**
 - Neues Feld „llama-server“ mit Ordner-Dialog; ohne Eintrag sucht Jarvis in üblichen Ordnern. Fehlt llama-server, sagen Speicher-Prognose und „Server starten“, wo er einzutragen ist.
 - Stürzte llama-server beim Start ab, fehlte das Log in der Fehlermeldung, wenn Jarvis aus einem anderen Ordner gestartet wurde.
