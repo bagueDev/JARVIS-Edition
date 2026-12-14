@@ -690,7 +690,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | Option | Beschreibung | Standard |
 |--------|-------------|----------|
 | `tool_mode` | `read_only` (nur Lesen) oder `edit` (Lesen + Schreiben). Jeder andere Wert gilt als `read_only`. | `edit` |
-| `allowed_base` | Erlaubter Basisordner für Datei-Operationen | Arbeitsverzeichnis |
+| `allowed_base` | Erlaubter Basisordner für Datei-Operationen | `arbeit/` |
 | `default_model` | Bevorzugtes Modell (z.B. `Qwen_Qwen3.5-9B-Q5_K_M.gguf`) | - |
 | `model_dir` | Ordner mit den GGUF-Modellen (für `start.sh`) | - |
 | `llama_server` | Pfad zum `llama-server`-Binary, auch im Setup-Tab wählbar. Leer: automatische Suche | automatisch |
@@ -884,7 +884,7 @@ Für `run_command` und `node` gilt die Sandbox nicht.
 
 ### Dateizugriff der Tools
 
-Die Datei-Tools (`read_file`, `write_file`, `grep`, `list_files`, Screenshots usw.) arbeiten nur im erlaubten Ordner (`allowed_base`, Tools-Tab). Auch wenn dieser Ordner sehr weit gefasst ist, bleiben `config.json`, `.env`, die Datenbank (`chroma_db`) und `security.log` gesperrt, ebenso Verweise (Symlinks) darauf. Aus dem Programmordner sind nur `tools/` und `uploads/` zusätzlich freigegeben. Im AppImage ist der erlaubte Ordner anfangs `~/.local/share/jarvis/arbeit`.
+Die Datei-Tools (`read_file`, `write_file`, `grep`, `list_files`, Screenshots usw.) arbeiten nur im erlaubten Ordner (`allowed_base`, Tools-Tab). Auch wenn dieser Ordner sehr weit gefasst ist, bleiben `config.json`, `.env`, die Datenbank (`chroma_db`) und `security.log` gesperrt, ebenso Verweise (Symlinks) darauf. Aus dem Programmordner sind nur `tools/` und `uploads/` zusätzlich freigegeben. Jarvis' eigene Programmdateien (Code, Oberfläche) darf das Modell lesen, aber nie ändern oder löschen, auch nicht, wenn ein übergeordneter Ordner wie das Home freigegeben ist; das gilt auch für `rm`, `mkdir` und `ffmpeg` in `run_command`. Ohne Eintrag ist der erlaubte Ordner `arbeit/`: im Projektordner bzw. beim AppImage in `~/.local/share/jarvis`. `node` führt beliebigen Code aus und fragt deshalb immer nach.
 
 ### Blockierte Befehle
 
@@ -949,6 +949,17 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 ---
 
 ## 📜 Changelog
+
+### Seit 3.4 (noch ohne Release)
+
+**🔒 Sicherheit**
+- Jarvis' eigene Programmdateien sind für die Tools schreibgeschützt (lesen geht weiter), auch wenn ein übergeordneter Ordner freigegeben ist.
+- Ohne Eintrag ist der erlaubte Ordner jetzt `arbeit/` statt des ganzen Projektordners. Wer `allowed_base` gesetzt hat, merkt nichts.
+- `save_file` legte relative Pfade im Startordner des Servers ab; jetzt im erlaubten Ordner wie die anderen Datei-Tools.
+
+**💬 Chat**
+- Antworten zeigen Markdown: Überschriften, Listen (auch verschachtelt und als Aufgabenliste), Tabellen, Zitate, Trennlinien, Kursiv, Durchgestrichen und Links (nur http/https). Eigene Nachrichten bleiben Text.
+- Die blaue Blase der eigenen Nachrichten hatte eine überflüssige Leerzeile.
 
 ### 3.4 (Dezember 2026)
 

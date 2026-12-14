@@ -529,10 +529,9 @@ class LLMBackend:
         self.chat_total_time = 0.0
         # Tool Use mode (with persistence)
         self.tool_mode = "edit"  # or "read_only"
-        # Default: Projektordner bzw. im App-Modus ein eigener Arbeitsordner (per config.json "allowed_base" aenderbar)
-        self.allowed_base = data_path("arbeit") if APP_MODE else BASE_DIR
-        if APP_MODE:
-            os.makedirs(self.allowed_base, exist_ok=True)
+        # Default: eigener Arbeitsordner "arbeit" (Quellcode: im Projektordner, AppImage: im Datenordner),
+        # nicht der Programmordner selbst; per Tools-Tab bzw. config.json "allowed_base" aenderbar
+        self.allowed_base = data_path("arbeit")
         self.total_session_time = 0.0  # Cumulative session time
         # Load persisted settings from config.json
         self._tavily_api_key = None
@@ -577,6 +576,11 @@ class LLMBackend:
         # Scan context — injected into LLM prompt so it knows about scanned files
         self.scan_context = ""
         self.scan_root = self.allowed_base
+        if self.allowed_base == data_path("arbeit"):     # Standard-Arbeitsordner nur anlegen, wenn er gilt
+            try:
+                os.makedirs(self.allowed_base, exist_ok=True)
+            except OSError:
+                pass
         # --- Document Cache (LRU, max 20 docs) ---
         self._doc_cache = {}
         self._doc_cache_order = []
@@ -1734,6 +1738,39 @@ class LLMBackend:
             if os.path.commonpath([abs_path, folder]) == folder:
                 return True
         return False
+
+    def _is_jarvis_program(self, abs_path: str) -> bool:
+        """Liegt der Pfad in Jarvis' Programmordner (Code, Oberfläche, Vorlagen)? Ausgenommen sind die Ordner,
+        in die Jarvis selbst für das Modell schreibt (Arbeitsordner, Tool-Downloads, Uploads, temp)."""
+        real = lambda p: os.path.abspath(os.path.realpath(p))
+        program = real(APP_DIR)
+        if os.path.commonpath([abs_path, program]) != program:
+            return False
+        for own in (data_path("arbeit"), TOOLS_DIR, data_path("uploads"), data_path("temp"), data_path("downloads")):
+            own = real(own)
+            if own != program and os.path.commonpath([abs_path, own]) == own:
+                return False
+        return True
+
+    def _is_write_allowed(self, path: str) -> bool:
+        """Schreiben, Ändern, Löschen: wie _is_path_allowed, aber nie in Jarvis' eigenen Programmdateien.
+        Lesen bleibt erlaubt (Jarvis kann seinen Code erklären), ändern nicht: ein manipuliertes Modell
+        könnte sonst z. B. die Schutzregeln selbst umschreiben."""
+        try:
+            return self._is_path_allowed(path) and not self._is_jarvis_program(os.path.abspath(os.path.realpath(path)))
+        except Exception:
+            return False
+
+    def _program_write_block(self, tool_name: str, args: dict):
+        """Meldung, wenn ein schreibendes Datei-Tool Jarvis' Programmdateien treffen würde, sonst None."""
+        if tool_name not in self.PATH_WRITE_TOOLS:
+            return None
+        path = self._target_path(tool_name, args or {})
+        if path and self._is_jarvis_program(os.path.abspath(os.path.realpath(path))):
+            log_security_event("BLOCKED_PATH", f"{tool_name}: Programmdatei {path}")
+            return (f"❌ Zugriff verweigert: {path} gehört zu Jarvis' eigenen Programmdateien und ist schreibgeschützt. "
+                    f"Lesen ist erlaubt. Zum Arbeiten den erlaubten Ordner nutzen: {self.allowed_base}")
+        return None
 
     def _is_path_allowed(self, path: str) -> bool:
         try:
@@ -3232,7 +3269,7 @@ class LLMBackend:
 
     def write_file(self, file_path: str, content: str) -> str:
         """Write (overwrite or create) a file with the given content."""
-        if not self._is_path_allowed(file_path):
+        if not self._is_write_allowed(file_path):
             return "❌ Zugriff verweigert: Datei außerhalb der Whitelist."
         # Ensure directory exists
         os.makedirs(os.path.dirname(file_path) if os.path.dirname(file_path) else ".", exist_ok=True)
@@ -3247,7 +3284,7 @@ class LLMBackend:
 
     def delete_file(self, file_path: str) -> str:
         """Delete a file after safety checks and backup."""
-        if not self._is_path_allowed(file_path):
+        if not self._is_write_allowed(file_path):
             return "❌ Zugriff verweigert: Datei außerhalb der Whitelist."
         if not os.path.isfile(file_path):
             return f"❌ Datei nicht gefunden: {file_path}"
@@ -3262,7 +3299,7 @@ class LLMBackend:
         """
         Replace lines start_line–end_line (1‑based, inclusive) with new_content.
         """
-        if not self._is_path_allowed(file_path):
+        if not self._is_write_allowed(file_path):
             return "❌ Zugriff verweigert: Datei außerhalb der Whitelist."
         if not os.path.isfile(file_path):
             return f"❌ Datei nicht gefunden: {file_path}"
@@ -3329,7 +3366,7 @@ class LLMBackend:
     
     def create_directory(self, path: str) -> str:
         """Create a directory."""
-        if not self._is_path_allowed(path):
+        if not self._is_write_allowed(path):
             return f"❌ Zugriff verweigert: {path}"
         try:
             os.makedirs(path, exist_ok=True)
@@ -4962,6 +4999,9 @@ class LLMBackend:
         "clear_project_rag", "browser_click", "auto_click", "browser_type",
     }
     CONFIRM_TTL_SECONDS = 600
+    # Datei-Tools, die am Pfad aus filepath/path/filename schreiben (Schreibschutz für Programmdateien)
+    PATH_WRITE_TOOLS = {"write_file", "delete_file", "patch_file", "append_to_file", "save_file",
+                        "download_file", "create_directory", "create_document"}
     # Nur diese lassen sich im Chat für den Rest eines Auftrags freigeben; Löschen und Ausführen nie
     FILE_EDIT_TOOLS = {"write_file", "patch_file", "append_to_file"}
     PREVIEW_LIMIT = 60000
@@ -5008,6 +5048,8 @@ class LLMBackend:
         args = args or {}
         if self.tool_mode == "read_only" and tool_name in self.WRITE_TOOLS:
             return False
+        if self._program_write_block(tool_name, args):
+            return False
         if tool_name == "run_command":
             command = self._command_name(args)
             if command not in self.RUN_COMMANDS or command in self.READ_ONLY_COMMANDS:
@@ -5031,6 +5073,8 @@ class LLMBackend:
         if not path and tool_name in ("write_file", "delete_file", "patch_file"):
             path = args.get("file_path") or ""
         path = str(path)
+        if path and tool_name == "save_file" and not os.path.isabs(path):
+            return os.path.join(self.allowed_base or BASE_DIR, path)
         scan_root = getattr(self, "scan_root", "")
         if path and tool_name != "save_file" and not os.path.isabs(path) and scan_root and os.path.isdir(scan_root):
             path = os.path.join(scan_root, path)
@@ -5352,7 +5396,8 @@ class LLMBackend:
         wanted = str(args.get("output_path") or "").strip()
         output = full(wanted) if wanted else os.path.splitext(html)[0] + ".mp4"
         for path in (html, os.path.dirname(html), output):
-            if not self._is_path_allowed(path):
+            check = self._is_write_allowed if path == output else self._is_path_allowed   # nur das Video wird geschrieben
+            if not check(path):
                 # Mit dem Ordner in der Meldung korrigiert das Modell einen verstümmelten Pfad selbst
                 return (f"❌ Zugriff verweigert: {path} ist nicht im erlaubten Bereich. "
                         f"Erlaubter Ordner: {base} (am besten nur den Dateinamen angeben).")
@@ -5486,6 +5531,10 @@ class LLMBackend:
         if self.tool_mode == "read_only" and tool_name in self.WRITE_TOOLS:
             return "❌ Tool use in read-only mode: write/modify operations are disabled. Switch to edit mode first."
 
+        program_block = self._program_write_block(tool_name, args)
+        if program_block:
+            return program_block
+
         # Prio 1/P3: Confirm-Gate. Im Chat fragt _run_tool_gated vorher nach; hier landen
         # direkte Befehle, die dann mit /confirm bestätigt werden.
         if not _skip_confirm and self._needs_confirm(tool_name, args):
@@ -5527,7 +5576,7 @@ class LLMBackend:
                 if not path:
                     return "❌ create_document requires 'path' or 'filepath' argument."
                 # Prio 1/P4: Pfad muss in erlaubter Zone liegen
-                if not self._is_path_allowed(path):
+                if not self._is_write_allowed(path):
                     return f"❌ Sicherheitswarnung: Pfad außerhalb des erlaubten Ordners: {path}"
                 os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
                 if path.lower().endswith('.docx'):
@@ -5561,7 +5610,7 @@ class LLMBackend:
                 if args.get("content") is None and not base64_content:
                     return "❌ write_file requires 'content' argument."
                 # Prio 1/P4: Pfad muss in erlaubter Zone liegen
-                if not self._is_path_allowed(path):
+                if not self._is_write_allowed(path):
                     return f"❌ Sicherheitswarnung: Pfad außerhalb des erlaubten Ordners: {path}"
                 os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
                 self._make_backup(path)
@@ -5583,7 +5632,7 @@ class LLMBackend:
                         return f"❌ Fehler beim Dekodieren von base64_content: {str(e)}"
                 if not path:
                     return "❌ append_to_file requires 'path' or 'filepath' argument."
-                if not self._is_path_allowed(path):
+                if not self._is_write_allowed(path):
                     return f"❌ Zugriff verweigert: {path}"
                 if not os.path.exists(path):
                     return f"❌ Datei existiert nicht: {path}. Nutze write_file um sie zu erstellen."
@@ -5601,7 +5650,7 @@ class LLMBackend:
                 if not path:
                     return "❌ delete_file requires 'path' or 'filepath' argument."
                 # Prio 1/P4: Pfad muss in erlaubter Zone liegen
-                if not self._is_path_allowed(path):
+                if not self._is_write_allowed(path):
                     return f"❌ Sicherheitswarnung: Pfad außerhalb des erlaubten Ordners: {path}"
                 if not os.path.isfile(path):
                     return f"❌ File not found: {path}"
@@ -5655,7 +5704,7 @@ class LLMBackend:
                 path = resolve_path(args.get("filepath") or args.get("path", ""))
                 if not path:
                     return "❌ create_directory requires 'path' or 'filepath' argument."
-                if not self._is_path_allowed(path):
+                if not self._is_write_allowed(path):
                     return f"❌ Zugriff verweigert: {path}"
                 try:
                     os.makedirs(path, exist_ok=True)
@@ -5688,7 +5737,7 @@ class LLMBackend:
                 if not path:
                     return f"❌ patch_file requires 'path' or 'filepath'. Received args: {args}"
                 # Prio 1/P4: Pfad muss in erlaubter Zone liegen
-                if not self._is_path_allowed(path):
+                if not self._is_write_allowed(path):
                     return f"❌ Sicherheitswarnung: Pfad außerhalb des erlaubten Ordners: {path}"
                 if not os.path.isfile(path):
                     return f"❌ File not found: {path}"
@@ -5708,7 +5757,7 @@ class LLMBackend:
                 # Bestimme den finalen Pfad
                 if os.path.isabs(filename):
                     # Absoluter Pfad: Verwende ihn direkt (nur innerhalb des erlaubten Ordners)
-                    if not self._is_path_allowed(filename):
+                    if not self._is_write_allowed(filename):
                         return f"❌ Pfad außerhalb des erlaubten Ordners: {filename}"
                     file_path = filename
                     print(f"--- DEBUG download_file: Using absolute path: {file_path}")
@@ -5718,6 +5767,8 @@ class LLMBackend:
                     # Entferne gefährliche Pfad-Traversal (../)
                     safe_relative = filename.replace("..", "")
                     file_path = os.path.join(base_path, safe_relative)
+                    if not self._is_write_allowed(file_path):
+                        return f"❌ Zugriff verweigert: {file_path} ist nicht beschreibbar"
                     print(f"--- DEBUG download_file: Using relative path -> {file_path}")
                 
                 # Create directory if needed
@@ -5754,8 +5805,10 @@ class LLMBackend:
                     return "❌ save_file requires 'path' or 'filepath' argument."
                 if not content:
                     return "❌ save_file requires 'content' argument."
+                if not os.path.isabs(path):     # relativ zum erlaubten Ordner, nicht zum Startordner des Servers
+                    path = os.path.join(self.allowed_base or BASE_DIR, path)
                 # Security: nur innerhalb des erlaubten Ordners (konfigurierbar, s. allowed_base)
-                if not self._is_path_allowed(path):
+                if not self._is_write_allowed(path):
                     return f"❌ Pfad außerhalb des erlaubten Ordners: {path}"
                 try:
                     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -5781,7 +5834,7 @@ class LLMBackend:
                 if content is None:
                     return "❌ append_to_file requires 'content' argument."
                 # Security: nur innerhalb des erlaubten Ordners (konfigurierbar, s. allowed_base)
-                if not self._is_path_allowed(path):
+                if not self._is_write_allowed(path):
                     return f"❌ Pfad außerhalb des erlaubten Ordners: {path}"
                 if not os.path.exists(path):
                     return f"❌ Datei existiert nicht: {path}. Nutze write_file oder save_file um sie zu erstellen."
@@ -6093,7 +6146,7 @@ class LLMBackend:
                 path = args.get("filepath") or args.get("path") or "screenshot.png"
                 if not os.path.isabs(path):
                     path = os.path.join(self.allowed_base or BASE_DIR, path)
-                if not self._is_path_allowed(path):
+                if not self._is_write_allowed(path):
                     return f"❌ Zugriff verweigert (außerhalb des erlaubten Ordners): {path}"
                 return _sync_browser_screenshot(path)
             elif tool_name == "browser_navigate":
@@ -6507,8 +6560,9 @@ tr:hover {{ background: #0f3460; }}
                     cwd = os.path.abspath(os.path.expanduser(workdir)) if workdir else base
                     if not self._is_path_allowed(cwd):
                         return f"❌ Zugriff verweigert: {cwd} ist nicht im erlaubten Bereich"
+                    writes = argv[0] in ("rm", "mkdir", "ffmpeg")      # ls/cat lesen nur
                     argv, blocked = command_guard.check_args(
-                        argv, cwd, self._is_path_allowed, protected=(base, BASE_DIR))
+                        argv, cwd, self._is_write_allowed if writes else self._is_path_allowed, protected=(base, BASE_DIR))
                     if blocked:
                         log_security_event("BLOCKED_COMMAND", f"run_command: {cmd_str[:100]}")
                         return blocked
@@ -7655,7 +7709,7 @@ gitGraph
         # Leer-Guard: keine leeren Mermaid-Blöcke zurückgeben (führt im Chat zu 'Syntax error in text')
 
         if save_to:
-            if not self._is_path_allowed(save_to):
+            if not self._is_write_allowed(save_to):
                 return "❌ Zugriff verweigert: Speicherpfad außerhalb der Whitelist."
             try:
                 os.makedirs(os.path.dirname(save_to) if os.path.dirname(save_to) else ".", exist_ok=True)

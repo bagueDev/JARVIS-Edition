@@ -454,7 +454,7 @@ Blockierte Events werden in `security.log` protokolliert.
 ### 8.3 Erlaubter Ordner
 Aus Sicherheitsgründen kann das Modell nur auf Dateien in einem festgelegten Ordner zugreifen. Trage den Pfad ein (z.B. `/home/Dokumente`) und klicke auf ✓ Setzen.
 
-Auch in einem weit gefassten Ordner bleiben Jarvis' eigene Einstellungen (`config.json`, `.env`), die Datenbank und `security.log` für das Modell gesperrt. Im AppImage ist der Ordner anfangs `~/.local/share/jarvis/arbeit`.
+Auch in einem weit gefassten Ordner bleiben Jarvis' eigene Einstellungen (`config.json`, `.env`), die Datenbank und `security.log` für das Modell gesperrt. Jarvis' eigenen Code kann das Modell lesen und erklären, aber nicht ändern oder löschen. Ohne Eintrag ist der Ordner `arbeit/` (im Projektordner, beim AppImage in `~/.local/share/jarvis`).
 
 ### 8.4 Projekt analysieren
 Jarvis kann beliebige Software-Projekte automatisch verstehen. Gib den Projektpfad ein (z.B. `/home/Projekt`) und klicke auf 🔍 Analysieren. Jarvis erkennt automatisch:
