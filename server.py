@@ -13,7 +13,10 @@ import signal
 import atexit
 import shutil
 import shlex
+import glob
+import re
 from config_schema import validate_config
+from app_paths import config_path, data_path
 import psutil
 from datetime import datetime
 from typing import Optional, List
@@ -39,7 +42,8 @@ backend._init_chroma()
 backend._init_memory()
 
 # Load config
-_CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config.json")
+_CONFIG_PATH = config_path("config.json")
+LLAMA_LOG = data_path("llama_server.log")
 _config_warned = set()
 
 def _warn_config(messages):
@@ -107,23 +111,71 @@ def _supports_cached(path: str, flag: str) -> bool:
 
 def llama_server_supports(flag: str) -> bool:
     """Prüft einmalig pro Binary, ob ein Flag unterstützt wird (Cache pro Binary+Flag)."""
-    path = os.environ.get("LLAMA_SERVER_PATH") or load_config().get("llama_server") or \
-        os.path.join(os.path.dirname(__file__), "llama-server-mcp")
+    path = resolve_llama_server_path()
     if not os.path.exists(path):
         return False
     return _supports_cached(path, flag)
 
+PROGRAM_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Übliche Orte eines selbst gebauten llama.cpp (z.B. für das AppImage, das keinen Projektordner hat)
+LLAMA_SEARCH_GLOBS = (
+    "~/llama.cpp*/build*/bin/llama-server",
+    "~/*/llama.cpp*/build*/bin/llama-server",
+    "~/.local/bin/llama-server",
+    "/usr/local/bin/llama-server",
+    "/opt/llama.cpp*/build*/bin/llama-server",
+)
+
+def _is_executable(path) -> bool:
+    return bool(path) and os.path.isfile(path) and os.access(path, os.X_OK)
+
+def find_llama_server_candidates() -> list:
+    """llama-server in üblichen Ordnern, neueste Datei zuerst."""
+    found = set()
+    for pattern in LLAMA_SEARCH_GLOBS:
+        for path in glob.glob(os.path.expanduser(pattern)):
+            if _is_executable(path):
+                found.add(os.path.abspath(path))
+    return sorted(found, key=lambda p: os.path.getmtime(p), reverse=True)
+
 def resolve_llama_server_path() -> str:
-    """Priority: env var -> config.json -> Binary im Projektordner -> PATH (z.B. systemweite Installation)."""
-    jarvis_dir = os.path.dirname(os.path.abspath(__file__))
-    path = os.environ.get("LLAMA_SERVER_PATH") or load_config().get("llama_server")
-    if not path or not os.path.exists(path):
-        path = os.path.join(jarvis_dir, "llama-server-mcp")
-    if not os.path.exists(path):
-        path = os.path.join(jarvis_dir, "llama.cpp_new", "build", "bin", "llama-server")
-    if not os.path.exists(path):
-        path = shutil.which("llama-server") or path
-    return path
+    """Priority: env var -> config.json -> Binary im Projektordner -> PATH -> übliche Ordner."""
+    jarvis_dir = PROGRAM_DIR
+    configured = os.environ.get("LLAMA_SERVER_PATH") or load_config().get("llama_server")
+    candidates = [configured,
+                  os.path.join(jarvis_dir, "llama-server-mcp"),
+                  os.path.join(jarvis_dir, "llama.cpp_new", "build", "bin", "llama-server"),
+                  shutil.which("llama-server")]
+    for path in candidates:
+        if path and os.path.exists(path):
+            return path
+    found = find_llama_server_candidates()
+    return found[0] if found else (configured or candidates[2])
+
+def check_llama_server_binary(path: str):
+    """Prüft einen vom Nutzer eingetragenen Pfad. Rückgabe: (absoluter Pfad, Version) oder ValueError."""
+    path = os.path.abspath(os.path.expanduser(path.strip()))
+    if os.path.isdir(path):     # Ordner angegeben: llama-server darin oder in build/bin suchen
+        for sub in ("llama-server", os.path.join("bin", "llama-server"), os.path.join("build", "bin", "llama-server")):
+            if _is_executable(os.path.join(path, sub)):
+                path = os.path.join(path, sub)
+                break
+    if not os.path.basename(path).startswith("llama-server"):
+        raise ValueError("Bitte die Datei llama-server angeben (oder den Ordner, in dem sie liegt)")
+    if not os.path.isfile(path):
+        raise ValueError(f"Datei nicht gefunden: {path}")
+    if not os.access(path, os.X_OK):
+        raise ValueError(f"Datei ist nicht ausführbar: {path}")
+    try:
+        out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise ValueError(f"llama-server startet nicht: {type(e).__name__}")
+    text = (out.stdout or "") + (out.stderr or "")
+    match = re.search(r"version:\s*(.+)", text)
+    if not match:
+        raise ValueError("Das ist offenbar kein llama-server (keine Versionsangabe)")
+    return path, match.group(1).strip()
 
 # Auto-detect if llama-server is already running
 def auto_detect_llama_server():
@@ -650,9 +702,14 @@ async def get_models(folder: str = None):
     return {"models": sorted(models, key=lambda x: x["name"]), "folder": folder}
 
 @app.get("/api/browse-dirs")
-async def browse_dirs(path: str = ""):
-    """Ordner-Browser fuer die Modell-Ordner: listet nur Unterordner (keine Dateien, keine versteckten)."""
-    start = (path or "").strip() or load_config().get("model_dir") or os.path.expanduser("~")
+async def browse_dirs(path: str = "", llama: bool = False):
+    """Ordner-Browser fuer die Modell-Ordner: listet nur Unterordner (keine Dateien, keine versteckten).
+    llama=true: zusaetzlich ausfuehrbare llama-server-Dateien (Auswahl im Setup); Start beim benutzten Build."""
+    if llama and not (path or "").strip():
+        found = resolve_llama_server_path()
+        start = os.path.dirname(found) if os.path.exists(found) else os.path.expanduser("~")
+    else:
+        start = (path or "").strip() or load_config().get("model_dir") or os.path.expanduser("~")
     cur = os.path.realpath(os.path.expanduser(start))
     while cur and not os.path.isdir(cur):      # nicht vorhandener Pfad: naechsten vorhandenen Elternordner nehmen
         parent = os.path.dirname(cur)
@@ -661,7 +718,7 @@ async def browse_dirs(path: str = ""):
         cur = parent
     if not os.path.isdir(cur):
         cur = os.path.expanduser("~")
-    dirs, error, gguf = [], None, 0
+    dirs, error, gguf, servers = [], None, 0, []
     try:
         for name in sorted(os.listdir(cur), key=str.lower):
             if name.startswith("."):
@@ -671,13 +728,18 @@ async def browse_dirs(path: str = ""):
                 dirs.append(name)
             elif name.lower().endswith(".gguf"):
                 gguf += 1
+            elif llama and name.startswith("llama-server") and _is_executable(full):
+                servers.append(name)
     except PermissionError:
         error = "Keine Berechtigung fuer diesen Ordner"
     except OSError as e:
         error = str(e)
     parent = os.path.dirname(cur)
-    return {"path": cur, "parent": parent if parent != cur else None,
-            "dirs": dirs, "gguf_count": gguf, "error": error}
+    result = {"path": cur, "parent": parent if parent != cur else None,
+              "dirs": dirs, "gguf_count": gguf, "error": error}
+    if llama:
+        result["llama_servers"] = servers
+    return result
 
 @app.post("/api/launch-server")
 async def launch_server(
@@ -755,7 +817,7 @@ async def launch_server(
         # Priority: env var -> config.json -> Binary im Projektordner -> PATH (z.B. systemweite Installation)
         llama_server_path = resolve_llama_server_path()
         if not os.path.exists(llama_server_path):
-            return {"success": False, "error": f"llama-server Binary nicht gefunden (auch config 'llama_server' ungültig: {load_config().get('llama_server')})"}
+            return {"success": False, "error": "llama-server nicht gefunden – bitte im Setup unter „llama-server“ den Pfad zu deinem llama.cpp-Build eintragen"}
         
         cmd = [
             llama_server_path,
@@ -905,7 +967,7 @@ async def launch_server(
         print(f"[Server] Launching: {' '.join(cmd)}")
         
         # Log-Datei für den llama-server öffnen
-        log_file = open("llama_server.log", "w")
+        log_file = open(LLAMA_LOG, "w")
         
         llama_server_process = subprocess.Popen(
             cmd,
@@ -922,7 +984,7 @@ async def launch_server(
             if llama_server_process.poll() is not None:
                 log_file.close()
                 try:
-                    with open("llama_server.log", "r", errors="replace") as f:
+                    with open(LLAMA_LOG, "r", errors="replace") as f:
                         tail = "".join(f.readlines()[-20:])
                 except Exception:
                     tail = ""
@@ -1107,6 +1169,7 @@ async def get_config():
         "draft_model_dir": config.get("draft_model_dir", ""),
         "mtp_draft_model_dir": config.get("mtp_draft_model_dir", ""),
         "llama_server": config.get("llama_server"),
+        "llama_server_resolved": resolve_llama_server_path(),
         "llama_cpp_dir": config.get("llama_cpp_dir"),
         "chat_template": config.get("chat_template", ""),
         "context": config.get("context", 32768),
@@ -1114,6 +1177,27 @@ async def get_config():
         "max_tokens": config.get("max_tokens", 4096),
         "confirm_tools": backend._confirm_enabled()
     }
+
+@app.get("/api/llama-server-path")
+async def get_llama_server_path():
+    """Welcher llama-server benutzt wird und ob llama-fit-params daneben liegt."""
+    path = resolve_llama_server_path()
+    return {"configured": load_config().get("llama_server") or "",
+            "resolved": path, "found": os.path.exists(path),
+            "fit_params": bool(fit_check.find_fit_binary(path))}
+
+@app.post("/api/llama-server-path")
+async def set_llama_server_path(path: str = Form("")):
+    """llama-server-Pfad prüfen und speichern; leer = automatisch suchen."""
+    if not path.strip():
+        save_config({"llama_server": None})
+        return {"success": True, "message": "Automatische Suche aktiv", **(await get_llama_server_path())}
+    try:
+        path, version = await asyncio.to_thread(check_llama_server_binary, path)
+    except ValueError as e:
+        return {"success": False, "error": str(e)}
+    save_config({"llama_server": path})
+    return {"success": True, "message": f"✅ llama-server gespeichert (Version {version})", **(await get_llama_server_path())}
 
 @app.post("/api/set-base")
 async def set_allowed_base(path: str = Form()):
@@ -1162,7 +1246,7 @@ async def rag_upload(file: UploadFile = File(...)):
         content = await file.read()
         
         # Save to temp
-        temp_dir = os.path.join(os.path.dirname(__file__), "temp")
+        temp_dir = data_path("temp")
         os.makedirs(temp_dir, exist_ok=True)
         filepath = os.path.join(temp_dir, _safe_upload_name(file.filename))
         
@@ -1190,7 +1274,7 @@ async def rag_import_chats(file: UploadFile = File(...)):
         name = _safe_upload_name(file.filename)
         if not name.lower().endswith((".json", ".jsonl", ".zip")):
             return {"success": False, "error": "Bitte conversations.json, das Export-ZIP oder eine .jsonl-Datei wählen."}
-        temp_dir = os.path.join(os.path.dirname(__file__), "temp")
+        temp_dir = data_path("temp")
         os.makedirs(temp_dir, exist_ok=True)
         filepath = os.path.join(temp_dir, "chatimport_" + name)
         with open(filepath, "wb") as f:
@@ -1802,7 +1886,7 @@ async def upload_file(file: UploadFile = File(...)):
     try:
         content = await file.read()
         
-        upload_dir = os.path.join(os.path.dirname(__file__), "uploads")
+        upload_dir = data_path("uploads")
         os.makedirs(upload_dir, exist_ok=True)
         
         safe_name = _safe_upload_name(file.filename)
@@ -1820,8 +1904,7 @@ async def download_file(filename: str):
     safe_name = os.path.basename(filename or "")
     if not safe_name or safe_name != filename:
         raise HTTPException(400, "Ungültiger Dateiname")
-    here = os.path.dirname(os.path.abspath(__file__))
-    for base_dir in (os.path.join(here, "downloads"), os.path.join(here, "uploads")):
+    for base_dir in (data_path("downloads"), data_path("uploads")):
         base_real = os.path.realpath(base_dir)
         cand = os.path.realpath(os.path.join(base_dir, safe_name))
         if cand.startswith(base_real + os.sep) and os.path.isfile(cand):
@@ -1886,6 +1969,8 @@ async def fit_check_endpoint(
     }
 
     def run():
+        if not os.path.exists(resolve_llama_server_path()):
+            return {"available": False, "reason": "llama-server nicht gefunden – bitte oben unter „llama-server“ den Pfad eintragen"}
         gpu = get_gpu_info()
         ram = get_ram_info()
         llama_vram = sum(p["used_mb"] for p in gpu.get("processes", []) if p["name"] == "llama-server")
@@ -1906,7 +1991,7 @@ async def fit_check_endpoint(
 @app.get("/api/server-logs")
 async def get_server_logs():
     """Read last lines from llama_server.log"""
-    log_path = "llama_server.log"
+    log_path = LLAMA_LOG
     if not os.path.exists(log_path):
         return {"logs": "Keine Log-Datei gefunden."}
     

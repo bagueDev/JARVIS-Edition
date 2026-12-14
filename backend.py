@@ -114,7 +114,7 @@ def log_security_event(event_type: str, details: str):
     log_entry = f"[SECURITY] {timestamp} | {event_type} | {details}\n"
     
     try:
-        with open("security.log", "a", encoding="utf-8") as f:
+        with open(SECURITY_LOG, "a", encoding="utf-8") as f:
             f.write(log_entry)
     except Exception:
         pass  # Logging-Fehler nicht propagieren
@@ -142,8 +142,11 @@ except ImportError:
 import platform
 from bs4 import BeautifulSoup
 from ddgs import DDGS
-from llama_cpp import Llama
-from llama_cpp.llama_chat_format import Llava15ChatHandler
+try:
+    from llama_cpp import Llama
+    from llama_cpp.llama_chat_format import Llava15ChatHandler
+except ImportError:     # AppImage: Modelle laufen dort nur über llama-server
+    Llama = Llava15ChatHandler = None
 import pypdf
 from docx import Document
 import chromadb
@@ -156,10 +159,13 @@ import tiktoken
 from typing import List, Dict, Any, Optional
 
 # Ordner für Chats und Tool-Dateien
-# Projektordner: alle Daten liegen unabhaengig vom Arbeitsverzeichnis neben dem Code
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-CHAT_DIR = os.path.join(BASE_DIR, "saved_chats")
+# Aus dem Quellcode: alle Daten liegen unabhaengig vom Arbeitsverzeichnis neben dem Code.
+# Im App-Modus (AppImage) liegen sie in JARVIS_DATA, die Einstellungen in JARVIS_HOME (siehe app_paths.py).
+from app_paths import APP_DIR, APP_MODE, DATA_DIR, config_path, data_path
+BASE_DIR = APP_DIR
+CHAT_DIR = data_path("saved_chats")
 TOOLS_DIR = os.path.join(CHAT_DIR, "downloads")
+SECURITY_LOG = data_path("security.log")
 
 SYSTEM_PRESETS = {
     "Standard Assistent": (
@@ -506,13 +512,13 @@ class LLMBackend:
             # Fallback to a simple tokenizer if tiktoken fails
             self.tokenizer = None
         # ChromaDB path
-        self.chroma_path = os.path.join(BASE_DIR, "chroma_db")
+        self.chroma_path = data_path("chroma_db")
         # Initialize ChromaDB client and collection (lazy)
         self._chroma_initialized = False
         # Default model directory (bis der Nutzer im Setup-Tab einen eigenen Ordner setzt)
-        self.default_model_dir = os.path.join(BASE_DIR, "models")
+        self.default_model_dir = data_path("models")
         # Config file path
-        self._config_file = os.path.join(os.path.dirname(__file__), "config.json")
+        self._config_file = config_path("config.json")
         # Token usage monitoring (per session and total)
         self.total_input_tokens = 0
         self.total_output_tokens = 0
@@ -523,7 +529,10 @@ class LLMBackend:
         self.chat_total_time = 0.0
         # Tool Use mode (with persistence)
         self.tool_mode = "edit"  # or "read_only"
-        self.allowed_base = BASE_DIR  # Default: Projektordner (per config.json "allowed_base" aenderbar)
+        # Default: Projektordner bzw. im App-Modus ein eigener Arbeitsordner (per config.json "allowed_base" aenderbar)
+        self.allowed_base = data_path("arbeit") if APP_MODE else BASE_DIR
+        if APP_MODE:
+            os.makedirs(self.allowed_base, exist_ok=True)
         self.total_session_time = 0.0  # Cumulative session time
         # Load persisted settings from config.json
         self._tavily_api_key = None
@@ -550,7 +559,7 @@ class LLMBackend:
         if env_key:
             self._tavily_api_key = env_key
         else:
-            dotenv_path = os.path.join(os.path.dirname(__file__), ".env")
+            dotenv_path = config_path(".env")
             try:
                 if os.path.exists(dotenv_path):
                     with open(dotenv_path) as f:
@@ -1707,9 +1716,30 @@ class LLMBackend:
         self._save_persisted_settings()
         return f"✅ Erlaubter Ordner gesetzt: {self.allowed_base}"
 
+    def _is_jarvis_private(self, abs_path: str) -> bool:
+        """Einstellungen (API-Keys), Datenbank und Sicherheits-Log: für Tools nie erreichbar,
+        auch nicht, wenn der erlaubte Ordner sie enthält (z. B. der Programmordner)."""
+        real = lambda p: os.path.abspath(os.path.realpath(p))
+        files = {real(p) for p in (getattr(self, "_config_file", config_path("config.json")),
+                                   config_path("config.json"), config_path(".env"), SECURITY_LOG)}
+        if abs_path in files:
+            return True
+        folders = [getattr(self, "chroma_path", data_path("chroma_db"))]
+        try:   # auch Sicherungen wie chroma_db_backup_vor_praefix
+            folders += [os.path.join(DATA_DIR, n) for n in os.listdir(DATA_DIR) if n.startswith("chroma_db")]
+        except OSError:
+            pass
+        for folder in folders:
+            folder = real(folder)
+            if os.path.commonpath([abs_path, folder]) == folder:
+                return True
+        return False
+
     def _is_path_allowed(self, path: str) -> bool:
         try:
             abs_path = os.path.abspath(os.path.realpath(path))
+            if self._is_jarvis_private(abs_path):
+                return False
             base = getattr(self, "allowed_base", None)
             if base is None:
                 base = BASE_DIR
@@ -1719,10 +1749,12 @@ class LLMBackend:
             if os.path.commonpath([abs_path, base]) == base:
                 return True
             
-            # 2. Check if path is within JARVIS_DIR (for its own files)
-            jarvis_dir = os.path.abspath(os.path.realpath(os.path.dirname(__file__)))
-            if os.path.commonpath([abs_path, jarvis_dir]) == jarvis_dir:
-                return True
+            # 2. Dateien, die Jarvis selbst für das Modell ablegt: Downloads der Tools und Uploads
+            #    (früher war der ganze Programmordner erlaubt, samt config.json und Datenbank)
+            for own in (TOOLS_DIR, data_path("uploads")):
+                own = os.path.abspath(os.path.realpath(own))
+                if os.path.commonpath([abs_path, own]) == own:
+                    return True
                 
             return False
         except Exception:
@@ -3037,6 +3069,8 @@ class LLMBackend:
         print(f"[DEBUG load_model] folder received: '{folder}', model_name: '{model_name}'")
         if not folder or not model_name:
             return "⚠️ Bitte Pfad und Modell wählen."
+        if Llama is None:
+            return "⚠️ Direktes Laden ist hier nicht verfügbar (llama-cpp-python fehlt). Bitte das Modell über llama-server starten."
         full_path = os.path.join(folder, model_name)
         print(f"[DEBUG load_model] full_path: {full_path}")
         n_gpu_layers = -1 if use_gpu else 0
@@ -5772,11 +5806,15 @@ class LLMBackend:
                     if not os.path.isabs(path):
                         scan_root = getattr(self, 'scan_root', '') or "."
                         path = os.path.join(scan_root, path)
+                    if not self._is_path_allowed(path):
+                        return f"❌ Zugriff verweigert (außerhalb des erlaubten Ordners): {path}"
                     # Find files matching glob
                     search_pattern = os.path.join(path, "**", file_glob)
                     files = glob.glob(search_pattern, recursive=True)
-                    # Search in each file
+                    # Search in each file (auch Symlinks und "../" im Muster bleiben im erlaubten Bereich)
                     for filepath in files:
+                        if not os.path.isfile(filepath) or not self._is_path_allowed(filepath):
+                            continue
                         try:
                             with open(filepath, 'r', encoding='utf-8', errors='ignore') as f:
                                 for line_num, line in enumerate(f, 1):
@@ -5803,6 +5841,8 @@ class LLMBackend:
                     scan_root = getattr(self, 'scan_root', '')
                     if scan_root and os.path.isdir(scan_root):
                         path = os.path.join(scan_root, path)
+                if not self._is_path_allowed(path):
+                    return f"❌ Zugriff verweigert (außerhalb des erlaubten Ordners): {path}"
                 if not os.path.isfile(path):
                     return f"❌ File not found: {path}"
                 # Try to read as text; for docx we extract text
@@ -6050,7 +6090,11 @@ class LLMBackend:
                 return _sync_browser_type(selector, text)
             elif tool_name == "browser_screenshot":
                 # Support both path and filepath
-                path = args.get("filepath") or args.get("path", "screenshot.png")
+                path = args.get("filepath") or args.get("path") or "screenshot.png"
+                if not os.path.isabs(path):
+                    path = os.path.join(self.allowed_base or BASE_DIR, path)
+                if not self._is_path_allowed(path):
+                    return f"❌ Zugriff verweigert (außerhalb des erlaubten Ordners): {path}"
                 return _sync_browser_screenshot(path)
             elif tool_name == "browser_navigate":
                 url = args.get("url", "")

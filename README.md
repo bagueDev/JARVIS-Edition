@@ -119,7 +119,7 @@ ollama serve &
 ollama pull nomic-embed-text
 ```
 
-> **Pfade:** Chats (`saved_chats/`), Datenbank (`chroma_db/`), `temp/` und `uploads/` liegen immer im Projektordner, egal aus welchem Verzeichnis der Server gestartet wird. Nur Modell-Ordner, `llama-server` und `llama.cpp` sind in `config.json` einzutragen (`config.json` ist nicht im Repo, `config.example.json` enthält nur Platzhalter wie `/path/to/models`).
+> **Pfade:** Chats (`saved_chats/`), Datenbank (`chroma_db/`), `temp/` und `uploads/` liegen immer im Projektordner, egal aus welchem Verzeichnis der Server gestartet wird. Nur Modell-Ordner, `llama-server` und `llama.cpp` sind in `config.json` einzutragen (`config.json` ist nicht im Repo, `config.example.json` enthält nur Platzhalter wie `/path/to/models`). Mit den Umgebungsvariablen `JARVIS_HOME` (Einstellungen) und `JARVIS_DATA` (Chats, Datenbank, Logs) lassen sich beide an einen anderen Ort legen; das AppImage nutzt das.
 
 > `./start.sh` startet Ollama automatisch mit. Ist Ollama nicht erreichbar, meldet Jarvis einen Fehler, statt wertlose Vektoren zu speichern.
 
@@ -133,9 +133,10 @@ Wer es selbst bauen möchte:
 git clone https://github.com/ggerganov/llama.cpp
 cd llama.cpp
 cmake -B build -DGGML_CUDA=ON -DLLAMA_OPENSSL=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target llama-server --config Release
-cp build/bin/llama-server /pfad/zum/projekt/llama-server-mcp
+cmake --build build --target llama-server llama-fit-params --config Release
 ```
+
+Den Pfad zu `build/bin/llama-server` wählst du danach im **Setup-Tab** im Feld „llama-server“ (Ordner-Knopf daneben). Ohne Eintrag sucht Jarvis selbst: im Projektordner (`llama-server-mcp` oder `llama.cpp_new/build/bin`), im `PATH` und in üblichen Ordnern wie `~/llama.cpp/build/bin`. `llama-fit-params` aus demselben Build braucht die [Speicher-Prognose](#speicher-prognose-vor-dem-laden-setup-tab).
 
 > **Hinweis:** `LLAMA_OPENSSL=ON` wird nur für den MCP-over-HTTPS-Proxy (z. B. Context7) benötigt. Ohne HTTPS-MCP reicht `-DGGML_CUDA=ON`. Für AMD-GPUs stattdessen `-DGGML_VULKAN=ON` verwenden.
 
@@ -146,7 +147,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-Die Tests (Zugriffsschutz, Chats, Chat-Import, Config-Prüfung, RAG-Quellen löschen) laufen in wenigen Sekunden mit temporären Ordnern. Deine echten Chats, dein RAG und deine `config.json` bleiben unberührt. Es wird weder ein Modell noch Ollama benötigt.
+Die Tests (Zugriffsschutz, Dateizugriff der Tools, Datenordner, Chats, Chat-Import, Config-Prüfung, RAG-Quellen löschen) laufen in wenigen Sekunden mit temporären Ordnern. Deine echten Chats, dein RAG und deine `config.json` bleiben unberührt. Es wird weder ein Modell noch Ollama benötigt.
 
 ### Spracheingabe (Whisper)
 
@@ -187,6 +188,24 @@ Das Skript startet Ollama (Embeddings) + Web-UI. Das Modell wird anschließend i
 ```
 
 Öffne dann: **http://localhost:7860**
+
+### Als AppImage (Linux)
+
+Eine einzelne Datei mit eigenem Python und allen Paketen, ohne Installation. Bauen (lädt Python und appimagetool mit geprüfter Prüfsumme, braucht etwa 3 GB Platz im Build-Ordner `~/.cache/jarvis-build`):
+
+```bash
+packaging/build_appimage.sh          # ergibt dist/Jarvis-<Version>-x86_64.AppImage (ca. 600 MB)
+```
+
+Starten per Doppelklick oder `./Jarvis-*-x86_64.AppImage`. Jarvis öffnet sich in einem eigenen Fenster (Qt), Zoom wie bei der Desktop-App.
+
+- **Eigene Daten:** Einstellungen liegen in `~/.config/jarvis`, Chats, Datenbank, Uploads und Logs in `~/.local/share/jarvis`. Eine Installation aus dem Quellcode bleibt davon getrennt, ihre Chats sieht das AppImage nicht.
+- **Nur auf diesem Rechner:** Der Server lauscht auf `127.0.0.1:7869` (nicht 7860), vom Smartphone oder aus dem Heimnetz ist das AppImage nicht erreichbar.
+- **Nicht enthalten:** llama.cpp, Ollama, Modelle, ffmpeg und bubblewrap werden wie bei der normalen Installation auf dem Rechner erwartet. Den `llama-server` wählst du im Setup-Tab. Ollama startet die App mit, wenn es installiert ist. Den Browser für Browser-Tools und Videos lädt einmalig `./Jarvis-*-x86_64.AppImage --install-chromium`.
+- Modelle laufen nur über `llama-server`; das direkte Laden mit `llama-cpp-python` gibt es im AppImage nicht.
+- Läuft das AppImage schon, öffnet ein zweiter Start kein weiteres Fenster. Beim Schließen beendet es den `llama-server`, den es selbst gestartet hat.
+
+Geprüft (14. Dezember 2026, Ubuntu 22.04): alle Tests mit dem Python des AppImage, Start mit leerem Home-Ordner, alle Tabs, Gedächtnis, RAG, Chats, `run_python`-Sandbox. Nicht geprüft: Mikrofon im Qt-Fenster, andere Distributionen.
 
 ### Als Desktop-App (Linux)
 
@@ -651,7 +670,7 @@ Jarvis kann beliebige Software-Projekte automatisch verstehen und bei Fragen zum
 
 ## ⚙️ Konfiguration (config.json)
 
-Die Datei `config.json` speichert persistente Einstellungen (wird automatisch erstellt):
+Die Datei `config.json` speichert persistente Einstellungen (wird automatisch erstellt; im AppImage unter `~/.config/jarvis/config.json`):
 
 ```json
 {
@@ -674,7 +693,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | `allowed_base` | Erlaubter Basisordner für Datei-Operationen | Arbeitsverzeichnis |
 | `default_model` | Bevorzugtes Modell (z.B. `Qwen_Qwen3.5-9B-Q5_K_M.gguf`) | - |
 | `model_dir` | Ordner mit den GGUF-Modellen (für `start.sh`) | - |
-| `llama_server` | Pfad zum `llama-server`-Binary (für `start.sh`) | `./llama-server-mcp` |
+| `llama_server` | Pfad zum `llama-server`-Binary, auch im Setup-Tab wählbar. Leer: automatische Suche | automatisch |
 | `auto_detect_llama` | Auto-Detection des llama-servers aktivieren | `true` |
 | `batch_size` | Batch-Größe für das Modell (`-b`, wird an llama-server übergeben) | `512` |
 | `ubatch_size` | Micro-Batch-Größe (`-ub`, wird an llama-server übergeben) | `64` |
@@ -695,6 +714,7 @@ Die Datei `config.json` speichert persistente Einstellungen (wird automatisch er
 | `/api/server-status` | GET | llama-server und Ollama Status |
 | `/api/gpu` | GET | VRAM-/GPU-Auslastung (NVIDIA über `nvidia-smi`, AMD über sysfs; ohne GPU `available: false`) |
 | `/api/ram` | GET | RAM-/Swap-Auslastung, Belegung durch llama-server/Ollama, aktuelle Swap-Aktivität, mmap-Hinweis |
+| `/api/llama-server-path` | GET/POST | Welcher `llama-server` benutzt wird / Pfad prüfen und speichern (leer = automatisch suchen) |
 | `/api/fit-check` | POST | Speicher-Prognose vor dem Laden (Trockenlauf mit `llama-fit-params`), Bewertung gegen freien VRAM/RAM, Vorschlag für `-ngl`/CPU-MoE |
 | `/api/models` | GET | Verfügbare GGUF-Modelle |
 | `/api/launch-server` | POST | llama-server starten (Modell, Context, KV-Cache, Flash Attention, MTP, `batch_size`, `ubatch_size`) |
@@ -862,6 +882,10 @@ Ohne bubblewrap, unter macOS/Windows oder auf anderen Prozessoren als x86_64 und
 
 Für `run_command` und `node` gilt die Sandbox nicht.
 
+### Dateizugriff der Tools
+
+Die Datei-Tools (`read_file`, `write_file`, `grep`, `list_files`, Screenshots usw.) arbeiten nur im erlaubten Ordner (`allowed_base`, Tools-Tab). Auch wenn dieser Ordner sehr weit gefasst ist, bleiben `config.json`, `.env`, die Datenbank (`chroma_db`) und `security.log` gesperrt, ebenso Verweise (Symlinks) darauf. Aus dem Programmordner sind nur `tools/` und `uploads/` zusätzlich freigegeben. Im AppImage ist der erlaubte Ordner anfangs `~/.local/share/jarvis/arbeit`.
+
 ### Blockierte Befehle
 
 | Kategorie | Beispiele |
@@ -882,7 +906,7 @@ Für `run_command` und `node` gilt die Sandbox nicht.
 
 ### Sicherheits-Log
 
-Alle blockierten Events werden in `security.log` protokolliert:
+Alle blockierten Events werden in `security.log` protokolliert (im Projektordner, beim AppImage in `~/.local/share/jarvis`):
 
 ```
 [SECURITY] 2026-04-14T... | BLOCKED_COMMAND | Pattern 'rm\s+-rf\s+[/]' in command: rm -rf /
@@ -925,6 +949,21 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 ---
 
 ## 📜 Changelog
+
+### Seit 3.3.e (noch ohne Release)
+
+**🔒 Sicherheit**
+- `read_file` prüfte den Pfad nicht, `grep` und `browser_screenshot` konnten den erlaubten Ordner verlassen. Alle drei bleiben jetzt im erlaubten Ordner.
+- `config.json`, `.env`, Datenbank und `security.log` sind für die Tools immer gesperrt. Der Programmordner ist nicht mehr freigegeben, nur `tools/` und `uploads/`.
+- Die Tests schreiben nicht mehr in das echte `security.log`.
+
+**📦 AppImage**
+- Neu: `packaging/build_appimage.sh` baut Jarvis als einzelne Datei mit eigenem Fenster, siehe [Als AppImage](#als-appimage-linux).
+- Einstellungen und Daten lassen sich mit `JARVIS_HOME` und `JARVIS_DATA` vom Programmordner trennen.
+
+**⚙️ Setup-Tab**
+- Neues Feld „llama-server“ mit Ordner-Dialog; ohne Eintrag sucht Jarvis in üblichen Ordnern. Fehlt llama-server, sagen Speicher-Prognose und „Server starten“, wo er einzutragen ist.
+- Stürzte llama-server beim Start ab, fehlte das Log in der Fehlermeldung, wenn Jarvis aus einem anderen Ordner gestartet wurde.
 
 ### 3.3.e (Dezember 2026)
 

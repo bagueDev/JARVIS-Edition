@@ -98,7 +98,7 @@ ollama pull nomic-embed-text
 ⚠️ **Ollama wird für Gedächtnis und RAG benötigt:** Die Embeddings (`nomic-embed-text`) kommen von Ollama auf Port 11434. `start.sh` startet Ollama automatisch mit, das Modell muss einmalig per `ollama pull nomic-embed-text` geladen werden. Ist Ollama nicht erreichbar, meldet Jarvis einen Fehler und speichert nichts.
 
 ### 2.3 llama-server herunterladen
-Lade `llama.cpp` herunter und kompiliere es, oder lade das fertige Binary herunter. Das Binary sollte im Pfad `/home/Downloads/llama.cpp/build/bin/llama-server` liegen.
+Lade `llama.cpp` herunter und kompiliere es, oder lade das fertige Binary herunter. Wo es liegt, ist egal: Im **Setup-Tab** steht oben in der Karte „Modell-Auswahl“ das Feld **llama-server**. Über den Ordner-Knopf daneben öffnest du einen Dialog, der neben den Ordnern die `llama-server`-Dateien grün anzeigt; ein Klick darauf übernimmt und prüft sie. Du kannst den Pfad auch eintippen und mit ✓ speichern, oder nur den `llama.cpp`-Ordner angeben. Bleibt das Feld leer, sucht Jarvis selbst (Projektordner, `PATH`, `~/llama.cpp/build/bin` und ähnliche). Unter dem Feld steht, welcher `llama-server` benutzt wird.
 
 💡 **Tipp:** Mit dem Skript `start.sh` kannst du den Server automatisch starten:
 ```bash
@@ -116,6 +116,8 @@ python3 server.py
 ```
 Die App öffnet sich im Browser unter `http://127.0.0.1:7860`.
 
+**Als AppImage:** `./Jarvis-*-x86_64.AppImage` starten (oder doppelklicken). Jarvis öffnet sich in einem eigenen Fenster und ist nur auf diesem Rechner erreichbar (Port 7869). Einstellungen liegen in `~/.config/jarvis`, Chats und Datenbank in `~/.local/share/jarvis`, getrennt von einer Installation aus dem Quellcode. Zoom: `Strg` + `+`/`−`/`0` oder `Strg` + Mausrad. Für Browser-Tools und Videos einmalig `./Jarvis-*-x86_64.AppImage --install-chromium` ausführen. Bauen lässt sich das AppImage mit `packaging/build_appimage.sh` (Details in der README).
+
 ⚠️ **Netzwerk-Hinweis:** Die Jarvis-Oberfläche lauscht auf `0.0.0.0` und ist damit im lokalen Netzwerk erreichbar (z. B. vom Smartphone über `http://<IP-des-PCs>:7860`). Es gibt **keine Anmeldung**: Jeder im selben Netz hat vollen Zugriff auf Chat, Tools und Dateien im freigegebenen Ordner. Nutze Jarvis nur in vertrauenswürdigen Netzen (kein öffentliches WLAN). `llama-server` bleibt auf `127.0.0.1`. **Zugriffsschutz:** Jarvis lässt standardmäßig nur Localhost und dein Heimnetz zu (andere Adressen bekommen 403) und prüft bei Browser-Anfragen den `Origin`, damit fremde Webseiten nichts auslösen können. Details und Einstellungen (`allowed_ips`, `allowed_hosts`, `allowed_origins` in `config.json`) stehen in der README unter „Zugriffsschutz ohne Login".
 
 ### 3.2 Modell laden
@@ -129,7 +131,7 @@ Es gibt zwei Möglichkeiten:
 ```
 
 **Option B: Manuell in der App**
-1.  Öffne den **Setup-Tab**.
+1.  Öffne den **Setup-Tab**. Beim ersten Mal den `llama-server` wählen (siehe 2.3).
 2.  Trage den Modell-Ordner ein: `/media/Modelle`.
 3.  Klicke auf 🔍 Scan.
 4.  Wähle ein Modell aus dem Dropdown.
@@ -452,6 +454,8 @@ Blockierte Events werden in `security.log` protokolliert.
 ### 8.3 Erlaubter Ordner
 Aus Sicherheitsgründen kann das Modell nur auf Dateien in einem festgelegten Ordner zugreifen. Trage den Pfad ein (z.B. `/home/Dokumente`) und klicke auf ✓ Setzen.
 
+Auch in einem weit gefassten Ordner bleiben Jarvis' eigene Einstellungen (`config.json`, `.env`), die Datenbank und `security.log` für das Modell gesperrt. Im AppImage ist der Ordner anfangs `~/.local/share/jarvis/arbeit`.
+
 ### 8.4 Projekt analysieren
 Jarvis kann beliebige Software-Projekte automatisch verstehen. Gib den Projektpfad ein (z.B. `/home/Projekt`) und klicke auf 🔍 Analysieren. Jarvis erkennt automatisch:
 *   Frameworks (**FastAPI**, **React**, **Flask**, etc.)
@@ -671,9 +675,14 @@ Alle Daten bleiben lokal. Der erlaubte Ordner begrenzt den Dateizugriff. Im `rea
 
 ### Server startet nicht
 **Mögliche Ursachen:**
+*   „llama-server nicht gefunden“ $\rightarrow$ im Setup-Tab im Feld „llama-server“ den Pfad wählen (siehe 2.3).
 *   Port 8080 bereits belegt $\rightarrow$ Server stoppen oder anderen Port wählen.
 *   Modell-Datei nicht gefunden $\rightarrow$ Pfad prüfen.
 *   VRAM voll $\rightarrow$ Mit kleinerem Modell oder weniger Context versuchen.
+
+### Speicher-Prognose nicht verfügbar
+*   „llama-server nicht gefunden“ $\rightarrow$ Pfad im Setup-Tab wählen (siehe 2.3).
+*   „llama-fit-params nicht gefunden“ $\rightarrow$ es muss im selben Ordner wie `llama-server` liegen. Neuere llama.cpp-Builds enthalten es; beim Bauen `--target llama-server llama-fit-params` angeben.
 
 ### Token-Box zeigt 0.0/s
 Das bedeutet, dass die Generierung noch nicht gestartet wurde oder der Server nicht erreichbar ist. Prüfe:

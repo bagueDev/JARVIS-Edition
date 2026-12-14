@@ -12,7 +12,9 @@ import wave
 
 import numpy as np
 
-MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "whisper_models")
+from app_paths import data_path
+
+MODEL_DIR = data_path("whisper_models")
 MODELS = {"large-v3-turbo": 1.6, "small": 0.5}      # Download-Größe in GB
 DEFAULT_MODEL = "large-v3-turbo"
 LANGUAGES = ("de", "en", "auto")

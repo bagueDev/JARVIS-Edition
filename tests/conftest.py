@@ -10,6 +10,15 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 
+@pytest.fixture(autouse=True)
+def _keine_echten_logs(tmp_path, monkeypatch):
+    """Sicherheits-Log und llama-server-Log der echten Installation bleiben unberührt."""
+    import backend
+    monkeypatch.setattr(backend, "SECURITY_LOG", str(tmp_path / "security.log"))
+    if "server" in sys.modules:
+        monkeypatch.setattr(sys.modules["server"], "LLAMA_LOG", str(tmp_path / "llama_server.log"))
+
+
 @pytest.fixture
 def be(tmp_path, monkeypatch):
     """LLMBackend mit temporärem Chat- und Chroma-Ordner."""

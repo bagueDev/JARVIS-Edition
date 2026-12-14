@@ -479,6 +479,22 @@
                                 </h3>
                                 
                                 <div class="mb-4">
+                                    <label class="block text-sm text-gray-400 mb-1">llama-server (Programm aus deinem llama.cpp-Build)</label>
+                                    <div class="flex space-x-2">
+                                        <input type="text" id="llama-server-path" value="" placeholder="leer = automatisch suchen"
+                                            onkeydown="if (event.key === 'Enter') saveLlamaServerPath()"
+                                            class="flex-1 px-3 py-3 md:py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:border-blue-500 text-base md:text-sm">
+                                        <button type="button" onclick="openFolderBrowser('llama-server-path', saveLlamaServerPath, 'llama')" title="llama-server suchen" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded">
+                                            <i class="fas fa-folder-open"></i>
+                                        </button>
+                                        <button onclick="saveLlamaServerPath()" title="Prüfen und speichern" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                    </div>
+                                    <div id="llama-server-status" class="text-xs text-gray-500 mt-1"></div>
+                                </div>
+
+                                <div class="mb-4">
                                     <label class="block text-sm text-gray-400 mb-1">Modell-Ordner</label>
                                     <div class="flex space-x-2">
                                         <input type="text" id="model-folder" value="" placeholder="z.B. /pfad/zu/deinen/Modellen"
@@ -2461,11 +2477,56 @@ loadTools();
             document.getElementById('system-prompt').value = data.text;
         }
         
+        // ============== LLAMA-SERVER-PFAD ==============
+        function showLlamaServerStatus(d, message) {
+            const box = document.getElementById('llama-server-status');
+            if (!box || !d) return;
+            if (!d.found) {
+                box.className = 'text-xs text-yellow-400 mt-1';
+                box.textContent = '⚠️ Kein llama-server gefunden – bitte Pfad zur Datei llama-server (oder ihren Ordner) eintragen.';
+                return;
+            }
+            box.className = 'text-xs text-gray-500 mt-1';
+            box.textContent = (message ? message + ' · ' : '') + (d.configured ? 'Verwendet: ' : 'Automatisch gefunden: ') + d.resolved +
+                (d.fit_params ? '' : ' · llama-fit-params fehlt daneben (Speicher-Prognose aus)');
+        }
+
+        async function loadLlamaServerPath() {
+            try {
+                const d = await (await fetch('/api/llama-server-path')).json();
+                document.getElementById('llama-server-path').value = d.configured || '';
+                showLlamaServerStatus(d);
+            } catch (e) { /* Status bleibt leer */ }
+        }
+
+        async function saveLlamaServerPath() {
+            const box = document.getElementById('llama-server-status');
+            const fd = new FormData();
+            fd.append('path', document.getElementById('llama-server-path').value);
+            box.className = 'text-xs text-gray-400 mt-1';
+            box.textContent = 'Prüfe …';
+            try {
+                const d = await (await fetch('/api/llama-server-path', { method: 'POST', body: fd })).json();
+                if (!d.success) {
+                    box.className = 'text-xs text-red-400 mt-1';
+                    box.textContent = '❌ ' + (d.error || 'Fehler');
+                    return;
+                }
+                document.getElementById('llama-server-path').value = d.configured || '';
+                showLlamaServerStatus(d, d.message);
+                scheduleFitCheck(0);
+            } catch (e) {
+                box.className = 'text-xs text-red-400 mt-1';
+                box.textContent = '❌ Server nicht erreichbar';
+            }
+        }
+
         // ============== CONFIG ==============
         async function loadConfig() {
             const res = await fetch('/api/config');
             const config = await res.json();
             document.getElementById('base-folder').value = config.allowed_base || '';
+            loadLlamaServerPath();
             if (config.model_dir) {
                 document.getElementById('model-folder').value = config.model_dir;
             }
@@ -4731,7 +4792,7 @@ loadTools();
 <div id="folder-browser" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
     <div class="bg-gray-800 border border-gray-600 rounded-xl w-full max-w-lg flex flex-col" style="max-height:80vh">
         <div class="px-4 py-3 border-b border-gray-700 flex items-center justify-between">
-            <span class="font-semibold"><i class="fas fa-folder-open mr-2 text-yellow-400"></i>Ordner auswählen</span>
+            <span class="font-semibold"><i class="fas fa-folder-open mr-2 text-yellow-400"></i><span id="fb-title">Ordner auswählen</span></span>
             <button type="button" onclick="closeFolderBrowser()" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
         </div>
         <div id="fb-path" class="px-4 py-2 text-xs text-gray-300 font-mono break-all border-b border-gray-700"></div>
@@ -4748,43 +4809,50 @@ loadTools();
 <script>
     // Ordner-Browser für die Modell-Ordner-Felder (listet nur Unterordner über /api/browse-dirs)
     (function () {
-        let target = null, onPick = null, current = '';
+        // mode 'llama': zeigt zusätzlich llama-server-Dateien; Klick darauf übernimmt die Datei
+        let target = null, onPick = null, current = '', mode = '';
         async function load(path) {
             const list = document.getElementById('fb-list');
             try {
-                const res = await fetch('/api/browse-dirs?path=' + encodeURIComponent(path || ''));
+                const res = await fetch('/api/browse-dirs?path=' + encodeURIComponent(path || '') + (mode === 'llama' ? '&llama=true' : ''));
                 const d = await res.json();
                 current = d.path;
                 document.getElementById('fb-path').textContent = d.path;
-                document.getElementById('fb-info').textContent = d.error ? d.error : (d.gguf_count + ' Modell(e) (.gguf) in diesem Ordner');
+                const servers = d.llama_servers || [];
+                document.getElementById('fb-info').textContent = d.error ? d.error : mode === 'llama'
+                    ? (servers.length ? 'llama-server gefunden – anklicken zum Übernehmen' : 'Kein llama-server hier – meist in llama.cpp/build/bin')
+                    : (d.gguf_count + ' Modell(e) (.gguf) in diesem Ordner');
                 list.textContent = '';
-                const add = (label, icon, p) => {
+                const add = (label, icon, onclick, color = 'text-yellow-400') => {
                     const b = document.createElement('button');
                     b.type = 'button';
                     b.className = 'w-full text-left px-3 py-2 rounded hover:bg-gray-700 flex items-center';
-                    const i = document.createElement('i'); i.className = 'fas ' + icon + ' mr-3 text-yellow-400 w-4';
+                    const i = document.createElement('i'); i.className = 'fas ' + icon + ' mr-3 w-4 ' + color;
                     const t = document.createElement('span'); t.textContent = label;
-                    b.append(i, t); b.onclick = () => load(p); list.appendChild(b);
+                    b.append(i, t); b.onclick = onclick; list.appendChild(b);
                 };
-                if (d.parent) add('.. (eine Ebene hoch)', 'fa-level-up-alt', d.parent);
                 const sep = d.path.endsWith('/') ? '' : '/';
-                d.dirs.forEach(n => add(n, 'fa-folder', d.path + sep + n));
-                if (!d.dirs.length) { const e = document.createElement('div'); e.className = 'px-3 py-2 text-gray-500'; e.textContent = 'Keine Unterordner'; list.appendChild(e); }
+                servers.forEach(n => add(n, 'fa-play-circle', () => pick(d.path + sep + n), 'text-green-400'));
+                if (d.parent) add('.. (eine Ebene hoch)', 'fa-level-up-alt', () => load(d.parent));
+                d.dirs.forEach(n => add(n, 'fa-folder', () => load(d.path + sep + n)));
+                if (!d.dirs.length && !servers.length) { const e = document.createElement('div'); e.className = 'px-3 py-2 text-gray-500'; e.textContent = 'Keine Unterordner'; list.appendChild(e); }
             } catch (e) {
                 list.textContent = 'Fehler beim Laden: ' + e;
             }
         }
-        window.openFolderBrowser = function (inputId, scanFn) {
-            target = document.getElementById(inputId); onPick = scanFn;
+        function pick(value) {
+            if (target) { target.value = value; target.dispatchEvent(new Event('change')); }
+            window.closeFolderBrowser();
+            if (typeof onPick === 'function') onPick();
+        }
+        window.openFolderBrowser = function (inputId, scanFn, browseMode = '') {
+            target = document.getElementById(inputId); onPick = scanFn; mode = browseMode;
+            document.getElementById('fb-title').textContent = mode === 'llama' ? 'llama-server auswählen' : 'Ordner auswählen';
             document.getElementById('folder-browser').classList.remove('hidden');
             load(target ? target.value : '');
         };
         window.closeFolderBrowser = function () { document.getElementById('folder-browser').classList.add('hidden'); };
-        window.selectBrowsedFolder = function () {
-            if (target) { target.value = current; target.dispatchEvent(new Event('change')); }
-            window.closeFolderBrowser();
-            if (typeof onPick === 'function') onPick();
-        };
+        window.selectBrowsedFolder = function () { pick(current); };
     })();
 </script>
 </body>

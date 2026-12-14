@@ -128,6 +128,7 @@ def test_endpoint(monkeypatch, tmp_path):
         return {"available": True, "status": "ok"}
 
     monkeypatch.setattr(server.fit_check, "check", fake_check)
+    monkeypatch.setattr(server, "resolve_llama_server_path", lambda: str(model))   # vorhandene Datei statt echtem Build
     client = TestClient(server.app, base_url="http://localhost", client=("127.0.0.1", 50000))
     d = client.post("/api/fit-check", data={"model": "m.gguf", "folder": str(tmp_path), "context": "100000",
                                             "kv_cache_k": "q4_0", "kv_cache_v": "evil;rm", "extra_flags": "--foo"}).json()
