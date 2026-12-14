@@ -52,6 +52,16 @@ def test_table_with_alignment(tmp_path):
     assert shown.endswith('<p class="md-p">Danach</p>')
 
 
+def test_heading_right_after_tool_block(tmp_path):
+    # Backend hängt die Antwort ohne Zeilenumbruch an "</details>" (Tool-Block vor der eigentlichen Antwort)
+    text = "<details>\n<summary>🔧 **analyze_project** ✅ (6 Zeichen)</summary>\n\n```\nErgebnis\n```\n</details>## Überblick\n\nText"
+    shown = _render(tmp_path, [text])[0]
+    assert '<div class="md-h md-h2">Überblick</div>' in shown and "##" not in shown
+    assert shown.index("<details>") < shown.index("md-h2")
+    plain = _render(tmp_path, [text], markdown=False)[0]
+    assert "<details>" in plain and not plain.startswith("<br>")
+
+
 def test_code_stays_code(tmp_path):
     shown = _render(tmp_path, ["Nutze `*nicht kursiv*` und `__init__`\n\n```python\n# kein Titel\n- keine Liste\n```"])[0]
     assert "<em>" not in shown and "md-h" not in shown and "md-list" not in shown

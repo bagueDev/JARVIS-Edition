@@ -14,7 +14,7 @@ Technisch betrachtet ist Jarvis ein **Agent-Harness**: `backend.py` übernimmt T
 ![GPU](https://img.shields.io/badge/GPU-CUDA%20(NVIDIA)-76B900)
 ![UI](https://img.shields.io/badge/UI-Tailwind%20CSS-06B6D4)
 
-<img width="720" alt="Jarvis Edition Chat-UI" src="screenshots/stell_dich_vor.png" />
+<img width="720" alt="Demo: Jarvis analysiert ein Projekt mit einem Tool und antwortet mit Tabelle und Liste" src="screenshots/demo.gif" />
 
 > [!WARNING]
 > **Nur im vertrauenswürdigen Heimnetz betreiben.** Jarvis hat **keinen Login** (bewusst) und lauscht auf `0.0.0.0`. Wer das Netz erreicht, in dem es läuft, kann chatten und Tools nutzen (Dateien lesen/schreiben, Befehle ausführen, Webzugriff). Der eingebaute Zugriffsschutz (`access_guard.py`) lässt nur Localhost und dein Heimnetz zu, ersetzt aber keine Anmeldung.
@@ -949,6 +949,10 @@ Im Settings-Tab kannst du den Top-K Parameter anpassen:
 ---
 
 ## 📜 Changelog
+
+### Seit 3.4.a (noch ohne Release)
+- Eine Überschrift direkt nach einem Tool-Block wurde als `## …` angezeigt statt als Überschrift.
+- README zeigt ein Demo-GIF statt des Standbilds.
 
 ### 3.4.a (Dezember 2026)
 

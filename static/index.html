@@ -4569,7 +4569,9 @@ loadTools();
                                       .replace(/<summary>[\s\S]*?<\/summary>/i, '').trim();
                     const title = escapeHtml(summary).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
                     detailsBlocks.push(`<details><summary>${title}</summary><div>${escapeHtml(body).replace(/\n/g, '<br>')}</div></details>`);
-                    return `__DYN_DETAILS_${detailsBlocks.length - 1}__`;
+                    // Markdown: eigene Zeile, sonst bleibt z.B. "## Titel" direkt nach dem Tool-Block unformatiert
+                    const ph = `__DYN_DETAILS_${detailsBlocks.length - 1}__`;
+                    return markdown === true ? `\n${ph}\n` : ph;
                 });
                 
                 // Mermaid Code-Blöcke erkennen und schützen
